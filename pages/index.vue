@@ -108,7 +108,7 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
     <header class="head">
       <div>
         <p class="label">{{ today }}</p>
-        <h1>{{ greeting }}<template v-if="firstName">, {{ firstName }}</template></h1>
+        <h1>{{ greeting }}<template v-if="firstName">, <span class="name">{{ firstName }}</span></template></h1>
       </div>
       <div class="head-actions">
         <NuxtLink to="/new/website?type=webservice" class="btn">New web service</NuxtLink>
@@ -252,9 +252,16 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
   gap: 16px;
 }
 
+h1 .name {
+  background: linear-gradient(90deg, #7db0ff, #22d3ee);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
 h1 {
   margin-top: 6px;
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
@@ -284,7 +291,8 @@ h2 {
   grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: var(--card);
+  background: linear-gradient(180deg, #0d0d10, var(--card));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 .cell {
@@ -316,7 +324,7 @@ h2 {
 }
 
 .num {
-  font-size: 30px;
+  font-size: 32px;
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -393,9 +401,14 @@ h2 {
   animation: blink 1.4s ease-in-out infinite;
 }
 
+.sdot.is-building {
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.7);
+}
+
 .sdot.is-attention,
 .sdot.is-warn {
   background: var(--warn);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
 }
 
 .sdot.is-failed {

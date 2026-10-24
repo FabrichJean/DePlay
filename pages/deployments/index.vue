@@ -96,7 +96,7 @@ const visible = computed(() =>
 }
 
 h1 {
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
@@ -120,7 +120,7 @@ h1 {
   gap: 8px;
   height: 34px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   color: var(--muted);
   font-size: 13px;
