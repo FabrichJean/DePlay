@@ -26,7 +26,14 @@ const navigation: NavItem[] = [
 
 const route = useRoute()
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`))
-const groupOpen = (item: NavItem) => !!item.children?.some((child) => isActive(child.to))
+// Un groupe est ouvert si l'on est dans l'une de ses pages ; un clic sur son titre l'ouvre ou le ferme
+const toggled = ref<Record<string, boolean>>({})
+const groupOpen = (item: NavItem) => toggled.value[item.label] ?? !!item.children?.some((child) => isActive(child.to))
+function toggleGroup(item: NavItem) {
+  toggled.value = { ...toggled.value, [item.label]: !groupOpen(item) }
+}
+// En changeant de page, on revient au comportement automatique
+watch(() => route.path, () => { toggled.value = {} })
 
 const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
 const footerLinks = [
@@ -38,13 +45,6 @@ const footerLinks = [
 // Stockage du compte (déjà chargé par la page, partagé par la clé « projects »)
 const { data: projectsData } = useProjects()
 const storage = computed(() => projectsData.value?.usage.items.find((item) => item.label === 'Storage'))
-
-const cliCopied = ref(false)
-async function copyCli() {
-  try { await navigator.clipboard.writeText('npx deplay-cli deploy') } catch { return }
-  cliCopied.value = true
-  setTimeout(() => { cliCopied.value = false }, 1500)
-}
 
 const { open: openPalette } = useCommandPalette()
 const isMac = import.meta.client && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -106,12 +106,16 @@ async function signOut() {
     <nav class="nav" aria-label="Main">
       <p class="label nav-title">Menu</p>
       <template v-for="item in navigation" :key="item.label">
-        <NuxtLink :to="item.to" class="nav-link" :class="{ 'is-active': !item.children && isActive(item.to) }">
+        <button v-if="item.children" type="button" class="nav-link group" :aria-expanded="groupOpen(item)" @click="toggleGroup(item)">
           <AppIcon :name="item.icon" :size="16" />
           {{ item.label }}
-          <AppIcon v-if="item.children" name="chevronRight" :size="13" class="caret" :class="{ open: groupOpen(item) }" />
+          <AppIcon name="chevronRight" :size="13" class="caret" :class="{ open: groupOpen(item) }" />
+        </button>
+        <NuxtLink v-else :to="item.to" class="nav-link" :class="{ 'is-active': isActive(item.to) }">
+          <AppIcon :name="item.icon" :size="16" />
+          {{ item.label }}
         </NuxtLink>
-        <div v-if="item.children && groupOpen(item)" class="sub">
+        <div v-if="item.children && groupOpen(item)" class="sub" role="group">
           <NuxtLink v-for="child in item.children" :key="child.to" :to="child.to" class="nav-link sub-link" :class="{ 'is-active': isActive(child.to) }">
             <AppIcon :name="child.icon" :size="14" />
             {{ child.label }}
@@ -122,12 +126,9 @@ async function signOut() {
 
     <div class="spacer" />
 
+    <WhatsNew />
+
     <div class="cards">
-      <button type="button" class="info-card" @click="copyCli">
-        <span class="label">Deploy from terminal</span>
-        <code><span>$</span> npx deplay-cli deploy</code>
-        <small>{{ cliCopied ? 'Copied ✓' : 'Click to copy' }}</small>
-      </button>
       <NuxtLink v-if="storage" to="/usage" class="info-card storage" :class="{ warn: (storage.percent ?? 0) >= 80 }">
         <span class="label">Storage</span>
         <span class="st-val">{{ storage.value }}</span>
@@ -173,11 +174,23 @@ async function signOut() {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: 12px 10px 10px 12px;
+  padding: 18px 16px 14px 18px;
   background: var(--sidebar);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   transition: opacity 0.15s ease;
 }
+
+/* Sur un écran peu haut, rien ne doit s'écraser : les blocs gardent leur taille */
+.sidebar > * {
+  flex-shrink: 0;
+}
+
+.sidebar > .spacer {
+  flex: 1 0 12px;
+}
+
 
 .shell.is-collapsed .sidebar {
   opacity: 0;
@@ -186,8 +199,8 @@ async function signOut() {
 
 .ws {
   display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin-bottom: 14px;
 }
 
 .ws-main {
@@ -196,8 +209,8 @@ async function signOut() {
   display: flex;
   align-items: center;
   gap: 9px;
-  height: 38px;
-  padding: 0 10px 0 8px;
+  height: 42px;
+  padding: 0 12px 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -235,8 +248,8 @@ async function signOut() {
 .ws-gear {
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 42px;
+  height: 42px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -253,9 +266,9 @@ async function signOut() {
   align-items: center;
   gap: 9px;
   width: 100%;
-  height: 36px;
-  padding: 0 10px;
-  margin-bottom: 14px;
+  height: 40px;
+  padding: 0 12px;
+  margin-bottom: 20px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--card);
@@ -286,13 +299,13 @@ async function signOut() {
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  padding-top: 12px;
+  gap: 2px;
+  padding-top: 18px;
   border-top: 1px solid var(--border);
 }
 
 .nav-title {
-  padding: 0 10px 8px;
+  padding: 0 12px 10px;
   font-size: 10.5px;
   color: var(--subtle);
 }
@@ -301,13 +314,18 @@ async function signOut() {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
-  padding: 0 10px;
+  height: 38px;
+  padding: 0 12px;
   border-radius: var(--radius-sm);
   color: var(--muted);
   font-size: 13.5px;
   font-weight: 500;
   transition: color 0.15s, background 0.15s;
+}
+
+.nav-link.group {
+  width: 100%;
+  text-align: left;
 }
 
 .nav-link:hover {
@@ -335,13 +353,13 @@ async function signOut() {
 }
 
 .sub {
-  margin: 1px 0 3px 17px;
-  padding-left: 8px;
+  margin: 2px 0 4px 20px;
+  padding-left: 10px;
   border-left: 1px solid var(--border);
 }
 
 .sub-link {
-  height: 32px;
+  height: 36px;
   font-size: 13px;
 }
 
@@ -353,7 +371,7 @@ async function signOut() {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 10px;
+  margin: 10px 0;
 }
 
 .info-card {
@@ -592,6 +610,7 @@ async function signOut() {
   .account,
   .palette-btn,
   .cards,
+  .news,
   .foot-links,
   .ws-gear,
   .spacer {

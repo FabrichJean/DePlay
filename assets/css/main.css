@@ -324,9 +324,9 @@ body {
 
 .content {
   width: 100%;
-  max-width: 980px;
+  max-width: 1060px;
   margin: 0 auto;
-  padding: 8px 36px 64px;
+  padding: 22px 36px 64px;
 }
 
 @media (max-width: 900px) {
