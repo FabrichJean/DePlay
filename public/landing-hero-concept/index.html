@@ -42,7 +42,7 @@
   .shot-in{border:1px solid var(--border-strong);border-radius:16px;background:var(--paper);overflow:hidden}
 
   .stage{position:relative;aspect-ratio:16/8.6;min-height:420px;background:radial-gradient(120% 90% at 50% 0%,var(--tint-2),transparent 70%),var(--paper);overflow:hidden;cursor:pointer}
-  .scene{position:absolute;inset:0;display:grid;place-items:center;padding:34px 34px 96px;opacity:0;transform:scale(.985);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
+  .scene{position:absolute;inset:0;display:grid;place-items:center;padding:96px 34px 52px;opacity:0;transform:scale(.985);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
   .scene.cur{opacity:1;transform:none}
   .fade{opacity:0;transform:translateY(5px);transition:opacity .35s ease,transform .35s ease}
   .fade.on{opacity:1;transform:none}
@@ -98,7 +98,55 @@
   .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--border);z-index:9}
   .prog i{display:block;height:100%;width:0;background:var(--accent)}
   .shot-note{font-size:25px}
-  @media (max-width:760px){.stage{min-height:460px}.scene{padding:18px 14px 86px}.a-tabs span{font-size:12px}.b-log{font-size:11px}.c-page{padding:24px 20px}.c-page h4{font-size:24px}}
+  @media (max-width:760px){.pains,.nums{grid-template-columns:1fr}.hub{flex-wrap:wrap}.hub-line{display:none}.stage{min-height:620px}.scene{padding:18px 14px 86px}.a-tabs span{font-size:12px}.b-log{font-size:11px}.c-page{padding:24px 20px}.c-page h4{font-size:24px}}
+  .stage{background:var(--paper);transition:background .6s ease}
+  .stage.glow{background:radial-gradient(120% 90% at 50% 0%,var(--tint),transparent 72%),var(--paper)}
+  .ttl{position:absolute;top:7%;left:0;right:0;margin:0;padding:0 24px;text-align:center;font-size:clamp(20px,3.1vw,36px);font-weight:600;letter-spacing:-0.04em;line-height:1.15;color:var(--text)}
+  .ttl .ta{transition:opacity .35s}
+  .hl{color:var(--accent-light)}
+  .hl.fade{display:inline-block;max-width:0;overflow:hidden;white-space:nowrap;vertical-align:bottom;margin-left:-.25em;transition:max-width .6s ease,opacity .35s,transform .35s,margin .35s}
+  .hl.fade.on{max-width:24em;margin-left:0}
+  :root:not([data-theme="light"]) .hl{color:#7db0ff}
+  .ttl-xl{margin:18px 0 0;font-size:clamp(30px,5vw,56px);font-weight:600;letter-spacing:-0.045em;line-height:1.05;text-align:center}
+  .sub{margin:14px 0 0;font-size:clamp(15px,2vw,22px);color:var(--muted);text-align:center} .sub.small{font-size:15px} .sub.tiny{font-size:13px;font-family:var(--mono);margin-top:16px}
+  .scene.center{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:40px}
+  .scene .ta.fade{opacity:0}
+  .ta.fade.on{opacity:1}
+  .pains{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:min(820px,100%);margin-top:18px}
+  .pain{border:1px solid var(--border-strong);border-radius:14px;background:var(--panel);overflow:hidden}
+  .pain b{display:block;padding:12px 14px;font-size:15px;border-top:1px solid var(--border)}
+  .code{height:128px;padding:12px 14px;font-family:var(--mono);font-size:10.5px;line-height:1.75;color:var(--muted);overflow:hidden;background:var(--bg)}
+  .code .err{color:#f87171}
+  .big-logo{display:grid;place-items:center}
+  .hub{display:flex;align-items:center;justify-content:center;gap:14px;width:min(820px,100%);margin-top:20px}
+  .hub-src{display:flex;flex-direction:column;gap:10px}
+  .node{display:flex;align-items:center;gap:11px;padding:11px 16px;border:1px solid var(--border-strong);border-radius:12px;background:var(--panel);font-size:14px;font-weight:500;white-space:nowrap}
+  .node i{display:grid;place-items:center;width:26px;height:26px;border-radius:7px;background:var(--tint);color:var(--accent-light);font-style:normal;font-family:var(--mono);font-size:12px} .node i.g{color:var(--ok);background:rgba(34,199,138,.12)}
+  .hub-line{flex:1;min-width:30px;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);opacity:.6}
+  .hub-core{display:grid;place-items:center;width:100px;height:100px;border-radius:24px;border:1px solid var(--border-strong);background:var(--panel);box-shadow:0 20px 50px -20px rgba(59,130,246,.6)}
+  .gh{width:min(380px,100%);padding:24px;border:1px solid var(--border-strong);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);text-align:center}
+  .gh-top{display:flex;align-items:center;justify-content:center;gap:10px;font-size:18px;margin-bottom:20px}
+  .gh-btn{display:flex;align-items:center;justify-content:center;gap:10px;padding:13px;border-radius:10px;background:var(--text);color:var(--bg);font-size:14.5px;font-weight:600;transition:transform .12s,filter .12s}
+  .gh-btn.press{transform:scale(.97);filter:brightness(.9)}
+  .gh-ok{margin-top:14px;font-size:13px;color:var(--ok)}
+  .iso{width:min(560px,100%);padding:20px 22px;border:1px solid var(--border-strong);border-radius:16px;background:var(--panel);box-shadow:var(--shadow)}
+  .iso-head{display:flex;align-items:center;gap:12px;margin-bottom:8px} .iso-head code{font-size:12px;color:var(--muted)}
+  .iso ul{list-style:none;margin:0;padding:0} .iso li{display:flex;align-items:center;gap:12px;padding:12px 0;font-size:14.5px;color:var(--soft)} .iso li + li{border-top:1px dashed var(--border-strong)}
+  .iso li i{display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--tint);color:var(--accent-light);font-style:normal;font-size:11px;font-weight:700}
+  .env{width:min(520px,100%);border:1px solid var(--border-strong);border-radius:16px;background:var(--panel);box-shadow:var(--shadow);overflow:hidden}
+  .env-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--border);font-size:13.5px;font-weight:600}
+  .env-head .lock{font-family:var(--mono);font-size:11.5px;font-weight:400;color:var(--ok)}
+  .env-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 18px;font-size:12.5px} .env-row + .env-row{border-top:1px solid var(--border)}
+  .env-row .mask{color:var(--subtle);letter-spacing:.1em}
+  .db-term.mini{width:min(520px,100%)} .db-term.mini .db-term-body{min-height:130px}
+  .nums{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;width:min(780px,100%);margin-top:16px}
+  .num{padding:20px 22px;border:1px solid var(--border-strong);border-radius:16px;background:var(--panel)}
+  .num small{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .num b{display:block;margin-top:14px;font-size:clamp(28px,3.6vw,44px);font-weight:600;letter-spacing:-0.04em;line-height:1;white-space:nowrap}
+  .num b u{text-decoration:none;font-size:.46em;font-weight:500;color:var(--muted);margin:0 3px 0 3px}
+  .num em{display:block;margin-top:10px;font-style:normal;font-size:13px;color:var(--muted)}
+  .a-btn.big{margin-top:22px;padding:14px 30px;font-size:16px;border-radius:12px;border-bottom-width:3px}
+  .a-btn.big.press2{transform:translateY(2px);border-bottom-width:1px}
   .split{display:grid;grid-template-columns:1fr 1fr;gap:56px;align-items:center}
   .split.rev .copy{order:2}
   .split .copy p{margin:18px 0 0;font-size:16.5px;line-height:1.6;color:var(--muted);max-width:470px}
@@ -206,60 +254,136 @@
     <div class="shot" id="demo">
       <div class="shot-in">
         <div class="stage is-idle" id="stage" role="group" aria-label="Deplay demo animation">
-          <div class="scene" data-from="0" data-to="6.2">
-            <div class="a-card fade" data-at="0.2">
-              <div class="a-tabs"><span class="on-tab" data-i18n="demo.git">Git repository</span><span data-i18n="demo.upload">Upload files</span></div>
-              <ul class="a-list">
-                <li><b>you/portfolio</b><em>Static HTML</em></li>
-                <li class="target" data-at="3" data-add="sel"><b>you/my-site</b><em>Vite</em></li>
-                <li><b>you/api-notes</b><em>Next.js</em></li>
-              </ul>
-              <div class="a-foot"><span class="a-branch">main</span><span class="a-btn" data-at="5.2" data-add="press" data-i18n="demo.deploy">Deploy</span></div>
-            </div>
-          </div>
-
-          <div class="scene" data-from="6.2" data-to="16.2">
-            <div class="b-card fade" data-at="6.4">
-              <div class="b-head"><b>my-site</b><span class="pill" data-at="6.4" data-add="building"><span class="dot"></span><span class="lbl-b" data-i18n="demo.building">Building</span><span class="lbl-d" data-i18n="shot.deployed">Deployed</span></span></div>
-              <div class="b-steps">
-                <span class="st" data-at="9.6" data-add="done"><i>✓</i>Build <em>24s</em></span><span class="ln"></span>
-                <span class="st" data-at="12.6" data-add="done"><i>✓</i>Test <em>3s</em></span><span class="ln"></span>
-                <span class="st" data-at="15.4" data-add="done"><i>✓</i>Deploy <em>5s</em></span>
-              </div>
-              <div class="b-log">
-                <div class="fade" data-at="6.8"><span class="t">13:09:48</span>Deployment queued.</div>
-                <div class="fade" data-at="7.6"><span class="t">13:09:49</span>Cloning repository you/my-site…</div>
-                <div class="fade" data-at="9.0"><span class="t">13:10:12</span>&gt; npm run build</div>
-                <div class="fade" data-at="11.4"><span class="t">13:10:30</span>vite v6 building for production…</div>
-                <div class="fade g" data-at="13.2"><span class="t">13:10:36</span>✓ Build completed</div>
-                <div class="fade g" data-at="15.0"><span class="t">13:10:41</span>Site published at https://my-site.fabrich.site</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="scene" data-from="16.2" data-to="24.2">
-            <div class="c-card fade" data-at="16.4">
-              <div class="c-bar"><i></i><i></i><i></i><span class="c-url">https://my-site.fabrich.site</span></div>
-              <div class="c-page">
-                <div class="c-badge fade" data-at="17.4"><span class="dot"></span><span data-i18n="shot.deployed">Deployed</span></div>
-                <h4 class="fade" data-at="17.8">Hello from my-site</h4>
-                <p class="fade" data-at="18.6" data-i18n="demo.live">Your site is live — a public address, no server to manage.</p>
-                <div class="c-lines fade" data-at="19.4"><span></span><span></span><span></span></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="caps" aria-live="polite">
-            <span class="cap" data-from="0" data-to="6.2" data-i18n="demo.c1">Pick a source.</span>
-            <span class="cap" data-from="6.2" data-to="16.2" data-i18n="demo.c2">Watch it build.</span>
-            <span class="cap" data-from="16.2" data-to="24.2" data-i18n="demo.c3">It’s live.</span>
-          </div>
+<div class="scene tone-plain" data-from="0" data-to="7.5">
+  <h3 class="ttl"><span class="ta fade" data-at="0.3"><span data-i18n="d.s1a">Hosting still means servers,</span></span> <span class="hl fade" data-at="1.6"><span data-i18n="d.s1b">certificates and nginx.</span></span></h3>
+  <div class="pains">
+    <div class="pain fade" data-at="2.2"><div class="code"><div class="fade" data-at="2.6">server { listen 443 ssl;</div><div class="fade" data-at="3.0">  ssl_certificate /etc/…/fullchain.pem;</div><div class="fade" data-at="3.4">  proxy_pass http://127.0.0.1:3100; }</div><div class="fade err" data-at="3.9">nginx: [emerg] unknown directive</div></div><b><span data-i18n="d.p1">Server setup.</span></b></div>
+    <div class="pain fade" data-at="4.4"><div class="code"><div class="fade" data-at="4.6">$ certbot --nginx -d my-site.com</div><div class="fade" data-at="5.0">Challenge failed for domain…</div><div class="fade err" data-at="5.4">Renewal due in 3 days</div></div><b><span data-i18n="d.p2">Certificates.</span></b></div>
+    <div class="pain fade" data-at="5.8"><div class="code"><div class="fade" data-at="6.0">$ ssh root@server</div><div class="fade" data-at="6.3">$ git pull &amp;&amp; npm run build</div><div class="fade" data-at="6.6">$ pm2 restart app</div><div class="fade err" data-at="6.9">…again, on every change.</div></div><b><span data-i18n="d.p3">Manual deploys.</span></b></div>
+  </div>
+</div>
+<div class="scene tone-glow center" data-from="7.5" data-to="11.5">
+  <div class="big-logo fade" data-at="7.8"><svg width="88" height="88" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dplS" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dplS)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dplS)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dplS)"/></svg></div>
+  <h3 class="ttl-xl fade" data-at="8.1"><span data-i18n="d.s2a">So we built</span> <span class="hl">Deplay.</span></h3>
+  <p class="sub fade" data-at="9.2"><span data-i18n="d.s2b">Hosting you don’t have to</span> <span class="hl fade" data-at="10.2"><span data-i18n="d.s2c">run yourself.</span></span></p>
+</div>
+<div class="scene tone-glow" data-from="11.5" data-to="17">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s3a">Start from</span></span> <span class="hl fade" data-at="12.6" data-i18n="d.s3b">what you have.</span></h3>
+  <div class="hub">
+    <div class="hub-src">
+      <div class="node fade" data-at="12.3"><i>⌥</i><span><span data-i18n="d.src1">GitHub repository</span></span></div>
+      <div class="node fade" data-at="12.8"><i>▤</i><span><span data-i18n="d.src2">Folder or zip</span></span></div>
+      <div class="node fade" data-at="13.3"><i>›_</i><span><span data-i18n="d.src3">Terminal (CLI)</span></span></div>
+    </div>
+    <div class="hub-line fade" data-at="13.6"></div>
+    <div class="hub-core fade" data-at="13.8"><svg width="64" height="64" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dplS" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dplS)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dplS)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dplS)"/></svg></div>
+    <div class="hub-line fade" data-at="14.6"></div>
+    <div class="node out fade" data-at="14.9"><i class="g">●</i><span>my-site.fabrich.site</span></div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="17" data-to="21">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s4a">Sign in once.</span></span> <span class="hl fade" data-at="19.8" data-i18n="d.s4b">That’s the setup.</span></h3>
+  <div class="gh fade" data-at="17.4">
+    <div class="gh-top"><svg width="30" height="30" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dplS" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dplS)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dplS)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dplS)"/></svg><b>Deplay</b></div>
+    <div class="gh-btn" data-at="19.3" data-add="press"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.4 5.4 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"/><path d="M9 18c-4.51 2-5-2-7-2"/></svg><span><span data-i18n="d.gh">Continue with GitHub</span></span></div>
+    <div class="gh-ok fade" data-at="19.9">✓ <span data-i18n="d.ghok">Connected — your repositories are ready.</span></div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="21" data-to="25">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s5a">Pick a repository.</span></span> <span class="hl fade" data-at="22.4" data-i18n="d.s5b">Hit Deploy.</span></h3>
+  <div class="a-card fade" data-at="21.3">
+    <div class="a-tabs"><span class="on-tab"><span data-i18n="demo.git">Git repository</span></span><span><span data-i18n="demo.upload">Upload files</span></span></div>
+    <ul class="a-list">
+      <li><b>you/portfolio</b><em>Static HTML</em></li>
+      <li class="target" data-at="22.8" data-add="sel"><b>you/my-site</b><em>Vite</em></li>
+      <li><b>you/api-notes</b><em>Next.js</em></li>
+    </ul>
+    <div class="a-foot"><span class="a-branch">main</span><span class="a-btn" data-at="24.3" data-add="press"><span data-i18n="demo.deploy">Deploy</span></span></div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="25" data-to="33">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s6a">Watch it</span></span> <span class="hl fade" data-at="25.9" data-i18n="d.s6b">build.</span></h3>
+  <div class="b-card fade" data-at="25.4">
+    <div class="b-head"><b>my-site</b><span class="pill" data-at="25.4" data-add="building"><span class="dot"></span><span class="lbl-b"><span data-i18n="demo.building">Building</span></span><span class="lbl-d"><span data-i18n="shot.deployed">Deployed</span></span></span></div>
+    <div class="b-steps">
+      <span class="st" data-at="28.2" data-add="done"><i>✓</i>Build <em>24s</em></span><span class="ln"></span>
+      <span class="st" data-at="30.4" data-add="done"><i>✓</i>Test <em>3s</em></span><span class="ln"></span>
+      <span class="st" data-at="32.2" data-add="done"><i>✓</i>Deploy <em>5s</em></span>
+    </div>
+    <div class="b-log">
+      <div class="fade" data-at="25.8"><span class="t">13:09:48</span>Deployment queued.</div>
+      <div class="fade" data-at="26.6"><span class="t">13:09:49</span>Cloning repository you/my-site…</div>
+      <div class="fade" data-at="27.6"><span class="t">13:10:12</span>&gt; npm run build</div>
+      <div class="fade" data-at="29.0"><span class="t">13:10:30</span>vite v6 building for production…</div>
+      <div class="fade g" data-at="30.6"><span class="t">13:10:36</span>✓ Build completed</div>
+      <div class="fade g" data-at="32.0"><span class="t">13:10:41</span>Site published at https://my-site.fabrich.site</div>
+    </div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="33" data-to="37">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s7a">Every build runs</span></span> <span class="hl fade" data-at="34" data-i18n="d.s7b">on its own.</span></h3>
+  <div class="iso fade" data-at="33.4">
+    <div class="iso-head"><span class="pill ok"><span class="dot"></span>container</span><code>node:22-slim</code></div>
+    <ul>
+      <li class="fade" data-at="34.2"><i>✓</i><span data-i18n="d.i1">Isolated from your account and other projects</span></li>
+      <li class="fade" data-at="34.9"><i>✓</i><span data-i18n="d.i2">2 GB of memory · 2 vCPU</span></li>
+      <li class="fade" data-at="35.6"><i>✓</i><span data-i18n="d.i3">Read-only filesystem, only your folder mounted</span></li>
+    </ul>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="37" data-to="41">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s8a">Secrets stay</span></span> <span class="hl fade" data-at="38" data-i18n="d.s8b">secret.</span></h3>
+  <div class="env fade" data-at="37.4">
+    <div class="env-head"><span data-i18n="d.e0">Environment variables</span><span class="lock fade" data-at="39.6">🔒 <span data-i18n="d.e1">encrypted</span></span></div>
+    <div class="env-row fade" data-at="37.8"><code>DATABASE_URL</code><code class="mask">••••••••••••••••</code></div>
+    <div class="env-row fade" data-at="38.4"><code>API_KEY</code><code class="mask">••••••••••••</code></div>
+    <div class="env-row fade" data-at="39.0"><code>SMTP_PASSWORD</code><code class="mask">••••••••</code></div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="41" data-to="46">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s9a">It’s</span></span> <span class="hl fade" data-at="42" data-i18n="d.s9b">live.</span></h3>
+  <div class="c-card fade" data-at="41.4">
+    <div class="c-bar"><i></i><i></i><i></i><span class="c-url">https://my-site.fabrich.site</span></div>
+    <div class="c-page">
+      <div class="c-badge fade" data-at="42.3"><span class="dot"></span><span data-i18n="shot.deployed">Deployed</span></div>
+      <h4 class="fade" data-at="42.9">Hello from my-site</h4>
+      <p class="fade" data-at="43.5"><span data-i18n="demo.live">Your site is live — a public address, no server to manage.</span></p>
+      <div class="c-lines fade" data-at="44.2"><span></span><span></span><span></span></div>
+    </div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="46" data-to="51">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s10a">Prefer the terminal?</span></span> <span class="hl fade" data-at="47.5" data-i18n="d.s10b">One command.</span></h3>
+  <div class="db-term mini fade" data-at="46.4">
+    <div class="db-term-bar"><i></i><i></i><i></i><span>terminal</span></div>
+    <div class="db-term-body">
+      <div class="cmd fade" data-at="46.8"><span class="p">$</span> npx deplay-cli deploy</div>
+      <div class="ln fade" data-at="48.0">› Packing 12 files</div>
+      <div class="ln fade" data-at="48.6">› Uploading</div>
+      <div class="ok fade" data-at="49.6">✔ Live at https://my-site.fabrich.site</div>
+    </div>
+  </div>
+</div>
+<div class="scene tone-glow" data-from="51" data-to="55.5">
+  <h3 class="ttl"><span class="ta"><span data-i18n="d.s11a">Real limits.</span></span> <span class="hl fade" data-at="52" data-i18n="d.s11b">No surprises.</span></h3>
+  <div class="nums">
+    <div class="num fade" data-at="51.6"><small><span data-i18n="d.n1">Storage</span></small><b>700<u>MB</u></b><em><span data-i18n="d.n1d">per account</span></em></div>
+    <div class="num fade" data-at="52.3"><small><span data-i18n="d.n2">Each build</span></small><b>2<u>GB</u> · 2<u>vCPU</u></b><em><span data-i18n="d.n2d">isolated container</span></em></div>
+    <div class="num fade" data-at="53.0"><small><span data-i18n="d.n3">Builds</span></small><b>3<u><span data-i18n="d.n3u">at once</span></u></b><em><span data-i18n="d.n3d">across the server</span></em></div>
+  </div>
+</div>
+<div class="scene tone-glow center" data-from="55.5" data-to="61">
+  <div class="fade" data-at="55.8"><svg width="46" height="46" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dplS" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dplS)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dplS)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dplS)"/></svg></div>
+  <h3 class="ttl-xl fade" data-at="56.1"><span data-i18n="d.f1">Publish</span> <span class="hl fade" data-at="57"><span data-i18n="d.f2">tonight.</span></span></h3>
+  <p class="sub small fade" data-at="57.6"><span data-i18n="d.f3">700 MB per account · no credit card</span></p>
+  <div class="a-btn big fade" data-at="58.2" data-add="press2"><span data-i18n="hero.cta">Start free</span> →</div>
+  <p class="sub tiny fade" data-at="59">deplay.fabrich.site</p>
+</div>
 
           <svg class="cursor" id="cursor" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 1.8L10.5 19z" fill="#fff" stroke="#17171a" stroke-width="1.5" stroke-linejoin="round"/></svg>
-
           <button type="button" class="ovl" id="ovl" aria-label="Play demo">
             <span class="ovl-btn"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M7 4.5v15L20 12z" fill="currentColor"/></svg></span>
-            <span class="ovl-meta"><b id="ovlTime">0:24</b><span class="spd" id="spd" role="button" tabindex="0">1×</span></span>
+            <span class="ovl-meta"><b id="ovlTime">1:01</b><span class="spd" id="spd" role="button" tabindex="0">1×</span></span>
           </button>
           <div class="prog"><i id="prog"></i></div>
         </div>
@@ -372,30 +496,39 @@
   <script>
     (function () {
       var stage = document.getElementById('stage'); if (!stage) return
-      var DUR = 24.2, speed = 1, t = 0, playing = false, last = 0, raf = 0
-      var scenes = [].slice.call(stage.querySelectorAll('.scene,.cap'))
+      var DUR = 61, speed = 1, t = 0, playing = false, last = 0, raf = 0
+      var scenes = [].slice.call(stage.querySelectorAll('.scene'))
       var timed = [].slice.call(stage.querySelectorAll('[data-at]'))
       var cursor = document.getElementById('cursor'), prog = document.getElementById('prog')
       var ovl = document.getElementById('ovl'), ovlTime = document.getElementById('ovlTime'), spd = document.getElementById('spd')
-      // trajet du curseur : [temps, x %, y %] — clics marqués par les repères data-at des scènes
-      var path = [[0.2, 84, 76], [2.4, 52, 46], [3.0, 52, 46], [5.0, 74, 64], [5.2, 74, 64], [6.0, 86, 80]]
+      // trajet du curseur : [temps, x %, y %] ; visible seulement dans les fenêtres VIS
+      var path = [[17.0, 84, 76], [18.7, 50, 62], [19.3, 50, 62], [19.9, 62, 70],
+                  [21.2, 84, 76], [22.6, 50, 50], [22.8, 50, 50], [24.2, 66, 68], [24.4, 66, 68], [24.9, 84, 82],
+                  [57.0, 72, 84], [58.9, 50, 73], [59.6, 50, 73], [60.6, 62, 84]]
+      var VIS = [[17.0, 19.95], [21.2, 24.95], [57.0, 60.6]]
       function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2) }
       function render() {
-        scenes.forEach(function (el) { var f = +el.dataset.from, to = +el.dataset.to; el.classList.toggle('cur', t >= f && (t < to || (to >= DUR && t >= DUR))) })
+        var glow = false
+        scenes.forEach(function (el) {
+          var f = +el.dataset.from, to = +el.dataset.to
+          var cur = t >= f && (t < to || (to >= DUR && t >= DUR))
+          el.classList.toggle('cur', cur)
+          if (cur && el.classList.contains('tone-glow')) glow = true
+        })
+        stage.classList.toggle('glow', glow)
         timed.forEach(function (el) {
           var on = t >= +el.dataset.at
           if (el.classList.contains('fade')) el.classList.toggle('on', on)
           if (el.dataset.add) el.classList.toggle(el.dataset.add, on)
         })
-        var vis = t < 6.1 && t >= 0.2
+        var vis = VIS.some(function (w) { return t >= w[0] && t <= w[1] })
         cursor.classList.toggle('vis', vis)
         if (vis) {
           var a = path[0], b = path[path.length - 1]
           for (var i = 0; i < path.length - 1; i++) if (t >= path[i][0] && t <= path[i + 1][0]) { a = path[i]; b = path[i + 1]; break }
           var k = b[0] === a[0] ? 1 : Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])))
           k = k * k * (3 - 2 * k)
-          var x = a[1] + (b[1] - a[1]) * k, y = a[2] + (b[2] - a[2]) * k
-          cursor.style.transform = 'translate(' + (stage.clientWidth * x / 100) + 'px,' + (stage.clientHeight * y / 100) + 'px)'
+          cursor.style.transform = 'translate(' + (stage.clientWidth * (a[1] + (b[1] - a[1]) * k) / 100) + 'px,' + (stage.clientHeight * (a[2] + (b[2] - a[2]) * k) / 100) + 'px)'
         }
         prog.style.width = (100 * t / DUR) + '%'
         ovlTime.textContent = fmt(DUR - t)
@@ -409,13 +542,12 @@
       function play() { if (t >= DUR) t = 0; playing = true; stage.classList.add('playing'); stage.classList.remove('is-idle'); last = performance.now(); raf = requestAnimationFrame(tick) }
       function pause() { playing = false; stage.classList.remove('playing'); cancelAnimationFrame(raf) }
       ovl.addEventListener('click', function (e) { if (e.target === spd) return; play() })
-      stage.addEventListener('click', function (e) { if (playing && e.target.closest('.stage') && !e.target.closest('.ovl')) pause() })
+      stage.addEventListener('click', function (e) { if (playing && !e.target.closest('.ovl')) pause() })
       function cycle(e) { e.stopPropagation(); speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1; spd.textContent = speed + '×' }
       spd.addEventListener('click', cycle)
       spd.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); cycle(e) } })
-      // état de départ : première scène floutée derrière le bouton ; mouvement réduit : scène finale fixe
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { t = 20; render(); ovl.style.display = 'none'; return }
-      t = 3.6; render(); t = 0; prog.style.width = '0'; ovlTime.textContent = fmt(DUR)
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { t = DUR; render(); ovl.style.display = 'none'; return }
+      t = 9.6; render(); t = 0; prog.style.width = '0'; ovlTime.textContent = fmt(DUR)
       window.addEventListener('resize', render)
     })()
   </script>
