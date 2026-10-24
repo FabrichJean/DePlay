@@ -75,14 +75,6 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearInterval(timer))
 
-const copied = ref(false)
-async function copyCli() {
-  try {
-    await navigator.clipboard.writeText('npx deplay-cli deploy')
-    copied.value = true
-    setTimeout(() => { copied.value = false }, 1500)
-  } catch {}
-}
 
 const firstName = computed(() => user.value?.firstName ?? '')
 const greeting = computed(() => {
@@ -100,6 +92,7 @@ const runningServices = computed(() => services.value.filter((item) => item.stat
 const attentionProjects = computed(() => projects.value.filter((item) => item.status === 'attention'))
 const failedDeployments = computed(() => deployments.value.filter((item) => item.status === 'failed').slice(0, 5))
 const stoppedServices = computed(() => services.value.filter((item) => item.state !== 'running'))
+const checklistDone = ref(false)
 const attentionTotal = computed(() => failedDeployments.value.length + stoppedServices.value.length + attentionProjects.value.length)
 </script>
 
@@ -165,30 +158,9 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
       </NuxtLink>
     </section>
 
-    <!-- Premier lancement : aucun projet, on montre les deux façons de commencer -->
-    <section v-if="loaded && !projects.length" class="start">
-      <p class="label">Start here</p>
-      <h2>Publish your first project.</h2>
-      <p class="muted">Import a repository, upload a folder, or deploy from your terminal.</p>
+    <GettingStarted v-if="loaded && !checklistDone" :project-count="projects.length" @done="checklistDone = $event" />
 
-      <div class="term">
-        <div class="term-bar"><i /><i /><i /><span>terminal</span></div>
-        <button type="button" class="term-line" @click="copyCli">
-          <span class="prompt">$</span>
-          <code>npx deplay-cli deploy</code>
-          <span class="copy" :class="{ done: copied }">
-            <AppIcon :name="copied ? 'check' : 'copy'" :size="14" />
-          </span>
-        </button>
-      </div>
-
-      <div class="start-actions">
-        <NuxtLink to="/new/website" class="btn btn-primary">Import a repository or folder</NuxtLink>
-        <NuxtLink to="/settings" class="btn">Create a CLI token</NuxtLink>
-      </div>
-    </section>
-
-    <div v-else class="grid">
+    <div v-if="projects.length" class="grid">
       <section class="panel">
         <header class="panel-head">
           <p class="label">Projects</p>
@@ -537,101 +509,6 @@ h2 {
   padding: 28px 18px;
   color: var(--muted);
   font-size: 13px;
-}
-
-/* Premier lancement */
-.start {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 36px 36px 32px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background:
-    radial-gradient(90% 120% at 0% 0%, rgba(59, 130, 246, 0.07), transparent 60%),
-    var(--card);
-}
-
-.start .muted {
-  margin-top: 6px;
-}
-
-.term {
-  width: min(480px, 100%);
-  margin-top: 22px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  background: #050506;
-  overflow: hidden;
-}
-
-.term-bar {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.term-bar i {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ff5f57;
-}
-
-.term-bar i:nth-child(2) {
-  background: #febc2e;
-}
-
-.term-bar i:nth-child(3) {
-  background: #28c840;
-}
-
-.term-bar span {
-  margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--subtle);
-}
-
-.term-line {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 14px 14px;
-  text-align: left;
-  font-family: var(--font-mono);
-  font-size: 13px;
-}
-
-.prompt {
-  color: var(--subtle);
-}
-
-.term-line code {
-  flex: 1;
-}
-
-.copy {
-  color: var(--subtle);
-  transition: color 0.15s;
-}
-
-.term-line:hover .copy {
-  color: var(--text);
-}
-
-.copy.done {
-  color: var(--ok);
-}
-
-.start-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 22px;
 }
 
 @media (max-width: 900px) {
