@@ -68,7 +68,7 @@ const image = computed(() => (props.status === 'live' ? props.thumbnailUrl : nul
 .topbar {
   height: 8px;
   border-radius: 3px;
-  background: #1d2934;
+  background: var(--border);
 }
 
 .content {
@@ -81,7 +81,7 @@ const image = computed(() => (props.status === 'live' ? props.thumbnailUrl : nul
 .side {
   width: 22%;
   border-radius: 3px;
-  background: #15202a;
+  background: var(--card-hover);
 }
 
 .main {

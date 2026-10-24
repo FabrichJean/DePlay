@@ -70,8 +70,8 @@ const visible = computed(() =>
           label="Deployed"
           icon="check"
         />
-        <StatusBadge v-else-if="item.status === 'building'" label="Building" tone="neutral" pulse />
-        <StatusBadge v-else label="Failed" tone="neutral" />
+        <StatusBadge v-else-if="item.status === 'building'" label="Building" tone="info" pulse />
+        <StatusBadge v-else label="Failed" tone="danger" />
 
         <div class="when">
           <span>{{ item.createdLabel }}</span>

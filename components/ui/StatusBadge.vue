@@ -4,7 +4,7 @@ import type { IconName } from '~/constants/icons'
 withDefaults(
   defineProps<{
     label: string
-    tone?: 'success' | 'neutral'
+    tone?: 'success' | 'neutral' | 'info' | 'danger'
     icon?: IconName
     pulse?: boolean
   }>(),

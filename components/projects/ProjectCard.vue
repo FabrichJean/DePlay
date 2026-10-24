@@ -97,7 +97,7 @@ const color = computed(() => STATUS_META[props.project.status].color)
 }
 
 .card:hover {
-  border-color: #2a3a48;
+  border-color: var(--border-strong);
 }
 
 .head {

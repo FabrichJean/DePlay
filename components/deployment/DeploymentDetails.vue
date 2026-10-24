@@ -30,7 +30,7 @@ watch(
 
       <DeploymentProgress :steps="deployment.steps" />
 
-      <DeploymentLogs :deployment="deployment" :lines="deployment.logs" :duration="deployment.duration" live />
+      <DeploymentLogs :deployment="deployment" :lines="deployment.logs" :duration="deployment.duration" :live="deployment.status === 'building'" />
 
       <div class="metrics">
         <MetricCard
@@ -83,7 +83,7 @@ watch(
 /* Page projet : une colonne centrée et compacte */
 .page.is-compact {
   margin: 0 auto;
-  max-width: 750px;
+  max-width: 980px;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }

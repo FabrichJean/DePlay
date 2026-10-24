@@ -7,89 +7,111 @@ defineProps<{
 </script>
 
 <template>
-  <AppCard>
-    <h2 class="card-title">Deployment Progress</h2>
-
-    <ol class="steps">
-      <li v-for="step in steps" :key="step.key" class="step" :class="`is-${step.status}`">
-        <span class="step-circle">
-          <AppIcon v-if="step.status === 'done'" name="check" :size="16" />
-        </span>
-        <span class="step-label">{{ step.label }}</span>
-        <span class="step-duration">{{ step.duration }}</span>
-      </li>
-    </ol>
-  </AppCard>
+  <ol class="pipeline" aria-label="Deployment progress">
+    <li v-for="step in steps" :key="step.key" class="step" :class="`is-${step.status}`">
+      <span class="mark">
+        <AppIcon v-if="step.status === 'done'" name="check" :size="12" />
+      </span>
+      <span class="step-label">{{ step.label }}</span>
+      <span class="step-duration">{{ step.duration }}</span>
+    </li>
+  </ol>
 </template>
 
 <style scoped>
-.card-title {
-  margin-bottom: 26px;
-}
-
-.steps {
-  position: relative;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  list-style: none;
+.pipeline {
+  display: flex;
+  align-items: center;
   margin: 0;
-  padding: 0;
-}
-
-/* Ligne de connexion entre le centre du 1er et du dernier cercle */
-.steps::before {
-  content: '';
-  position: absolute;
-  top: 17px;
-  left: 12.5%;
-  right: 12.5%;
-  height: 2px;
-  background: var(--primary);
+  padding: 14px 18px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
 .step {
-  position: relative;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 8px;
+  gap: 10px;
+  flex: 0 0 auto;
 }
 
-.step-circle {
+/* Filet entre deux étapes ; il prend la couleur de l'étape qui précède */
+.step + .step::before {
+  content: '';
+  width: clamp(24px, 6vw, 80px);
+  height: 1px;
+  margin: 0 6px 0 4px;
+  background: var(--border-strong);
+}
+
+.step.is-done + .step::before {
+  background: var(--ok);
+}
+
+.mark {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
-  background: var(--primary);
-  color: #ffffff;
-  box-shadow: 0 0 0 6px var(--card);
+  border: 1px solid var(--border-strong);
+  color: #04130d;
 }
 
-.step.is-pending .step-circle {
-  background: var(--card-hover);
-  border: 2px solid var(--border);
+.is-done .mark {
+  background: var(--ok);
+  border-color: var(--ok);
+}
+
+.is-running .mark {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.12);
+  animation: breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    box-shadow: 0 0 0 7px rgba(59, 130, 246, 0);
+  }
 }
 
 .step-label {
+  font-size: 13px;
   font-weight: 600;
-  margin-top: 6px;
+}
+
+.is-pending .step-label {
+  color: var(--subtle);
+  font-weight: 500;
 }
 
 .step-duration {
-  font-size: 12px;
-  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--subtle);
 }
 
 @media (max-width: 560px) {
-  .steps {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    row-gap: 22px;
+  .pipeline {
+    flex-wrap: wrap;
+    row-gap: 12px;
   }
 
-  .steps::before {
+  .step + .step::before {
     display: none;
+  }
+
+  .step {
+    flex: 1 1 40%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-running .mark {
+    animation: none;
   }
 }
 </style>
