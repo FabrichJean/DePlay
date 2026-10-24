@@ -75,6 +75,15 @@ onMounted(() => {
 })
 onBeforeUnmount(() => clearInterval(timer))
 
+const copied = ref(false)
+async function copyCli() {
+  try {
+    await navigator.clipboard.writeText('npx deplay-cli deploy')
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1500)
+  } catch {}
+}
+
 const firstName = computed(() => user.value?.firstName ?? '')
 const greeting = computed(() => {
   const hour = new Date().getHours()
@@ -96,317 +105,546 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
 
 <template>
   <div v-if="isSignedIn" class="page">
-    <header class="hero">
+    <header class="head">
       <div>
-        <p class="date">{{ today }}</p>
-        <h1>{{ greeting }}<template v-if="firstName">, <span class="accent">{{ firstName }}</span></template></h1>
-        <p class="subtitle">
-          {{ attentionTotal ? `${attentionTotal} thing${attentionTotal === 1 ? '' : 's'} to review` : 'Nothing needs your attention.' }}
-        </p>
+        <p class="label">{{ today }}</p>
+        <h1>{{ greeting }}<template v-if="firstName">, {{ firstName }}</template></h1>
       </div>
-      <div class="hero-actions">
-        <NuxtLink to="/new/website" class="btn btn-primary">New website</NuxtLink>
+      <div class="head-actions">
         <NuxtLink to="/new/website?type=webservice" class="btn">New web service</NuxtLink>
+        <NuxtLink to="/new/website" class="btn btn-primary">
+          <AppIcon name="plus" :size="14" />
+          New website
+        </NuxtLink>
       </div>
     </header>
 
-    <!-- Trois espaces de travail : un bloc par type, avec son accès direct -->
-    <section class="areas">
-      <NuxtLink to="/websites" class="area">
-        <span class="area-label">Websites</span>
-        <span class="area-value">{{ liveWebsites }}<small> / {{ websites.length }}</small></span>
-        <span class="area-note">live</span>
+    <!-- État du compte en une ligne : chaque bloc mène à sa page -->
+    <section class="strip" aria-label="Summary">
+      <NuxtLink to="/websites" class="cell">
+        <span class="label">Websites</span>
+        <span class="num">{{ liveWebsites }}<small>/{{ websites.length }}</small></span>
+        <span class="note">live</span>
       </NuxtLink>
-      <NuxtLink to="/webservices" class="area">
-        <span class="area-label">Web services</span>
-        <span class="area-value">{{ runningServices }}<small> / {{ webServices.length }}</small></span>
-        <span class="area-note">running</span>
+      <NuxtLink to="/webservices" class="cell">
+        <span class="label">Web services</span>
+        <span class="num">{{ runningServices }}<small>/{{ webServices.length }}</small></span>
+        <span class="note">running</span>
       </NuxtLink>
-      <NuxtLink to="/deployments" class="area">
-        <span class="area-label">Deployments</span>
-        <span class="area-value">{{ deployments.length }}</span>
-        <span class="area-note">{{ failedDeployments.length }} failed recently</span>
+      <NuxtLink to="/deployments" class="cell">
+        <span class="label">Deployments</span>
+        <span class="num">{{ deployments.length }}</span>
+        <span class="note" :class="{ bad: failedDeployments.length }">{{ failedDeployments.length }} failed</span>
       </NuxtLink>
-      <NuxtLink to="/usage" class="area">
-        <span class="area-label">Usage</span>
-        <span class="area-value">{{ projects.length }}</span>
-        <span class="area-note">projects · see storage and visits</span>
+      <NuxtLink to="/usage" class="cell">
+        <span class="label">Projects</span>
+        <span class="num">{{ projects.length }}</span>
+        <span class="note">storage and visits</span>
       </NuxtLink>
     </section>
 
-    <div class="split">
-      <section class="section">
-        <header class="section-head">
-          <h2>Needs attention</h2>
-          <span v-if="attentionTotal" class="count-danger">{{ attentionTotal }}</span>
+    <!-- À traiter d'abord : n'apparaît que s'il y a quelque chose -->
+    <section v-if="attentionTotal" class="alerts" aria-label="Needs attention">
+      <NuxtLink v-for="item in failedDeployments" :key="`d-${item.id}`" :to="`/deployments/${item.id}`" class="alert">
+        <span class="sdot is-failed" />
+        <span class="alert-text">Build failed for <strong>{{ item.projectName }}</strong></span>
+        <span class="muted">{{ item.createdLabel }}</span>
+        <AppIcon name="arrowRight" :size="13" />
+      </NuxtLink>
+      <NuxtLink v-for="item in stoppedServices" :key="`s-${item.id}`" :to="`/logs?project=${item.id}`" class="alert">
+        <span class="sdot is-warn" />
+        <span class="alert-text"><strong>{{ item.name }}</strong> is not running</span>
+        <span class="muted">logs</span>
+        <AppIcon name="arrowRight" :size="13" />
+      </NuxtLink>
+      <NuxtLink v-for="item in attentionProjects" :key="`p-${item.id}`" :to="`/projects/${item.id}`" class="alert">
+        <span class="sdot is-warn" />
+        <span class="alert-text"><strong>{{ item.name }}</strong> needs attention</span>
+        <span class="muted">open</span>
+        <AppIcon name="arrowRight" :size="13" />
+      </NuxtLink>
+    </section>
+
+    <!-- Premier lancement : aucun projet, on montre les deux façons de commencer -->
+    <section v-if="loaded && !projects.length" class="start">
+      <p class="label">Start here</p>
+      <h2>Publish your first project.</h2>
+      <p class="muted">Import a repository, upload a folder, or deploy from your terminal.</p>
+
+      <div class="term">
+        <div class="term-bar"><i /><i /><i /><span>terminal</span></div>
+        <button type="button" class="term-line" @click="copyCli">
+          <span class="prompt">$</span>
+          <code>npx deplay-cli deploy</code>
+          <span class="copy" :class="{ done: copied }">
+            <AppIcon :name="copied ? 'check' : 'copy'" :size="14" />
+          </span>
+        </button>
+      </div>
+
+      <div class="start-actions">
+        <NuxtLink to="/new/website" class="btn btn-primary">Import a repository or folder</NuxtLink>
+        <NuxtLink to="/settings" class="btn">Create a CLI token</NuxtLink>
+      </div>
+    </section>
+
+    <div v-else class="grid">
+      <section class="panel">
+        <header class="panel-head">
+          <p class="label">Projects</p>
+          <NuxtLink v-if="projects.length > 8" to="/websites" class="link">See all</NuxtLink>
         </header>
-        <ul v-if="attentionTotal" class="list">
-          <li v-for="item in failedDeployments" :key="`d-${item.id}`">
-            <NuxtLink :to="`/deployments/${item.id}`" class="item">
-              <span class="dot" style="background: #f87171" />
-              <span class="item-text">Failed build for <strong>{{ item.projectName }}</strong></span>
-              <span class="muted">{{ item.createdLabel }}</span>
-            </NuxtLink>
-          </li>
-          <li v-for="item in stoppedServices" :key="`s-${item.id}`">
-            <NuxtLink :to="`/logs?project=${item.id}`" class="item">
-              <span class="dot" style="background: #f59e0b" />
-              <span class="item-text"><strong>{{ item.name }}</strong> is not running</span>
-              <span class="muted">Logs</span>
-            </NuxtLink>
-          </li>
-          <li v-for="item in attentionProjects" :key="`p-${item.id}`">
-            <NuxtLink :to="`/projects/${item.id}`" class="item">
-              <span class="dot" style="background: #f59e0b" />
-              <span class="item-text"><strong>{{ item.name }}</strong> needs attention</span>
-              <span class="muted">Open</span>
-            </NuxtLink>
-          </li>
-        </ul>
-        <p v-else class="empty">All clear.</p>
+        <div v-if="projects.length" class="table" role="table">
+          <NuxtLink
+            v-for="project in projects.slice(0, 8)"
+            :key="project.id"
+            :to="`/projects/${project.id}`"
+            class="row"
+            role="row"
+          >
+            <span class="sdot" :class="`is-${project.status}`" :title="project.status" />
+            <span class="name">{{ project.name }}</span>
+            <span class="kind mono">{{ project.type === 'webservice' ? 'service' : 'site' }}</span>
+            <span class="url mono">{{ project.url ? project.url.replace(/^https?:\/\//, '') : '—' }}</span>
+            <span class="when mono">{{ project.updatedLabel }}</span>
+          </NuxtLink>
+        </div>
+        <p v-else class="empty">Loading…</p>
       </section>
 
-      <section class="section">
-        <header class="section-head">
-          <h2>Recent deployments</h2>
+      <section class="panel">
+        <header class="panel-head">
+          <p class="label">Activity</p>
           <NuxtLink to="/deployments" class="link">See all</NuxtLink>
         </header>
-        <ul v-if="deployments.length" class="list">
-          <li v-for="item in deployments.slice(0, 5)" :key="item.id">
-            <NuxtLink :to="item.projectId ? `/projects/${item.projectId}` : `/deployments/${item.id}`" class="item">
-              <span class="item-text">
+        <ol v-if="deployments.length" class="feed">
+          <li v-for="item in deployments.slice(0, 8)" :key="item.id">
+            <NuxtLink :to="item.projectId ? `/projects/${item.projectId}` : `/deployments/${item.id}`" class="event">
+              <span class="sdot" :class="`is-${item.status}`" />
+              <span class="event-text">
                 <strong>{{ item.projectName }}</strong>
-                <span class="muted"> · {{ item.branch || 'upload' }}</span>
+                <span class="muted mono">{{ item.branch || 'upload' }}</span>
               </span>
-              <span class="muted">{{ item.createdLabel }}</span>
+              <span class="when mono">{{ item.createdLabel }}</span>
             </NuxtLink>
           </li>
-        </ul>
-        <p v-else class="empty">{{ loaded ? 'No deployments yet.' : 'Loading…' }}</p>
+        </ol>
+        <p v-else class="empty">No deployments yet.</p>
       </section>
     </div>
   </div>
-
 </template>
 
 <style scoped>
 .page {
   display: flex;
   flex-direction: column;
-  gap: 56px;
-  max-width: 1040px;
+  gap: 28px;
+  max-width: 1080px;
   margin: 0 auto;
-  padding: 8px 0 48px;
+}
+
+.head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 h1 {
-  margin-top: 8px;
-  font-size: 34px;
+  margin-top: 6px;
+  font-size: 28px;
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.15;
 }
 
 h2 {
-  font-size: 15px;
-  font-weight: 600;
+  margin-top: 10px;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-.accent {
-  color: var(--primary);
+.head-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
-.date {
-  font-size: 13px;
-  color: var(--muted);
-}
-
-.subtitle,
 .muted {
   color: var(--muted);
   font-size: 13px;
 }
 
-/* Bandeau : photo de montagnes bleues, assombrie pour garder le texte lisible */
-.hero {
-  position: relative;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 16px;
-  min-height: 170px;
-  padding: 26px 28px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(10, 15, 20, 0.92) 0%, rgba(10, 15, 20, 0.55) 55%, rgba(10, 15, 20, 0.25) 100%),
-    url('/images/dashboard-hero.jpg') center 40% / cover no-repeat;
-}
-
-.hero-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-/* Trois espaces de travail : colonnes séparées par des filets, chacune cliquable */
-.areas {
+/* Bandeau de chiffres : une ligne, des filets, aucune carte */
+.strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  border-top: 1px solid var(--border);
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
 }
 
-.area {
+.cell {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 26px 24px;
+  gap: 4px;
+  padding: 16px 20px;
   transition: background 0.15s;
 }
 
-.area + .area {
+.cell + .cell {
   border-left: 1px solid var(--border);
 }
 
-.area:hover {
+.cell:hover {
   background: var(--card-hover);
 }
 
-.area-label {
-  font-size: 12px;
-  color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
+.cell:first-child {
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
 }
 
-.area-value {
-  font-size: 34px;
+.cell:last-child {
+  border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+}
+
+.label {
+  font-size: 10.5px;
+}
+
+.num {
+  font-size: 30px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1.1;
 }
 
-.area-value small {
-  font-size: 16px;
+.num small {
+  font-size: 15px;
   font-weight: 500;
-  color: var(--muted);
+  color: var(--subtle);
 }
 
-.area-note {
-  font-size: 12px;
-  color: var(--muted);
+.note {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--subtle);
 }
 
-.split {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 56px;
+.note.bad {
+  color: var(--danger);
 }
 
-.section {
+.alerts {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  border-radius: var(--radius-lg);
+  background: rgba(245, 158, 11, 0.04);
 }
 
-.section-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.link {
-  font-size: 13px;
-  color: var(--primary);
-}
-
-.count-danger {
-  font-size: 12px;
-  font-weight: 600;
-  color: #f87171;
-}
-
-.empty {
-  color: var(--muted);
-  font-size: 13px;
-  padding: 16px 0;
-}
-
-.list {
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-}
-
-.list li + li {
-  border-top: 1px solid var(--border);
-}
-
-.item {
+.alert {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 14px 4px;
-  font-size: 14px;
-  transition: background 0.15s;
+  padding: 11px 16px;
+  font-size: 13.5px;
+  color: var(--muted);
 }
 
-.item:hover {
-  background: var(--card-hover);
+.alert + .alert {
+  border-top: 1px solid rgba(245, 158, 11, 0.16);
 }
 
-.item-text {
+.alert:hover {
+  color: var(--text);
+}
+
+.alert-text {
   flex: 1;
   min-width: 0;
 }
 
-.item > .muted {
-  font-size: 12px;
-  white-space: nowrap;
+.alert strong {
+  color: var(--text);
+  font-weight: 600;
 }
 
-.dot {
-  display: inline-block;
+/* Pastille d'état, la même partout */
+.sdot {
   width: 8px;
   height: 8px;
   flex-shrink: 0;
   border-radius: 50%;
+  background: var(--subtle);
 }
 
-@media (max-width: 960px) {
-  .areas {
+.sdot.is-live,
+.sdot.is-deployed {
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(34, 199, 138, 0.55);
+}
+
+.sdot.is-building {
+  background: var(--primary);
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+.sdot.is-attention,
+.sdot.is-warn {
+  background: var(--warn);
+}
+
+.sdot.is-failed {
+  background: var(--danger);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 13px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.link {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.link:hover {
+  color: var(--text);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1.1fr) 56px minmax(0, 1.2fr) 76px;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 18px;
+  transition: background 0.12s;
+}
+
+.row + .row,
+.event + .event {
+  border-top: 1px solid var(--border);
+}
+
+.feed {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feed li + li {
+  border-top: 1px solid var(--border);
+}
+
+.row:hover,
+.event:hover {
+  background: var(--card-hover);
+}
+
+.name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kind,
+.url,
+.when {
+  font-size: 11.5px;
+  color: var(--subtle);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.url {
+  color: var(--muted);
+}
+
+.when {
+  text-align: right;
+}
+
+.event {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 18px;
+  transition: background 0.12s;
+}
+
+.event-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.event-text strong {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.event-text .muted {
+  font-size: 11.5px;
+}
+
+.empty {
+  padding: 28px 18px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* Premier lancement */
+.start {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 36px 36px 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(90% 120% at 0% 0%, rgba(59, 130, 246, 0.07), transparent 60%),
+    var(--card);
+}
+
+.start .muted {
+  margin-top: 6px;
+}
+
+.term {
+  width: min(480px, 100%);
+  margin-top: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #050506;
+  overflow: hidden;
+}
+
+.term-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.term-bar i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.term-bar i:nth-child(2) {
+  background: #febc2e;
+}
+
+.term-bar i:nth-child(3) {
+  background: #28c840;
+}
+
+.term-bar span {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--subtle);
+}
+
+.term-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px;
+  text-align: left;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+.prompt {
+  color: var(--subtle);
+}
+
+.term-line code {
+  flex: 1;
+}
+
+.copy {
+  color: var(--subtle);
+  transition: color 0.15s;
+}
+
+.term-line:hover .copy {
+  color: var(--text);
+}
+
+.copy.done {
+  color: var(--ok);
+}
+
+.start-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .area:nth-child(3) {
+  .cell:nth-child(3) {
     border-left: 0;
   }
 
-  .area:nth-child(n + 3) {
+  .cell:nth-child(n + 3) {
     border-top: 1px solid var(--border);
   }
 
-  .split {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 40px;
-  }
-}
-
-@media (max-width: 520px) {
-  h1 {
-    font-size: 26px;
-  }
-
-  .area-value {
-    font-size: 28px;
-  }
-
-  .item > .muted:not(:last-child) {
+  .kind,
+  .url {
     display: none;
+  }
+
+  .row {
+    grid-template-columns: 8px minmax(0, 1fr) 76px;
   }
 }
 </style>

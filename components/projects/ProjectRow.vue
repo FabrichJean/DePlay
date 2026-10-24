@@ -7,53 +7,80 @@ defineProps<{
 </script>
 
 <template>
-  <article class="row">
-    <ProjectLogo :kind="project.kind" />
+  <NuxtLink :to="`/projects/${project.id}`" class="row">
+    <span class="sdot" :class="`is-${project.status}`" :title="project.status" />
 
     <div class="identity">
       <p class="name">{{ project.name }}</p>
-      <p class="url">{{ project.url || 'Not deployed yet' }}</p>
+      <p class="url mono">{{ project.url ? project.url.replace(/^https?:\/\//, '') : 'Not deployed yet' }}</p>
     </div>
 
     <ProjectStatusBadge :status="project.status" />
 
-    <dl class="inline-stats">
+    <dl class="stats mono">
       <div>
-        <dt>Deployments</dt>
+        <dt>deploys</dt>
         <dd>{{ project.stats.deployments }}</dd>
       </div>
       <div>
-        <dt>Visits</dt>
+        <dt>visits</dt>
         <dd>{{ project.stats.visits }}</dd>
       </div>
       <div>
-        <dt>Requests</dt>
-        <dd>{{ project.stats.requests }}</dd>
-      </div>
-      <div>
-        <dt>Errors</dt>
+        <dt>errors</dt>
         <dd>{{ project.stats.errors }}</dd>
       </div>
     </dl>
 
-    <span class="updated">Updated {{ project.updatedLabel }}</span>
-  </article>
+    <span class="updated mono">{{ project.updatedLabel }}</span>
+    <AppIcon name="arrowRight" :size="14" class="go" />
+  </NuxtLink>
 </template>
 
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1.2fr) auto minmax(0, 1.4fr) auto;
+  grid-template-columns: 8px minmax(0, 1.4fr) 104px minmax(0, 1fr) 72px 14px;
   align-items: center;
   gap: 18px;
-  padding: 16px 20px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
+  padding: 13px 18px;
+  transition: background 0.12s;
 }
 
 .row:hover {
-  border-color: #2a3a48;
+  background: var(--card-hover);
+}
+
+.row:hover .go {
+  color: var(--text);
+  transform: translateX(2px);
+}
+
+.sdot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+
+.sdot.is-live {
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(34, 199, 138, 0.55);
+}
+
+.sdot.is-building {
+  background: var(--primary);
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+.sdot.is-attention {
+  background: var(--warn);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .identity {
@@ -68,43 +95,52 @@ defineProps<{
 }
 
 .url {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.inline-stats {
+.stats {
   display: flex;
-  gap: 24px;
+  gap: 22px;
   margin: 0;
 }
 
-.inline-stats dt {
-  font-size: 11px;
-  color: var(--muted);
+.stats dt {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--subtle);
 }
 
-.inline-stats dd {
-  margin: 2px 0 0;
-  font-weight: 600;
+.stats dd {
+  margin: 1px 0 0;
+  font-size: 13px;
+  color: var(--text);
 }
 
 .updated {
-  font-size: 12px;
-  color: var(--muted);
+  font-size: 11.5px;
+  color: var(--subtle);
+  text-align: right;
   white-space: nowrap;
+}
+
+.go {
+  color: var(--subtle);
+  transition: color 0.15s, transform 0.15s;
 }
 
 @media (max-width: 900px) {
   .row {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
+    grid-template-columns: 8px minmax(0, 1fr) auto 14px;
   }
 
-  .inline-stats,
+  .stats,
   .updated {
-    grid-column: 2 / -1;
+    display: none;
   }
 }
 </style>

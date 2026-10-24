@@ -43,6 +43,8 @@ function stopPolling() {
 
 function startPolling() {
   stopPolling()
+  // Le rafraîchissement n'existe que dans le navigateur (la page peut être rendue côté serveur)
+  if (!import.meta.client) return
   timer = setInterval(async () => {
     await refreshData()
     if (deployment.value?.status !== 'building') stopPolling()

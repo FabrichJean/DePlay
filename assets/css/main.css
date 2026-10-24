@@ -1,24 +1,30 @@
 /* ---------- Design tokens ---------- */
+/* Console : noir, filets fins, données en police à chasse fixe. Même esprit que le site public. */
 :root {
   color-scheme: dark;
 
-  --bg: #0a0f14;
-  --sidebar: #0c1218;
-  --card: #111a22;
-  --card-hover: #15202a;
-  --border: #1d2934;
-  --text: #e8eef4;
-  --muted: #8593a1;
-  --subtle: #5b6876;
+  --bg: #050506;
+  --sidebar: #050506;
+  --card: #0b0b0d;
+  --card-hover: #111114;
+  --border: #1b1b1f;
+  --border-strong: #2a2a30;
+  --text: #f2f2f2;
+  --muted: #8b8b93;
+  --subtle: #54545c;
 
   --primary: #3b82f6;
   --primary-strong: #2563eb;
-  --primary-soft: rgba(59, 130, 246, 0.12);
-  --primary-border: rgba(59, 130, 246, 0.3);
+  --primary-soft: rgba(59, 130, 246, 0.1);
+  --primary-border: rgba(59, 130, 246, 0.32);
 
-  --radius-lg: 16px;
-  --radius: 12px;
-  --radius-sm: 8px;
+  --ok: #22c78a;
+  --warn: #f59e0b;
+  --danger: #f87171;
+
+  --radius-lg: 10px;
+  --radius: 8px;
+  --radius-sm: 6px;
 
   --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
@@ -50,6 +56,10 @@ p {
   margin: 0;
 }
 
+dd {
+  margin: 0;
+}
+
 button,
 input {
   font: inherit;
@@ -72,17 +82,44 @@ svg {
   flex-shrink: 0;
 }
 
+::selection {
+  background: rgba(59, 130, 246, 0.35);
+}
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 /* ---------- Shared primitives ---------- */
+/* Étiquette de section : petites capitales à chasse fixe */
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  padding: 22px 24px;
+  padding: 20px 22px;
 }
 
 .card-title {
-  font-size: 16px;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .btn {
@@ -90,18 +127,19 @@ svg {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 40px;
-  padding: 0 16px;
+  height: 36px;
+  padding: 0 14px;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  background: var(--card);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  font-size: 13px;
   font-weight: 500;
   transition: background 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .btn:hover {
   background: var(--card-hover);
-  border-color: #2a3a48;
+  border-color: #3a3a42;
 }
 
 .btn-primary {
@@ -123,53 +161,78 @@ svg {
 .icon-btn {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  background: var(--card);
+  background: transparent;
   color: var(--muted);
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
 
 .icon-btn:hover {
   color: var(--text);
   background: var(--card-hover);
+  border-color: var(--border-strong);
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 600;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
 }
 
 .badge-success {
+  background: rgba(34, 199, 138, 0.08);
+  color: var(--ok);
+  border: 1px solid rgba(34, 199, 138, 0.28);
+}
+
+.badge-neutral {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--border-strong);
+}
+
+.badge-info {
   background: var(--primary-soft);
   color: var(--primary);
   border: 1px solid var(--primary-border);
 }
 
-.badge-neutral {
-  background: var(--card-hover);
-  color: var(--muted);
-  border: 1px solid var(--border);
+.badge-info .dot {
+  background: var(--primary);
+  box-shadow: 0 0 8px rgba(59, 130, 246, 0.6);
+}
+
+.badge-danger {
+  background: rgba(248, 113, 113, 0.07);
+  color: var(--danger);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+}
+
+.badge-danger .dot {
+  background: var(--danger);
+  box-shadow: none;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: var(--primary);
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.18);
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(34, 199, 138, 0.6);
 }
 
 .dot-pulse {
-  animation: pulse 2s ease-in-out infinite;
+  animation: pulse 1.8s ease-in-out infinite;
 }
 
 @keyframes pulse {
@@ -178,14 +241,14 @@ svg {
     opacity: 1;
   }
   50% {
-    opacity: 0.35;
+    opacity: 0.3;
   }
 }
 
 /* ---------- Shell ---------- */
 .shell {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 224px minmax(0, 1fr);
   min-height: 100vh;
 }
 
@@ -196,7 +259,7 @@ svg {
 }
 
 .content {
-  padding: 28px 36px 40px;
+  padding: 28px 40px 56px;
 }
 
 @media (max-width: 900px) {
@@ -206,6 +269,12 @@ svg {
 
   .content {
     padding: 20px 16px 32px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot-pulse {
+    animation: none;
   }
 }
 
