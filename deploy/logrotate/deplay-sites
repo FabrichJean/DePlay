@@ -1,0 +1,16 @@
+# Rotation des journaux d'accès des sites publiés (lus par l'application pour les visites).
+# À copier dans /etc/logrotate.d/deplay-sites. Rotation par taille seulement : l'application compte
+# les 14 derniers jours depuis ces fichiers, une rotation fréquente ferait repartir les compteurs de zéro.
+/var/log/deplay-sites/*.log {
+    size 100M
+    rotate 4
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0640 www deplay
+    sharedscripts
+    postrotate
+        [ -f /www/server/nginx/logs/nginx.pid ] && kill -USR1 "$(cat /www/server/nginx/logs/nginx.pid)"
+    endscript
+}
