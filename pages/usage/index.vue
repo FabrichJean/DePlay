@@ -282,7 +282,7 @@ function deploymentTone(status: string): { label: string, color: string } {
 }
 
 h1 {
-  font-size: 30px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
   margin-top: 6px;
@@ -292,8 +292,12 @@ h2 {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 h2 svg {
@@ -329,8 +333,8 @@ h2 svg {
   padding: 18px 20px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  background: rgba(17, 26, 34, 0.35);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 .kpi-head {
@@ -349,9 +353,10 @@ h2 svg {
   place-items: center;
   width: 36px;
   height: 36px;
-  border-radius: 50%;
-  background: var(--primary-strong);
-  color: #fff;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--primary);
 }
 
 /* Courbe discrète en bas de la carte, sans prendre de place */
@@ -417,8 +422,8 @@ h2 svg {
   padding: 18px 20px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  background: rgba(17, 26, 34, 0.35);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
 .card-head {
@@ -482,8 +487,10 @@ h2 svg {
 
 .pill,
 .pill-danger {
-  padding: 3px 10px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  letter-spacing: 0.04em;
   font-size: 12px;
   border: 1px solid var(--border);
   color: var(--muted);
@@ -498,6 +505,8 @@ h2 svg {
 .rows,
 .statuses {
   list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;

@@ -76,9 +76,12 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
 }
 
 .title svg {
@@ -100,14 +103,14 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
 .track {
   fill: none;
   stroke: var(--border);
-  stroke-width: 10;
+  stroke-width: 6;
 }
 
 .arc {
   fill: none;
   stroke: var(--primary);
-  stroke-width: 10;
-  stroke-linecap: round;
+  stroke-width: 6;
+  stroke-linecap: butt;
   transition: stroke-dashoffset 0.6s ease;
 }
 
@@ -121,8 +124,9 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
 }
 
 .gauge-value {
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 .gauge-caption {
@@ -151,8 +155,8 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
   width: 34px;
   height: 34px;
   border-radius: var(--radius-sm);
-  background: var(--card-hover);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: 1px solid var(--border-strong);
   color: var(--muted);
 }
 
@@ -183,8 +187,8 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
 
 .bar {
   margin-top: 6px;
-  height: 4px;
-  border-radius: 999px;
+  height: 3px;
+  border-radius: 2px;
   background: var(--border);
   overflow: hidden;
 }

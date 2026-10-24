@@ -103,7 +103,7 @@ function formatQuota(bytes: number): string {
 }
 
 h1 {
-  font-size: 22px;
+  font-size: 26px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
