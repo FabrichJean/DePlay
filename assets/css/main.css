@@ -4,7 +4,7 @@
   color-scheme: dark;
 
   --bg: #050506;
-  --sidebar: #050506;
+  --sidebar: #000000;
   --card: #0b0b0d;
   --card-hover: #111114;
   --border: #1b1b1f;
@@ -290,29 +290,63 @@ body {
 }
 
 /* ---------- Shell ---------- */
+/* Barre latérale sur le fond ; le contenu vit dans un panneau arrondi, comme une fenêtre */
 .shell {
   display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
+  grid-template-columns: 252px minmax(0, 1fr);
   min-height: 100vh;
+  background: #000;
+  transition: grid-template-columns 0.2s ease;
+}
+
+.shell.is-collapsed {
+  grid-template-columns: 0 minmax(0, 1fr);
 }
 
 .main {
   min-width: 0;
+  padding: 8px 8px 8px 0;
+}
+
+.shell.is-collapsed .main {
+  padding-left: 8px;
+}
+
+.frame {
   display: flex;
   flex-direction: column;
+  min-height: calc(100vh - 16px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #08080a;
+  overflow: clip;
 }
 
 .content {
-  padding: 28px 40px 56px;
+  width: 100%;
+  max-width: 980px;
+  margin: 0 auto;
+  padding: 8px 36px 64px;
 }
 
 @media (max-width: 900px) {
-  .shell {
+  .shell,
+  .shell.is-collapsed {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .main,
+  .shell.is-collapsed .main {
+    padding: 0;
+  }
+
+  .frame {
+    border-radius: 0;
+    border-width: 1px 0 0;
+  }
+
   .content {
-    padding: 20px 16px 32px;
+    padding: 8px 16px 32px;
   }
 }
 

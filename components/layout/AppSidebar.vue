@@ -5,35 +5,46 @@ interface NavItem {
   label: string
   icon: IconName
   to: string
+  children?: { label: string, to: string, icon: IconName }[]
 }
 
-interface NavGroup {
-  title: string
-  items: NavItem[]
-}
-
-const groups: NavGroup[] = [
+const navigation: NavItem[] = [
+  { label: 'Overview', icon: 'grid', to: '/' },
   {
-    title: 'Workspace',
-    items: [
-      { label: 'Overview', icon: 'grid', to: '/' },
-      { label: 'Websites', icon: 'globe', to: '/websites' },
-      { label: 'Web services', icon: 'layers', to: '/webservices' },
+    label: 'Projects',
+    icon: 'layers',
+    to: '/websites',
+    children: [
+      { label: 'Websites', to: '/websites', icon: 'globe' },
+      { label: 'Web services', to: '/webservices', icon: 'server' },
     ],
   },
-  {
-    title: 'Observe',
-    items: [
-      { label: 'Deployments', icon: 'box', to: '/deployments' },
-      { label: 'Logs', icon: 'file', to: '/logs' },
-      { label: 'Usage', icon: 'activity', to: '/usage' },
-    ],
-  },
-  {
-    title: 'Account',
-    items: [{ label: 'Settings', icon: 'settings', to: '/settings' }],
-  },
+  { label: 'Deployments', icon: 'box', to: '/deployments' },
+  { label: 'Logs', icon: 'file', to: '/logs' },
+  { label: 'Usage', icon: 'activity', to: '/usage' },
 ]
+
+const route = useRoute()
+const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`))
+const groupOpen = (item: NavItem) => !!item.children?.some((child) => isActive(child.to))
+
+const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
+const footerLinks = [
+  { label: 'Docs', to: `${siteBase}/docs` },
+  { label: 'Runtimes', to: `${siteBase}/runtimes` },
+  { label: 'CLI', to: `${siteBase}/docs#cli` },
+]
+
+// Stockage du compte (déjà chargé par la page, partagé par la clé « projects »)
+const { data: projectsData } = useProjects()
+const storage = computed(() => projectsData.value?.usage.items.find((item) => item.label === 'Storage'))
+
+const cliCopied = ref(false)
+async function copyCli() {
+  try { await navigator.clipboard.writeText('npx deplay-cli deploy') } catch { return }
+  cliCopied.value = true
+  setTimeout(() => { cliCopied.value = false }, 1500)
+}
 
 const { open: openPalette } = useCommandPalette()
 const isMac = import.meta.client && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -77,12 +88,14 @@ async function signOut() {
 
 <template>
   <aside class="sidebar">
-    <NuxtLink to="/" class="brand">
-      <div class="brand-logo" aria-hidden="true">
-        <svg width="28" height="28" viewBox="12 26 103 108" fill="none"><defs><linearGradient id="dpl-side" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl-side)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl-side)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl-side)"/></svg>
-      </div>
-      <p class="brand-name">Deplay</p>
-    </NuxtLink>
+    <div class="ws">
+      <NuxtLink to="/" class="ws-main">
+        <span class="ws-logo" aria-hidden="true"><svg width="20" height="20" viewBox="12 26 103 108" fill="none"><defs><linearGradient id="dpl-side" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl-side)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl-side)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl-side)"/></svg></span>
+        <span class="ws-name">{{ displayName }}</span>
+        <AppIcon name="chevronsUpDown" :size="14" class="ws-chev" />
+      </NuxtLink>
+      <NuxtLink to="/settings" class="ws-gear" aria-label="Settings"><AppIcon name="settings" :size="16" /></NuxtLink>
+    </div>
 
     <button type="button" class="palette-btn" @click="openPalette">
       <AppIcon name="search" :size="15" />
@@ -91,22 +104,40 @@ async function signOut() {
     </button>
 
     <nav class="nav" aria-label="Main">
-      <div v-for="group in groups" :key="group.title" class="nav-group">
-        <p class="label nav-title">{{ group.title }}</p>
-        <NuxtLink
-          v-for="item in group.items"
-          :key="item.to"
-          :to="item.to"
-          class="nav-link"
-          exact-active-class="is-active"
-        >
+      <p class="label nav-title">Menu</p>
+      <template v-for="item in navigation" :key="item.label">
+        <NuxtLink :to="item.to" class="nav-link" :class="{ 'is-active': !item.children && isActive(item.to) }">
           <AppIcon :name="item.icon" :size="16" />
           {{ item.label }}
+          <AppIcon v-if="item.children" name="chevronRight" :size="13" class="caret" :class="{ open: groupOpen(item) }" />
         </NuxtLink>
-      </div>
+        <div v-if="item.children && groupOpen(item)" class="sub">
+          <NuxtLink v-for="child in item.children" :key="child.to" :to="child.to" class="nav-link sub-link" :class="{ 'is-active': isActive(child.to) }">
+            <AppIcon :name="child.icon" :size="14" />
+            {{ child.label }}
+          </NuxtLink>
+        </div>
+      </template>
     </nav>
 
     <div class="spacer" />
+
+    <div class="cards">
+      <button type="button" class="info-card" @click="copyCli">
+        <span class="label">Deploy from terminal</span>
+        <code><span>$</span> npx deplay-cli deploy</code>
+        <small>{{ cliCopied ? 'Copied ✓' : 'Click to copy' }}</small>
+      </button>
+      <NuxtLink v-if="storage" to="/usage" class="info-card storage" :class="{ warn: (storage.percent ?? 0) >= 80 }">
+        <span class="label">Storage</span>
+        <span class="st-val">{{ storage.value }}</span>
+        <span class="st-bar"><i :style="{ width: `${Math.min(100, storage.percent ?? 0)}%` }" /></span>
+      </NuxtLink>
+    </div>
+
+    <div class="foot-links">
+      <NuxtLink v-for="link in footerLinks" :key="link.label" :to="link.to" external>{{ link.label }}</NuxtLink>
+    </div>
 
     <div ref="accountRef" class="account">
       <Transition name="menu">
@@ -142,30 +173,79 @@ async function signOut() {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: 20px 12px 14px;
+  padding: 12px 10px 10px 12px;
   background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  overflow: hidden;
+  transition: opacity 0.15s ease;
 }
 
-.brand {
+.shell.is-collapsed .sidebar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ws {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.ws-main {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 8px;
-  margin-bottom: 20px;
+  gap: 9px;
+  height: 38px;
+  padding: 0 10px 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  transition: border-color 0.15s;
 }
 
-.brand-logo {
+.ws-main:hover,
+.ws-gear:hover {
+  border-color: var(--border-strong);
+}
+
+.ws-logo {
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  background: rgba(59, 130, 246, 0.1);
 }
 
-.brand-name {
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+.ws-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.ws-chev {
+  color: var(--subtle);
+}
+
+.ws-gear {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--muted);
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.ws-gear:hover {
+  color: var(--text);
 }
 
 .palette-btn {
@@ -173,14 +253,14 @@ async function signOut() {
   align-items: center;
   gap: 9px;
   width: 100%;
-  height: 34px;
+  height: 36px;
   padding: 0 10px;
-  margin-bottom: 22px;
+  margin-bottom: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--card);
   color: var(--muted);
-  font-size: 12.5px;
+  font-size: 13px;
   text-align: left;
   transition: border-color 0.15s, color 0.15s;
 }
@@ -192,7 +272,6 @@ async function signOut() {
 
 .palette-btn span {
   flex: 1;
-  white-space: nowrap;
 }
 
 .palette-btn kbd {
@@ -207,23 +286,18 @@ async function signOut() {
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-}
-
-.nav-group {
-  display: flex;
-  flex-direction: column;
   gap: 1px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .nav-title {
-  padding: 0 10px 6px;
-  font-size: 10px;
+  padding: 0 10px 8px;
+  font-size: 10.5px;
   color: var(--subtle);
 }
 
 .nav-link {
-  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -238,36 +312,131 @@ async function signOut() {
 
 .nav-link:hover {
   color: var(--text);
-  background: var(--card);
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .nav-link.is-active {
   color: var(--text);
-  background: var(--card-hover);
-}
-
-.nav-link.is-active::before {
-  content: '';
-  position: absolute;
-  left: -12px;
-  top: 8px;
-  bottom: 8px;
-  width: 2px;
-  border-radius: 0 2px 2px 0;
-  background: var(--primary);
+  background: rgba(255, 255, 255, 0.07);
 }
 
 .nav-link.is-active svg {
   color: var(--primary);
 }
 
+.caret {
+  margin-left: auto;
+  color: var(--subtle);
+  transition: transform 0.15s;
+}
+
+.caret.open {
+  transform: rotate(90deg);
+}
+
+.sub {
+  margin: 1px 0 3px 17px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border);
+}
+
+.sub-link {
+  height: 32px;
+  font-size: 13px;
+}
+
 .spacer {
   flex: 1;
 }
 
+.cards {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.info-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: linear-gradient(180deg, rgba(59, 130, 246, 0.07), transparent), var(--card);
+  text-align: left;
+  transition: border-color 0.15s;
+}
+
+.info-card:hover {
+  border-color: var(--border-strong);
+}
+
+.info-card .label {
+  font-size: 10px;
+  color: var(--subtle);
+}
+
+.info-card code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--text);
+}
+
+.info-card code span {
+  color: var(--subtle);
+}
+
+.info-card small {
+  font-size: 11px;
+  color: var(--subtle);
+}
+
+.info-card.storage {
+  background: var(--card);
+}
+
+.st-val {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.st-bar {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.st-bar i {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+
+.info-card.warn {
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.info-card.warn .st-bar i {
+  background: var(--warn);
+}
+
+.foot-links {
+  display: flex;
+  gap: 14px;
+  padding: 0 4px 8px;
+  font-size: 12px;
+  color: var(--subtle);
+}
+
+.foot-links a:hover {
+  color: var(--text);
+}
+
 .account {
   position: relative;
-  border-top: 1px solid var(--border);
 }
 
 .user {
@@ -275,11 +444,10 @@ async function signOut() {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 8px;
   padding: 8px;
-  border: 0;
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: none;
+  background: var(--card);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -413,7 +581,7 @@ async function signOut() {
   }
 
   .nav-title,
-  .nav-link.is-active::before {
+  .sub {
     display: none;
   }
 
@@ -423,6 +591,9 @@ async function signOut() {
 
   .account,
   .palette-btn,
+  .cards,
+  .foot-links,
+  .ws-gear,
   .spacer {
     display: none;
   }
