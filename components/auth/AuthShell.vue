@@ -6,7 +6,6 @@ const siteUrl = import.meta.dev ? '/' : 'https://deplay.fabrich.site'
 
 // Habillage du composant Clerk, aligné sur la console (noir, filets fins, accent bleu)
 const appearance = {
-  layout: { unsafe_disableDevelopmentModeWarnings: true },
   variables: {
     colorPrimary: '#3b82f6',
     colorBackground: '#0b0b0d',
