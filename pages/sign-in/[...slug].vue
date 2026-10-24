@@ -1,5 +1,7 @@
+<script setup lang="ts">
+useHead({ title: 'Sign in · Deplay' })
+</script>
+
 <template>
-  <div style="display:flex;min-height:100vh;align-items:center;justify-content:center">
-    <SignIn />
-  </div>
+  <AuthShell mode="sign-in" />
 </template>
