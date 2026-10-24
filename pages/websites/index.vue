@@ -22,7 +22,7 @@ const FILTERS: { key: Filter; label: string }[] = [
 const query = ref('')
 const filter = ref<Filter>('all')
 const sort = ref<SortKey>('last-updated')
-const view = ref<'grid' | 'list'>('grid')
+const view = ref<'grid' | 'list'>('list')
 
 // Seuls les sites statiques : les web services ont leur propre page
 const projects = computed(() => (data.value?.projects ?? []).filter((project) => project.type === 'website'))
@@ -155,9 +155,9 @@ const visibleProjects = computed(() => {
 }
 
 h1 {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
 }
 
 .subtitle {
@@ -180,11 +180,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  padding: 10px;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  gap: 10px;
 }
 
 .search {
@@ -229,10 +225,10 @@ h1 {
   gap: 8px;
   height: 36px;
   padding: 0 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   transition: color 0.15s, background 0.15s, border-color 0.15s;
 }
@@ -257,10 +253,11 @@ h1 {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: 4px;
   display: inline-grid;
   place-items: center;
-  font-size: 11px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
   background: var(--card-hover);
   color: var(--muted);
 }
@@ -384,6 +381,18 @@ h1 {
   padding: 0;
   display: grid;
   gap: 16px;
+}
+
+.list.is-list {
+  gap: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  overflow: hidden;
+}
+
+.list.is-list > li + li {
+  border-top: 1px solid var(--border);
 }
 
 .list.is-grid {

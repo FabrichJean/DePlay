@@ -7,15 +7,36 @@ interface NavItem {
   to: string
 }
 
-const navigation: NavItem[] = [
-  { label: 'Overview', icon: 'grid', to: '/' },
-  { label: 'Websites', icon: 'globe', to: '/websites' },
-  { label: 'Web services', icon: 'layers', to: '/webservices' },
-  { label: 'Deployments', icon: 'box', to: '/deployments' },
-  { label: 'Usage', icon: 'activity', to: '/usage' },
-  { label: 'Logs', icon: 'file', to: '/logs' },
-  { label: 'Settings', icon: 'settings', to: '/settings' },
+interface NavGroup {
+  title: string
+  items: NavItem[]
+}
+
+const groups: NavGroup[] = [
+  {
+    title: 'Workspace',
+    items: [
+      { label: 'Overview', icon: 'grid', to: '/' },
+      { label: 'Websites', icon: 'globe', to: '/websites' },
+      { label: 'Web services', icon: 'layers', to: '/webservices' },
+    ],
+  },
+  {
+    title: 'Observe',
+    items: [
+      { label: 'Deployments', icon: 'box', to: '/deployments' },
+      { label: 'Logs', icon: 'file', to: '/logs' },
+      { label: 'Usage', icon: 'activity', to: '/usage' },
+    ],
+  },
+  {
+    title: 'Account',
+    items: [{ label: 'Settings', icon: 'settings', to: '/settings' }],
+  },
 ]
+
+const { open: openPalette } = useCommandPalette()
+const isMac = import.meta.client && /Mac|iPhone|iPad/.test(navigator.platform)
 
 // Compte Clerk connecté : nom complet (ou début de l'e-mail), e-mail et initiales
 const { user: clerkUser } = useUser()
@@ -60,26 +81,32 @@ async function signOut() {
       <div class="brand-logo" aria-hidden="true">
         <svg width="28" height="28" viewBox="12 26 103 108" fill="none"><defs><linearGradient id="dpl-side" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl-side)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl-side)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl-side)"/></svg>
       </div>
-      <div>
-        <p class="brand-name">Deplay</p>
-        <p class="brand-tag">Ship your ideas</p>
-      </div>
+      <p class="brand-name">Deplay</p>
     </NuxtLink>
 
+    <button type="button" class="palette-btn" @click="openPalette">
+      <AppIcon name="search" :size="15" />
+      <span>Search…</span>
+      <kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
+    </button>
+
     <nav class="nav" aria-label="Main">
-      <NuxtLink
-        v-for="item in navigation"
-        :key="item.to"
-        :to="item.to"
-        class="nav-link"
-        exact-active-class="is-active"
-      >
-        <AppIcon :name="item.icon" :size="18" />
-        {{ item.label }}
-      </NuxtLink>
+      <div v-for="group in groups" :key="group.title" class="nav-group">
+        <p class="label nav-title">{{ group.title }}</p>
+        <NuxtLink
+          v-for="item in group.items"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          exact-active-class="is-active"
+        >
+          <AppIcon :name="item.icon" :size="16" />
+          {{ item.label }}
+        </NuxtLink>
+      </div>
     </nav>
 
-    <SidebarPromo />
+    <div class="spacer" />
 
     <div ref="accountRef" class="account">
       <Transition name="menu">
@@ -115,7 +142,7 @@ async function signOut() {
   height: 100vh;
   display: flex;
   flex-direction: column;
-  padding: 26px 18px 22px;
+  padding: 20px 12px 14px;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
 }
@@ -123,42 +150,88 @@ async function signOut() {
 .brand {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   padding: 0 8px;
-  margin-bottom: 34px;
+  margin-bottom: 20px;
 }
 
 .brand-logo {
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 28px;
+  height: 28px;
 }
 
 .brand-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
-.brand-tag {
-  font-size: 12px;
+.palette-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  margin-bottom: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--card);
   color: var(--muted);
+  font-size: 12.5px;
+  text-align: left;
+  transition: border-color 0.15s, color 0.15s;
+}
+
+.palette-btn:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.palette-btn span {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.palette-btn kbd {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--subtle);
+  padding: 1px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 18px;
+}
+
+.nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nav-title {
+  padding: 0 10px 6px;
+  font-size: 10px;
+  color: var(--subtle);
 }
 
 .nav-link {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
-  height: 44px;
-  padding: 0 14px;
+  gap: 10px;
+  height: 34px;
+  padding: 0 10px;
   border-radius: var(--radius-sm);
   color: var(--muted);
+  font-size: 13.5px;
   font-weight: 500;
   transition: color 0.15s, background 0.15s;
 }
@@ -169,8 +242,27 @@ async function signOut() {
 }
 
 .nav-link.is-active {
+  color: var(--text);
+  background: var(--card-hover);
+}
+
+.nav-link.is-active::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 8px;
+  bottom: 8px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--primary);
+}
+
+.nav-link.is-active svg {
   color: var(--primary);
-  background: var(--primary-soft);
+}
+
+.spacer {
+  flex: 1;
 }
 
 .account {
@@ -311,8 +403,18 @@ async function signOut() {
 
   .nav {
     flex-direction: row;
+    gap: 4px;
     overflow-x: auto;
     width: 100%;
+  }
+
+  .nav-group {
+    flex-direction: row;
+  }
+
+  .nav-title,
+  .nav-link.is-active::before {
+    display: none;
   }
 
   .nav-link {
@@ -320,7 +422,8 @@ async function signOut() {
   }
 
   .account,
-  .sidebar > :deep(.promo) {
+  .palette-btn,
+  .spacer {
     display: none;
   }
 }

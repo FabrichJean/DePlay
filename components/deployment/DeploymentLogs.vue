@@ -59,6 +59,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 <template>
   <AppCard class="logs-card">
     <div class="logs-header">
+      <div class="dots" aria-hidden="true"><i /><i /><i /></div>
       <nav class="tabs" role="tablist">
         <button
           v-for="tab in tabs"
@@ -106,7 +107,9 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 
     <footer class="logs-footer">
       <span class="prompt">&gt;</span>
-      Deployment finished in {{ duration }}
+      <template v-if="deployment?.status === 'deployed'">Deployment finished in {{ duration }}</template>
+      <template v-else-if="deployment?.status === 'failed'">Deployment failed</template>
+      <template v-else>Building…</template>
     </footer>
   </AppCard>
 </template>
@@ -127,29 +130,49 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 .logs-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 10px 14px;
+  gap: 16px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--border);
+}
+
+.dots {
+  display: flex;
+  gap: 6px;
+}
+
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+
+.dots i:nth-child(2) {
+  background: #febc2e;
+}
+
+.dots i:nth-child(3) {
+  background: #28c840;
 }
 
 .tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px;
+  gap: 2px;
+  flex: 1;
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 36px;
+  gap: 7px;
+  height: 44px;
   padding: 0 12px;
-  border-radius: var(--radius-sm);
+  border-bottom: 2px solid transparent;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
-  transition: color 0.15s, background 0.15s;
+  transition: color 0.15s, border-color 0.15s;
 }
 
 .tab:hover {
@@ -157,8 +180,8 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 }
 
 .tab.is-active {
-  color: var(--primary);
-  background: var(--primary-soft);
+  color: var(--text);
+  border-bottom-color: var(--primary);
 }
 
 .logs-actions {
@@ -172,12 +195,12 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   min-width: 0;
   /* La largeur ne dépend que du conteneur, jamais du contenu des logs ou de l'onglet actif */
   contain: inline-size;
-  height: 320px;
-  padding: 18px 20px;
+  height: 380px;
+  padding: 16px 20px;
   font-family: var(--font-mono);
   font-size: 13px;
-  line-height: 1.9;
-  background: #080c10;
+  line-height: 1.85;
+  background: #030304;
   overflow-y: auto;
   overflow-x: auto;
 }
@@ -194,7 +217,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 }
 
 .tone-default {
-  color: #d6dee6;
+  color: #d9d9de;
 }
 
 .tone-muted {
@@ -202,7 +225,7 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
 }
 
 .tone-success {
-  color: var(--primary);
+  color: var(--ok);
 }
 
 .panel {
@@ -223,11 +246,11 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
   padding: 14px 20px;
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
-  font-size: 13px;
-  color: var(--primary);
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
 .prompt {
-  color: var(--muted);
+  color: var(--primary);
 }
 </style>

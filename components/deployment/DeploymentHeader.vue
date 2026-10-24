@@ -14,86 +14,77 @@ defineProps<{
 
 <template>
   <header class="header">
-    <NuxtLink to="/websites" class="back-link">
-      <AppIcon name="arrowLeft" :size="16" />
-      Back to projects
-    </NuxtLink>
-
-    <div class="title-row">
-      <div class="app-icon">
-        <AppIcon name="box" :size="26" />
-      </div>
-      <div class="title-block">
-        <h1>{{ deployment.name }}</h1>
-        <p class="meta">
-          {{ deployment.type }}
-          <span>•</span>
-          {{ deployment.runtime }}
-          <span>•</span>
-          {{ deployment.environment }}
-        </p>
-      </div>
-    </div>
-
-    <p class="description">{{ deployment.description }}</p>
-
-    <div class="chips">
-      <a class="chip" :href="absoluteUrl(deployment.url)" target="_blank" rel="noopener">
-        <AppIcon name="link" :size="14" />
-        {{ deployment.url }}
-      </a>
-      <span class="chip">
-        <AppIcon name="gitBranch" :size="14" />
-        {{ deployment.branch }}
-      </span>
-      <span class="chip">
-        <AppIcon name="commit" :size="14" />
-        {{ deployment.commit }}
-      </span>
-    </div>
-
-    <div class="hero-side">
-      <div class="status">
-        <StatusBadge v-if="deployment.status === 'deployed'" label="Deployed" icon="check" />
-        <StatusBadge v-else-if="deployment.status === 'building'" label="Building" tone="neutral" pulse />
-        <StatusBadge v-else label="Failed" tone="neutral" />
-        <time class="status-date">{{ deployment.deployedAt }}</time>
-      </div>
+    <div class="top">
+      <NuxtLink to="/websites" class="back-link">
+        <AppIcon name="arrowLeft" :size="14" />
+        Projects
+      </NuxtLink>
 
       <div class="actions">
-        <a
-          class="btn"
-          :href="absoluteUrl(deployment.url)"
-          target="_blank"
-          rel="noopener"
-        >
-          Visit App
-          <AppIcon name="externalLink" :size="14" />
+        <a v-if="deployment.url" class="btn" :href="absoluteUrl(deployment.url)" target="_blank" rel="noopener">
+          Visit
+          <AppIcon name="externalLink" :size="13" />
         </a>
         <ProjectMenu v-if="project" :project="project" :show-manage="false" />
         <button v-else class="icon-btn" type="button" aria-label="More actions">
-          <AppIcon name="more" :size="18" />
+          <AppIcon name="more" :size="16" />
         </button>
       </div>
     </div>
 
+    <div class="title-row">
+      <h1>{{ deployment.name }}</h1>
+      <span class="state" :class="`is-${deployment.status}`">
+        <span class="sdot" />
+        {{ deployment.status === 'deployed' ? 'Deployed' : deployment.status === 'building' ? 'Building' : 'Failed' }}
+      </span>
+      <time class="when">{{ deployment.deployedAt }}</time>
+    </div>
+
+    <p class="meta mono">{{ deployment.type }} · {{ deployment.runtime }} · {{ deployment.environment }}</p>
+
+    <p v-if="deployment.description" class="description">{{ deployment.description }}</p>
+
+    <div class="chips">
+      <a v-if="deployment.url" class="chip" :href="absoluteUrl(deployment.url)" target="_blank" rel="noopener">
+        <AppIcon name="link" :size="13" />
+        {{ deployment.url }}
+      </a>
+      <span class="chip">
+        <AppIcon name="gitBranch" :size="13" />
+        {{ deployment.branch }}
+      </span>
+      <span v-if="deployment.commit" class="chip">
+        <AppIcon name="commit" :size="13" />
+        {{ deployment.commit }}
+      </span>
+    </div>
   </header>
 </template>
 
 <style scoped>
 .header {
-  position: relative;
-  min-height: 190px;
-  padding-right: 240px;
+  display: flex;
+  flex-direction: column;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   color: var(--muted);
-  font-size: 13px;
-  margin-bottom: 22px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   transition: color 0.15s;
 }
 
@@ -101,120 +92,125 @@ defineProps<{
   color: var(--text);
 }
 
+.actions {
+  display: flex;
+  gap: 8px;
+}
+
 .title-row {
   display: flex;
   align-items: center;
-  gap: 18px;
-}
-
-.app-icon {
-  display: grid;
-  place-items: center;
-  width: 58px;
-  height: 58px;
-  border-radius: var(--radius);
-  background: var(--card);
-  border: 1px solid var(--border);
-  color: var(--primary);
+  flex-wrap: wrap;
+  gap: 8px 14px;
 }
 
 h1 {
-  font-size: 30px;
+  font-size: 28px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
 }
 
-.meta {
-  margin-top: 4px;
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
   color: var(--muted);
-  font-size: 14px;
 }
 
-.meta span {
-  margin: 0 6px;
+.sdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+
+.state.is-deployed {
+  color: var(--ok);
+  border-color: rgba(34, 199, 138, 0.28);
+  background: rgba(34, 199, 138, 0.06);
+}
+
+.state.is-deployed .sdot {
+  background: var(--ok);
+  box-shadow: 0 0 8px rgba(34, 199, 138, 0.6);
+}
+
+.state.is-building {
+  color: var(--primary);
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+}
+
+.state.is-building .sdot {
+  background: var(--primary);
+  animation: blink 1.4s ease-in-out infinite;
+}
+
+.state.is-failed {
+  color: var(--danger);
+  border-color: rgba(248, 113, 113, 0.3);
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.state.is-failed .sdot {
+  background: var(--danger);
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.when {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
   color: var(--subtle);
 }
 
+.meta {
+  margin-top: 8px;
+  color: var(--subtle);
+  font-size: 12px;
+}
+
 .description {
-  margin-top: 16px;
+  margin-top: 14px;
   color: var(--muted);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 18px;
+  gap: 8px;
+  margin-top: 16px;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 0 12px;
+  height: 30px;
+  padding: 0 11px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--muted);
-  font-size: 13px;
+  font-family: var(--font-mono);
+  font-size: 12px;
 }
 
 a.chip:hover {
   color: var(--text);
-}
-
-.hero-side {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 14px;
-}
-
-.status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
-}
-
-.status-date {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.actions {
-  display: flex;
-  gap: 10px;
-  margin-top: 6px;
-}
-
-
-@media (max-width: 1180px) {
-  .header {
-    padding-right: 0;
-    min-height: 0;
-  }
-
-  .hero-side {
-    position: static;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    margin-top: 18px;
-  }
-
-  .status {
-    align-items: flex-start;
-  }
-
-  .actions {
-    margin-top: 0;
-  }
-
+  border-color: var(--border-strong);
 }
 </style>

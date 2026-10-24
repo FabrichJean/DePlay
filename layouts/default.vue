@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Sans utilisateur connecté, la page s'affiche sans sidebar ni barre supérieure
+// Sans utilisateur connecté, la page s'affiche sans barre latérale
 const { isLoaded, isSignedIn } = useAuth()
 </script>
 
@@ -10,12 +10,12 @@ const { isLoaded, isSignedIn } = useAuth()
     <AppSidebar />
 
     <div class="main">
-      <AppTopbar />
-
       <main class="content">
         <slot />
       </main>
     </div>
+
+    <CommandPalette />
   </div>
 
   <slot v-else />
