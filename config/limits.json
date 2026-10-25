@@ -3,6 +3,7 @@
   "maxConcurrentBuilds": 3,
   "maxBuildsPerUser": 1,
   "maxWebServicesPerUser": 2,
+  "maxShellProjectsPerUser": 3,
   "webServiceMemory": "1g",
   "webServiceCpus": "1"
 }
