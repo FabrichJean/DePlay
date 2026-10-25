@@ -546,7 +546,7 @@ wss.on('connection', (ws, req) => {
         return
       }
       tab = addTab(session, ws, ticket, size)
-      log(`audit: tab opened project=${project.name} owner=${ticket.ownerId} ip=${ip} tabs=${session.tabs.size} gitPush=${Boolean(ticket.gitPush && ticket.cloneToken)} projectEnv=${Boolean(ticket.projectEnv)}`)
+      log(`audit: tab opened project=${project.name} owner=${ticket.ownerId} ip=${ip} tabs=${session.tabs.size} gitPush=${Boolean(ticket.gitPush && ticket.cloneToken)} projectEnv=${Boolean(ticket.projectEnv)} via=${ticket.viaToken ? `cli:${ticket.viaToken}` : 'browser'}`)
     } catch (error) {
       if (error.closeCode) {
         send(ws, { t: 'msg', text: error.text })
@@ -575,8 +575,10 @@ const server = createServer((req, res) => {
 })
 
 server.on('upgrade', (req, socket, head) => {
+  // Un navigateur envoie toujours l'en-tête Origin : on refuse les autres sites. Sans Origin, c'est un client en ligne de commande
+  // (deplay shell) : il ne prouve rien, c'est le billet à usage unique qui l'authentifie.
   const origin = req.headers.origin
-  if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+  if (origin && !ALLOWED_ORIGINS.includes(origin)) {
     socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
     socket.destroy()
     return
