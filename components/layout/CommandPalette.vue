@@ -41,6 +41,7 @@ const commands = computed<Command[]>(() => {
     { id: 'go-websites', group: 'Go to', label: 'Websites', icon: 'globe', run: () => go('/websites') },
     { id: 'go-services', group: 'Go to', label: 'Web services', icon: 'layers', keywords: 'webservices', run: () => go('/webservices') },
     { id: 'go-shells', group: 'Go to', label: 'Shells', icon: 'terminal', keywords: 'terminal workspace', run: () => go('/shells') },
+    { id: 'go-buckets', group: 'Go to', label: 'Buckets', icon: 'database', keywords: 'files storage', run: () => go('/buckets') },
     { id: 'go-deployments', group: 'Go to', label: 'Deployments', icon: 'box', run: () => go('/deployments') },
     { id: 'go-logs', group: 'Go to', label: 'Logs', icon: 'file', run: () => go('/logs') },
     { id: 'go-usage', group: 'Go to', label: 'Usage', icon: 'activity', keywords: 'storage quota', run: () => go('/usage') },
@@ -50,6 +51,7 @@ const commands = computed<Command[]>(() => {
   const create: Command[] = [
     { id: 'new-site', group: 'Create', label: 'New website', icon: 'plus', keywords: 'deploy import', run: () => go('/new/website') },
     { id: 'new-service', group: 'Create', label: 'New web service', icon: 'plus', keywords: 'api node python', run: () => go('/new/website?type=webservice') },
+    { id: 'new-bucket', group: 'Create', label: 'New bucket', icon: 'plus', keywords: 'files storage', run: () => go('/new/bucket') },
     { id: 'new-shell', group: 'Create', label: 'New shell', icon: 'plus', keywords: 'terminal workspace', run: () => go('/new/shell') },
   ]
 
@@ -58,10 +60,10 @@ const commands = computed<Command[]>(() => {
       id: `p-${project.id}`,
       group: 'Projects',
       label: project.name,
-      hint: project.type === 'webservice' ? 'web service' : project.type === 'shell' ? 'shell' : 'website',
-      icon: project.type === 'webservice' ? 'layers' : project.type === 'shell' ? 'terminal' : 'globe',
+      hint: project.type === 'webservice' ? 'web service' : project.type === 'shell' ? 'shell' : project.type === 'bucket' ? 'bucket' : 'website',
+      icon: project.type === 'webservice' ? 'layers' : project.type === 'shell' ? 'terminal' : project.type === 'bucket' ? 'database' : 'globe',
       keywords: project.url,
-      run: () => go(project.type === 'shell' ? `/shell/${project.id}` : `/projects/${project.id}`),
+      run: () => go(project.type === 'shell' ? `/shell/${project.id}` : project.type === 'bucket' ? `/buckets/${project.id}` : `/projects/${project.id}`),
     }
     const visit: Command[] = project.url && project.status === 'live'
       ? [{

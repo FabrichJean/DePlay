@@ -14,6 +14,8 @@ if (!project.value) {
 // Un projet de type shell n'a pas de déploiement : sa page est son terminal
 if (project.value.type === 'shell') {
   await navigateTo(`/shell/${id}`, { replace: true })
+} else if (project.value.type === 'bucket') {
+  await navigateTo(`/buckets/${id}`, { replace: true })
 }
 
 const { data: deployment } = await useFetch<Deployment>(`/api/projects/${id}/deployment`, {

@@ -9,6 +9,7 @@ const LABELS: Record<string, { section: string, page?: string }> = {
   '/websites': { section: 'Projects', page: 'Websites' },
   '/webservices': { section: 'Projects', page: 'Web services' },
   '/shells': { section: 'Projects', page: 'Shells' },
+  '/buckets': { section: 'Projects', page: 'Buckets' },
   '/deployments': { section: 'Deployments' },
   '/logs': { section: 'Logs' },
   '/usage': { section: 'Usage' },
@@ -20,6 +21,7 @@ const crumbs = computed(() => {
   const exact = LABELS[path]
   if (exact) return [exact.section, ...(exact.page ? [exact.page] : [])]
   if (path.startsWith('/shell/')) return ['Projects', 'Shell']
+  if (path.startsWith('/buckets/')) return ['Projects', 'Bucket']
   if (path.startsWith('/projects/')) return ['Projects', 'Project']
   if (path.startsWith('/deployments/')) return ['Deployments', 'Deployment']
   if (path.startsWith('/new')) return ['Projects', 'New']
@@ -73,6 +75,10 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
           <NuxtLink to="/new/website?type=webservice" class="newitem" role="menuitem">
             <AppIcon name="server" :size="16" />
             <span><b>Web service</b><small>Node.js or Python process</small></span>
+          </NuxtLink>
+          <NuxtLink to="/new/bucket" class="newitem" role="menuitem">
+            <AppIcon name="database" :size="16" />
+            <span><b>Bucket</b><small>File storage with a file manager</small></span>
           </NuxtLink>
           <NuxtLink to="/new/shell" class="newitem" role="menuitem">
             <AppIcon name="terminal" :size="16" />
