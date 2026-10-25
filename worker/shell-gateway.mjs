@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client'
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { cp, mkdir, readdir, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
+import { cp, mkdir, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -112,6 +112,10 @@ const safeKey = (value) => String(value).replace(/[^A-Za-z0-9_-]/g, '_')
 const workspaceOf = (project) => join(WORKSPACES_DIR, project.id)
 const homeOf = (ownerId) => join(HOMES_DIR, safeKey(ownerId))
 const lockOf = (project) => join(WORKSPACES_DIR, `${project.id}.session`)
+// Posé par l'application pendant qu'elle lit ou réécrit le dossier de travail (appliquer, récupérer)
+const syncLockOf = (project) => join(WORKSPACES_DIR, `${project.id}.sync-lock`)
+const syncMetaOf = (project) => join(WORKSPACES_DIR, `${project.id}.sync.json`)
+const SYNC_LOCK_MAX_AGE_MS = 10 * 60 * 1000
 const containerOf = (project) => `${CONTAINER_PREFIX}${project.id}`
 const imageOf = (project) => process.env.SHELL_IMAGE ?? RUNTIMES[project.runtime]?.shellImage ?? DEFAULT_IMAGE
 
@@ -175,10 +179,15 @@ async function seedWorkspace(project, cloneToken, say) {
     }
   }
   await rename(staging, target)
+  if (project.source === 'upload') {
+    // Le dossier de travail est identique au projet à cet instant : l'application s'en sert pour repérer les modifications ultérieures
+    const meta = JSON.parse(await readFile(syncMetaOf(project), 'utf8').catch(() => '{}'))
+    await writeFile(syncMetaOf(project), JSON.stringify({ ...meta, syncedAt: Date.now() }))
+  }
 }
 
 // Fichier de démarrage de bash, réécrit à chaque session : invite, accueil, puis le ~/.bashrc de l'utilisateur
-async function writeRcfile(home, project) {
+async function writeRcfile(home, project, gitPush) {
   const lines = [
     '# Écrit par Deplay à chaque ouverture du shell : ajoutez vos réglages dans ~/.bashrc',
     '[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"',
@@ -186,6 +195,12 @@ async function writeRcfile(home, project) {
     `printf '\\033[2mProject \\033[0m%s\\033[2m · workspace in /work · home in ~ (kept between sessions)\\033[0m\\n' '${project.name}'`,
     "printf '\\033[2mNo inbound ports are exposed. Closing the tab ends the session.\\033[0m\\n'",
   ]
+  if (gitPush) {
+    lines.push("printf '\\033[2mGitHub access is on for this session: git push works with your GitHub account.\\033[0m\\n'")
+  }
+  if (project.source === 'git') {
+    lines.push(`git config --global user.email >/dev/null 2>&1 || printf '\\033[2mBefore committing, set your identity: git config --global user.name "Your Name" && git config --global user.email "you@example.com"\\033[0m\\n'`)
+  }
   await writeFile(join(home, '.deplay-bashrc'), lines.join('\n') + '\n')
   // git refuse parfois les dossiers dont le propriétaire diffère à cause du mappage d'utilisateurs du conteneur
   const gitconfig = join(home, '.gitconfig')
@@ -212,13 +227,25 @@ async function openSession(ws, project, ticket, size) {
   const home = homeOf(ticket.ownerId)
 
   say('Preparing your workspace…')
-  await seedWorkspace(project, ticket.cloneToken, say)
-  if (ws.readyState !== ws.OPEN) throw new Error('connection closed')
-  await mkdir(home, { recursive: true })
-  await writeRcfile(home, project)
+  // Le verrou est posé avant de regarder si l'application travaille sur le dossier (elle fait l'inverse) : l'un des deux voit l'autre
+  await mkdir(WORKSPACES_DIR, { recursive: true })
+  await writeFile(lockOf(project), String(process.pid))
+  try {
+    const syncing = await stat(syncLockOf(project)).catch(() => null)
+    if (syncing && Date.now() - syncing.mtimeMs < SYNC_LOCK_MAX_AGE_MS) throw new Error('the workspace is being synchronised with the project: try again in a moment')
+    await seedWorkspace(project, ticket.cloneToken, say)
+    if (ws.readyState !== ws.OPEN) throw new Error('connection closed')
+    await mkdir(home, { recursive: true })
+    await writeRcfile(home, project, ticket.gitPush && Boolean(ticket.cloneToken))
+  } catch (error) {
+    await unlink(lockOf(project)).catch(() => {})
+    throw error
+  }
 
   const name = containerOf(project)
   const env = { ...(RUNTIMES[project.runtime]?.env ?? {}), ...projectEnvironment(project.envVars), TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' }
+  // À la demande de l'utilisateur seulement : son jeton GitHub vit dans l'environnement de cette session (rien n'est écrit sur disque)
+  if (ticket.gitPush && ticket.cloneToken) Object.assign(env, gitAuthEnv(ticket.cloneToken))
   let command
   let spawnEnv
   let cwd
@@ -251,7 +278,6 @@ async function openSession(ws, project, ticket, size) {
   const session = { project, ownerId: ticket.ownerId, ws, child, lastInput: Date.now(), ended: false, timers: [] }
   sessions.set(project.id, session)
   sessionByOwner.set(ticket.ownerId, project.id)
-  await writeFile(lockOf(project), String(process.pid))
   log(`shell open: ${project.name} (${sessions.size} active)`)
 
   let warned = false
@@ -324,6 +350,7 @@ async function resetWorkspace(ws, project) {
       '-v', `${dir}:/work`, '--entrypoint', 'find', imageOf(project), '/work', '-mindepth', '1', '-delete'], {}, 120_000)
   }
   await rm(dir, { recursive: true, force: true })
+  await rm(syncMetaOf(project), { force: true })
   send(ws, { t: 'reset', ok: true })
 }
 
@@ -425,6 +452,7 @@ server.on('upgrade', (req, socket, head) => {
 async function cleanupLeftovers() {
   for (const entry of await readdir(WORKSPACES_DIR).catch(() => [])) {
     if (entry.endsWith('.session')) await unlink(join(WORKSPACES_DIR, entry)).catch(() => {})
+    if (entry.endsWith('.sync-lock')) await unlink(join(WORKSPACES_DIR, entry)).catch(() => {})
     if (entry.endsWith('.seeding')) await rm(join(WORKSPACES_DIR, entry), { recursive: true, force: true }).catch(() => {})
   }
   if (ISOLATION !== 'docker') return
