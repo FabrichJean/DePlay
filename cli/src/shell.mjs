@@ -114,13 +114,13 @@ export async function shell(target, flags, config) {
     }
     function runCommand(text) {
       line = ''
-      const [command, argument] = text.trim().split(/\s+/)
+      const [command, argument, ...options] = text.trim().split(/\s+/)
       process.stdout.write('\r\n')
       if (!command || ['q', 'quit', 'exit'].includes(command)) return leaveCommands()
       if (['share', 'link'].includes(command)) {
         const port = Number(argument)
-        if (!Number.isInteger(port)) { say(`Usage: share <port>${previewPorts.length ? `  (${previewPorts.join(', ')})` : ''}`); return prompt() }
-        send({ t: 'share', port })
+        if (!Number.isInteger(port)) { say(`Usage: share <port> [nowarn]${previewPorts.length ? `  (${previewPorts.join(', ')})` : ''}`); return prompt() }
+        send({ t: 'share', port, warning: !/^(nowarn|no-warning)$/.test(options[0] ?? '') })
       } else if (['stop', 'unshare'].includes(command)) {
         if (!argument) { say('Usage: stop <port|all>'); return prompt() }
         send({ t: 'unshare', slug: argument })
@@ -128,7 +128,7 @@ export async function shell(target, flags, config) {
         say(links.length ? links.map(show).join('\r\n  ') : 'No public link.')
         return prompt()
       } else if (['help', '?', 'h'].includes(command)) {
-        say(`share <port>   create a public link for a server listening on 0.0.0.0:<port>${previewPorts.length ? ` (${previewPorts.join(', ')})` : ''}`)
+        say(`share <port> [nowarn]   create a public link for a server listening on 0.0.0.0:<port>${previewPorts.length ? ` (${previewPorts.join(', ')})` : ''}; nowarn skips the visitor warning page`)
         say('links          list the public links of this session')
         say('stop <port>    stop a link (or "all")')
         return prompt()
@@ -246,7 +246,7 @@ export async function shell(target, flags, config) {
 }
 
 // « deplay share » : gère les liens publics d'une session de shell déjà ouverte (depuis un autre terminal)
-//   deplay share [project] <port>          crée un lien
+//   deplay share [project] <port> [--no-warning]   crée un lien (sans page d'avertissement avec --no-warning)
 //   deplay share [project] --list          liste les liens
 //   deplay share [project] --stop <port|all>   ferme des liens
 export async function share(args, flags, config) {
@@ -264,7 +264,7 @@ export async function share(args, flags, config) {
   const answer = await new Promise((resolve, reject) => {
     const ws = new WebSocket(access.url)
     let result = null
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, mode: 'links', op, port: Number(port), selector: flags.stop })))
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, mode: 'links', op, port: Number(port), selector: flags.stop, warning: !flags['no-warning'] })))
     ws.on('message', (data, isBinary) => {
       if (isBinary) return
       const message = JSON.parse(data.toString())
@@ -285,7 +285,7 @@ export async function share(args, flags, config) {
   else if (op === 'create') {
     const created = links.find((link) => link.slug === answer.created)
     log(`${c.green('✔')} Public link for port ${created?.port ?? port}: ${c.cyan(created?.url ?? '')}`)
-    log(c.dim('Visitors first see a warning page. The link lasts while your shell stays open.'))
+    log(c.dim(created?.warning === false ? 'Visitors see your page directly (no warning page). The link lasts while your shell stays open.' : 'Visitors first see a warning page. The link lasts while your shell stays open.'))
   } else if (!links.length) log('No public link. Create one with `deplay share <port>`.')
   else for (const link of links) log(`${c.cyan(link.url)} ${c.dim(`(port ${link.port})`)}`)
   log()
