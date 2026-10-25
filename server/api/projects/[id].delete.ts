@@ -10,9 +10,15 @@ export default defineEventHandler(async (event) => {
   }
   assertOwner(row, userId)
 
+  // Le dossier de travail du shell part avec le projet, mais pas pendant qu'un terminal l'utilise
+  if (await workspaceInUse(row.id)) {
+    throw createError({ statusCode: 409, statusMessage: 'Close the shell before deleting this project.' })
+  }
+
   await prisma.deployment.deleteMany({ where: { projectId: row.id } })
   await prisma.project.delete({ where: { id: row.id } })
   await removeProjectFiles(row.name)
+  await removeWorkspace(row.id)
 
   setResponseStatus(event, 204)
   return null
