@@ -3,6 +3,8 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 export const DEFAULT_API = 'https://ondeplay.fabrich.site'
+// Les premières versions enregistraient l'adresse de la landing (deplay.fabrich.site) à la connexion : c'est la plateforme qu'il faut viser
+const LEGACY_API = 'https://deplay.fabrich.site'
 
 function configPath() {
   const base = process.env.XDG_CONFIG_HOME || join(homedir(), '.config')
@@ -23,7 +25,7 @@ export async function loadConfig() {
   const saved = (await readJson(configPath())) ?? {}
   return {
     token: process.env.DEPLAY_TOKEN || saved.token || null,
-    api: (process.env.DEPLAY_API_URL || saved.api || DEFAULT_API).replace(/\/+$/, ''),
+    api: (process.env.DEPLAY_API_URL || saved.api || DEFAULT_API).replace(/\/+$/, '').replace(LEGACY_API, DEFAULT_API),
     path: configPath(),
   }
 }
