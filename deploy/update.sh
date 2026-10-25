@@ -52,7 +52,7 @@ echo "version : $(git log -1 --oneline)"
 echo "==> droits"
 chown -R deplay:deplay "$APP"
 chown -R root:root "$APP/deploy" "$APP/config"
-chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh"
+chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh" "$APP/deploy/firewall/deplay-egress.sh"
 
 if [ "$NO_DEP" -eq 1 ]; then
   echo "==> dépendances : ignorées (--no-dep)"
@@ -85,6 +85,9 @@ pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
 systemctl restart deplay-worker
 # Serveur de shell : absent tant que son unité n'est pas installée (deploy/README.md). Le redémarrer ferme les shells ouverts.
 if systemctl cat deplay-shell >/dev/null 2>&1; then systemctl restart deplay-shell; fi
+
+# Filtre sortant des conteneurs (deploy/firewall/deplay-egress.sh) : règles idempotentes, relues à chaque mise à jour
+if [ -x "$APP/deploy/firewall/deplay-egress.sh" ]; then "$APP/deploy/firewall/deplay-egress.sh" apply || echo "attention : le filtre sortant des conteneurs n'a pas pu être appliqué" >&2; fi
 
 sleep 5
 echo "app : HTTP $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
