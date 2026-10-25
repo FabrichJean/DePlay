@@ -11,6 +11,10 @@ const { data: project } = await useFetch<Project>(`/api/projects/${id}`, { key: 
 if (!project.value) {
   throw createError({ statusCode: 404, statusMessage: 'Project not found', fatal: true })
 }
+// Un projet de type shell n'a pas de déploiement : sa page est son terminal
+if (project.value.type === 'shell') {
+  await navigateTo(`/shell/${id}`, { replace: true })
+}
 
 const { data: deployment } = await useFetch<Deployment>(`/api/projects/${id}/deployment`, {
   key: `project-deployment:${id}`,
