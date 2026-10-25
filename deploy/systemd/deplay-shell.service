@@ -1,0 +1,31 @@
+[Unit]
+Description=Deplay shell server (project terminals)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=deplay
+Group=deplay
+WorkingDirectory=/opt/deplay
+EnvironmentFile=/opt/deplay/.env
+Environment=NODE_ENV=production SHELL_ISOLATION=docker
+Environment=HOME=/home/deplay XDG_RUNTIME_DIR=/run/user/997
+Environment=PATH=/opt/deplay/bin:/opt/node22/bin:/usr/local/bin:/usr/bin:/bin
+# Podman rootless a besoin d'un cgroup délégué pour appliquer les limites de ressources des sessions
+Delegate=yes
+ExecStart=/opt/node22/bin/node /opt/deplay/worker/shell-gateway.mjs
+# Arrêt propre : les sessions ouvertes sont fermées et leurs conteneurs supprimés
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+# Même profil que le worker : podman rootless écrit dans le dossier personnel de deplay
+NoNewPrivileges=false
+ProtectHome=false
+PrivateTmp=true
+ReadWritePaths=/opt/deplay/prisma /opt/deplay/storage /home/deplay
+
+[Install]
+WantedBy=multi-user.target

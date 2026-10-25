@@ -11,7 +11,7 @@
 #   - deploy/ et config/ appartiennent à root (lus en root par les scripts) ; le reste appartient à deplay
 #   - build, migrations et client Prisma sont faits en tant que deplay, pour éviter les dossiers créés par root
 #
-# Étapes : vérification, code, droits, dépendances, client Prisma, build, migrations, site public, redémarrage app (pm2) et worker.
+# Étapes : vérification, code, droits, dépendances, client Prisma, build, migrations, site public, redémarrage app (pm2), worker et serveur de shell.
 set -eu
 
 NO_DEP=0
@@ -83,7 +83,10 @@ echo "==> redémarrage"
 # reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
 pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
 systemctl restart deplay-worker
+# Serveur de shell : absent tant que son unité n'est pas installée (deploy/README.md). Le redémarrer ferme les shells ouverts.
+if systemctl cat deplay-shell >/dev/null 2>&1; then systemctl restart deplay-shell; fi
 
 sleep 5
 echo "app : HTTP $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
 echo "worker : $(systemctl is-active deplay-worker)"
+if systemctl cat deplay-shell >/dev/null 2>&1; then echo "shell : $(systemctl is-active deplay-shell)"; fi
