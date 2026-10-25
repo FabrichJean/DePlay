@@ -12,7 +12,8 @@ It is built and run by one person, for personal use and a few independent develo
 - **Environment variables:** stored per project, injected at build and at runtime.
 - **Logs and usage:** build logs, runtime logs, storage and traffic, per account.
 - **Command line:** `deplay-cli` deploys a local folder from a terminal (see [cli/](cli/README.md)).
-- **Shell:** a terminal in the platform, in an isolated container with the project's permanent workspace (npm, pip, git). Only the project's owner can open it, from a signed-in session.
+- **Shell:** a terminal in the platform, in an isolated container with the project's permanent workspace (npm, pip, git), several tabs per session, background processes (`dpl`), git push on request, public links with a chosen name and duration, and Deploy a folder. Also from a terminal with `deplay shell` and `deplay share` (token with shell access). Only the project's owner can open it.
+- **Buckets:** file storage with a file manager (upload files and folders, preview, rename, move, copy, zip download, public links). The content counts in the account's storage limit and is never executed.
 
 Limits (storage, services per account, build and service resources) live in [config/limits.json](config/limits.json) and are listed on the public site.
 
