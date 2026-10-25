@@ -35,9 +35,10 @@ export function createPreview({ domain, log, onActivity }) {
     return host.endsWith(`.${domain}`) ? host.slice(0, -(domain.length + 1)) : ''
   }
 
-  function create(session, port, hostPort) {
+  // warning : afficher la page d'avertissement aux navigateurs (par défaut). L'utilisateur peut la désactiver pour un lien, par exemple pour une démonstration.
+  function create(session, port, hostPort, { warning = true } = {}) {
     const slug = `sh-${randomBytes(12).toString('hex')}`
-    const link = { slug, session, port, hostPort, createdAt: Date.now(), open: 0, hits: [] }
+    const link = { slug, session, port, hostPort, createdAt: Date.now(), open: 0, hits: [], warning }
     links.set(slug, link)
     return link
   }
@@ -45,7 +46,7 @@ export function createPreview({ domain, log, onActivity }) {
   const remove = (slug) => links.delete(slug)
   const removeAll = (session) => { for (const [slug, link] of links) if (link.session === session) links.delete(slug) }
   const list = (session) => [...links.values()].filter((link) => link.session === session)
-  const publicView = (link) => ({ slug: link.slug, port: link.port, url: `https://${link.slug}.${domain}`, createdAt: link.createdAt })
+  const publicView = (link) => ({ slug: link.slug, port: link.port, url: `https://${link.slug}.${domain}`, createdAt: link.createdAt, warning: link.warning })
 
   // En-têtes envoyés au serveur de l'utilisateur
   function upstreamHeaders(req, link) {
@@ -99,7 +100,7 @@ export function createPreview({ domain, log, onActivity }) {
     }
 
     // Première visite d'un navigateur : avertissement avant d'afficher le contenu d'un tiers
-    if (req.method === 'GET' && String(req.headers.accept ?? '').includes('text/html') && !hasConsent(req)) {
+    if (link.warning && req.method === 'GET' && String(req.headers.accept ?? '').includes('text/html') && !hasConsent(req)) {
       const next = escapeHtml(encodeURIComponent(req.url ?? '/'))
       reply(res, 200, 'Temporary preview', `<h1>Temporary preview</h1><p>This page is served by a development server that a Deplay user is running in a shell. Deplay did not review it. Only continue if you trust the person who sent you this link, and do not enter passwords or payment details.</p><p><a class="btn" href="${CONTINUE_PATH}?next=${next}">Continue</a></p>`)
       return
