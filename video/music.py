@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bande-son du film, synthétisée (aucun échantillon, aucun droit à gérer).
 
-120 BPM, la mineur (Am - F - C - G, une mesure par accord), 60 mesures = 120 s.
+120 BPM, la mineur (Am - F - C - G, une mesure par accord), 70 mesures = 140 s.
 Les sections suivent les scènes : kick, clap, hats, basse, nappes et arpège entrent et sortent aux
 mêmes mesures que les changements de scène. Les bruitages (impacts, tics, souffles) sont posés aux
 instants que la page déclare dans out/sfx.json (python3 render.py sfx).
@@ -18,7 +18,7 @@ SR = 44100
 BPM = 120
 BEAT = 60 / BPM
 BAR = BEAT * 4
-BARS = 60
+BARS = 70
 DUR = BARS * BAR
 OUT = Path(__file__).resolve().parent / "out"
 rng = np.random.default_rng(7)
@@ -151,16 +151,18 @@ SECTIONS = [
     (10, 16, 0.95, 1, 16, 0.9, 0.8, 16),
     (16, 24, 0.75, 0, 8, 0.6, 1.0, 8),
     (24, 30, 0.95, 1, 16, 1.0, 0.7, 16),
-    (30, 38, 0.95, 1, 16, 0.9, 0.8, 16),
-    (38, 41, 0.0, 0, 0, 0.5, 1.3, 8),
-    (41, 47, 1.0, 1, 16, 1.1, 0.7, 16),
-    (47, 53, 0.6, 0, 8, 0.5, 1.1, 8),
-    (53, 56, 1.0, 1, 16, 1.0, 0.8, 16),
-    (56, 60, 0.0, 0, 0, 0.0, 1.4, 8),
+    (30, 36, 0.9, 1, 16, 0.9, 0.8, 16),   # le shell
+    (36, 40, 0.8, 0, 8, 0.7, 1.0, 8),      # les buckets : un peu plus aéré
+    (40, 48, 0.95, 1, 16, 0.9, 0.8, 16),
+    (48, 51, 0.0, 0, 0, 0.5, 1.3, 8),
+    (51, 57, 1.0, 1, 16, 1.1, 0.7, 16),
+    (57, 63, 0.6, 0, 8, 0.5, 1.1, 8),
+    (63, 66, 1.0, 1, 16, 1.0, 0.8, 16),
+    (66, 70, 0.0, 0, 0, 0.0, 1.4, 8),
 ]
-RISERS = [(4, 6), (23, 24), (37, 38), (39.2, 41), (51, 53), (54.7, 55.75)]
-ROLLS = [5, 37, 52]  # mesures de roulement de claps avant une chute
-IMPACTS = [6, 10, 24, 30, 41, 53, 56]
+RISERS = [(4, 6), (23, 24), (29, 30), (35, 36), (47, 48), (49.2, 51), (61, 63), (64.7, 65.75)]
+ROLLS = [5, 47, 62]  # mesures de roulement de claps avant une chute
+IMPACTS = [6, 10, 24, 30, 36, 40, 51, 63, 66]
 
 
 def section(bar):

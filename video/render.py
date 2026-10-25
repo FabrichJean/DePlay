@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "out"
 LANG = os.environ.get("LANG_VIDEO", "fr")
 FPS = 30
-DURATION = 120.0
+DURATION = 140.0
 URL = f"file://{ROOT}/index.html?render&lang={LANG}"
 
 
