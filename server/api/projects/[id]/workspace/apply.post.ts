@@ -11,6 +11,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(project, userId)
+  if (project.type === 'shell') {
+    throw createError({ statusCode: 400, statusMessage: 'A shell project is not deployed. Use “Deploy a folder” in its shell to deploy a folder as a new project.' })
+  }
 
   if (project.source !== 'upload') {
     throw createError({ statusCode: 400, statusMessage: 'This project is deployed from Git: commit and push your changes, then redeploy.' })
