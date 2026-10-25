@@ -24,6 +24,19 @@ const crumbs = computed(() => {
   return []
 })
 
+// « New project » ouvre un petit menu : site web ou service web
+const menuOpen = ref(false)
+const menuRoot = ref<HTMLElement | null>(null)
+
+function closeMenu(event?: Event) {
+  if (event && menuRoot.value?.contains(event.target as Node)) return
+  menuOpen.value = false
+}
+
+onMounted(() => document.addEventListener('click', closeMenu))
+onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
+watch(() => route.fullPath, () => { menuOpen.value = false })
+
 const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 </script>
 
@@ -44,10 +57,23 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
     <div class="actions">
       <button type="button" class="icon-btn" aria-label="Search" @click="openPalette"><AppIcon name="search" :size="15" /></button>
       <NuxtLink :to="docsUrl" external class="icon-btn" aria-label="Documentation"><AppIcon name="book" :size="15" /></NuxtLink>
-      <NuxtLink to="/new/website" class="btn btn-primary new">
-        <AppIcon name="plus" :size="14" />
-        New project
-      </NuxtLink>
+      <div ref="menuRoot" class="newwrap" @keydown.esc="menuOpen = false">
+        <button type="button" class="btn btn-primary new" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
+          <AppIcon name="plus" :size="14" />
+          New project
+          <AppIcon name="chevronsUpDown" :size="13" class="caret" />
+        </button>
+        <div v-if="menuOpen" class="newmenu" role="menu">
+          <NuxtLink to="/new/website" class="newitem" role="menuitem">
+            <AppIcon name="globe" :size="16" />
+            <span><b>Website</b><small>Static site or framework project</small></span>
+          </NuxtLink>
+          <NuxtLink to="/new/website?type=webservice" class="newitem" role="menuitem">
+            <AppIcon name="server" :size="16" />
+            <span><b>Web service</b><small>Node.js or Python process</small></span>
+          </NuxtLink>
+        </div>
+      </div>
     </div>
   </header>
 </template>
@@ -100,7 +126,59 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 
 .new {
   height: 34px;
-  padding: 0 14px;
+  padding: 0 12px 0 14px;
+}
+
+.caret {
+  opacity: 0.7;
+}
+
+.newwrap {
+  position: relative;
+}
+
+.newmenu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  width: 270px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: #0c0c10;
+  box-shadow: 0 24px 50px -16px rgba(0, 0, 0, 0.8);
+}
+
+.newitem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+}
+
+.newitem:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+}
+
+.newitem span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.newitem b {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.newitem small {
+  font-size: 12px;
+  color: var(--muted);
 }
 
 @media (max-width: 720px) {
