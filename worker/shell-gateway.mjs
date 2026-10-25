@@ -187,7 +187,7 @@ async function seedWorkspace(project, cloneToken, say) {
 }
 
 // Fichier de démarrage de bash, réécrit à chaque session : invite, accueil, puis le ~/.bashrc de l'utilisateur
-async function writeRcfile(home, project, gitPush) {
+async function writeRcfile(home, project) {
   const lines = [
     '# Écrit par Deplay à chaque ouverture du shell : ajoutez vos réglages dans ~/.bashrc',
     '[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"',
@@ -195,9 +195,8 @@ async function writeRcfile(home, project, gitPush) {
     `printf '\\033[2mProject \\033[0m%s\\033[2m · workspace in /work · home in ~ (kept between sessions)\\033[0m\\n' '${project.name}'`,
     "printf '\\033[2mNo inbound ports are exposed. Closing the tab ends the session.\\033[0m\\n'",
   ]
-  if (gitPush) {
-    lines.push("printf '\\033[2mGitHub access is on for this session: git push works with your GitHub account.\\033[0m\\n'")
-  }
+  // Chaque onglet a son propre environnement : l'accès GitHub est annoncé seulement dans ceux qui l'ont
+  lines.push("[ -n \"$GIT_CONFIG_COUNT\" ] && printf '\\033[2mGitHub access is on in this tab: git push works with your GitHub account.\\033[0m\\n'")
   if (project.source === 'git') {
     lines.push(`git config --global user.email >/dev/null 2>&1 || printf '\\033[2mBefore committing, set your identity: git config --global user.name "Your Name" && git config --global user.email "you@example.com"\\033[0m\\n'`)
   }
@@ -208,8 +207,13 @@ async function writeRcfile(home, project, gitPush) {
 }
 
 // ───────────── sessions ─────────────
+// Une session = un projet ouvert = un conteneur (ou un dossier en mode « none »). Chaque onglet du navigateur est un terminal
+// de plus dans ce même conteneur (docker exec) : un serveur lancé dans un onglet reste visible depuis les autres.
+// La session se termine quand le dernier onglet se ferme, ou sur délai d'inactivité, durée maximale, disque plein.
 const sessions = new Map() // projectId -> session
+const starting = new Map() // projectId -> Promise<session> (ouverture en cours)
 const sessionByOwner = new Map() // ownerId -> projectId
+const MAX_TABS = Number(process.env.SHELL_MAX_TABS ?? 6)
 
 async function directoryBytes(...dirs) {
   const result = await run('du', ['-sk', ...dirs], { timeout: 20_000 }).catch(() => null)
@@ -221,50 +225,112 @@ function send(ws, message) {
   if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message))
 }
 
-async function openSession(ws, project, ticket, size) {
-  const say = (text) => send(ws, { t: 'msg', text })
+// Erreur qui ferme la connexion avec un code et un message lisibles par l'utilisateur
+function refusal(closeCode, text) {
+  return Object.assign(new Error(text), { closeCode, text })
+}
+
+const broadcast = (session, message) => session.tabs.forEach((tab) => send(tab.ws, message))
+
+// Ouvre la session d'un projet : prépare le dossier de travail, puis démarre le conteneur
+async function startSession(project, ticket, say) {
   const dir = workspaceOf(project)
   const home = homeOf(ticket.ownerId)
+  const name = containerOf(project)
 
-  say('Preparing your workspace…')
   // Le verrou est posé avant de regarder si l'application travaille sur le dossier (elle fait l'inverse) : l'un des deux voit l'autre
   await mkdir(WORKSPACES_DIR, { recursive: true })
   await writeFile(lockOf(project), String(process.pid))
   try {
     const syncing = await stat(syncLockOf(project)).catch(() => null)
     if (syncing && Date.now() - syncing.mtimeMs < SYNC_LOCK_MAX_AGE_MS) throw new Error('the workspace is being synchronised with the project: try again in a moment')
+    say('Preparing your workspace…')
     await seedWorkspace(project, ticket.cloneToken, say)
-    if (ws.readyState !== ws.OPEN) throw new Error('connection closed')
     await mkdir(home, { recursive: true })
-    await writeRcfile(home, project, ticket.gitPush && Boolean(ticket.cloneToken))
+    await writeRcfile(home, project)
+
+    if (ISOLATION === 'docker') {
+      await docker(['rm', '-f', name])
+      const env = { ...(RUNTIMES[project.runtime]?.env ?? {}), ...projectEnvironment(project.envVars) }
+      // Le conteneur ne fait qu'attendre : chaque onglet y lance son propre bash. La boucle de bash (PID 1) récupère les processus orphelins.
+      const started = await docker([
+        'run', '-d', '--rm', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
+        '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work',
+        '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
+        '--stop-timeout', '2', '--entrypoint', 'bash', imageOf(project), '-c', 'trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done',
+      ], env, 120_000)
+      if (started.code !== 0) throw new Error(`could not start the container: ${started.err.trim().split('\n').slice(-1)[0]}`)
+    }
   } catch (error) {
     await unlink(lockOf(project)).catch(() => {})
     throw error
   }
 
-  const name = containerOf(project)
-  const env = { ...(RUNTIMES[project.runtime]?.env ?? {}), ...projectEnvironment(project.envVars), TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' }
-  // À la demande de l'utilisateur seulement : son jeton GitHub vit dans l'environnement de cette session (rien n'est écrit sur disque)
+  const started = Date.now()
+  const session = { project, ownerId: ticket.ownerId, dir, home, name, tabs: new Set(), lastInput: Date.now(), started, ended: false, timers: [] }
+  sessions.set(project.id, session)
+  sessionByOwner.set(ticket.ownerId, project.id)
+  log(`shell open: ${project.name} (${sessions.size} active)`)
+
+  let warned = false
+  session.timers.push(setInterval(() => {
+    const idle = Date.now() - session.lastInput
+    if (idle > IDLE_MS) endSession(session, 'Closed after being idle too long.')
+    else if (idle > IDLE_MS - 60_000 && !warned) { warned = true; broadcast(session, { t: 'msg', text: 'This session closes in about a minute if nothing is typed.' }) }
+    if (Date.now() - started > MAX_MS) endSession(session, 'Maximum session length reached.')
+    utimes(lockOf(project), new Date(), new Date()).catch(() => {})
+  }, 15_000))
+  session.timers.push(setInterval(async () => {
+    if ((await directoryBytes(dir, home)) > MAX_BYTES) endSession(session, `Storage limit reached (${Math.round(MAX_BYTES / 1024 / 1024)} MB for the workspace and home): session closed. Delete files, then reopen.`)
+  }, 30_000))
+  return session
+}
+
+// Session du projet : celle qui existe, celle qui s'ouvre, ou une nouvelle
+async function acquireSession(project, ticket, say) {
+  const open = sessions.get(project.id)
+  if (open) return open
+  const pending = starting.get(project.id)
+  if (pending) return await pending
+
+  if (sessionByOwner.has(ticket.ownerId)) throw refusal(4409, 'A shell is already open on another project of your account. Close it first.')
+  if (sessions.size + starting.size >= MAX_SESSIONS) throw refusal(4429, 'The server has too many open shells right now. Try again in a few minutes.')
+  sessionByOwner.set(ticket.ownerId, project.id)
+  const promise = startSession(project, ticket, say)
+  starting.set(project.id, promise)
+  try {
+    return await promise
+  } catch (error) {
+    sessionByOwner.delete(ticket.ownerId)
+    throw error
+  } finally {
+    starting.delete(project.id)
+  }
+}
+
+// Ajoute un terminal (un onglet) à la session
+function addTab(session, ws, ticket, size) {
+  if (session.ended) throw refusal(4409, 'The session just ended. Open the shell again.')
+  if (session.tabs.size >= MAX_TABS) throw refusal(4430, `A session has at most ${MAX_TABS} tabs.`)
+  const { project } = session
+  const env = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' }
+  // À la demande de l'utilisateur seulement : son jeton GitHub vit dans l'environnement de cet onglet (rien n'est écrit sur disque)
   if (ticket.gitPush && ticket.cloneToken) Object.assign(env, gitAuthEnv(ticket.cloneToken))
+
   let command
   let spawnEnv
   let cwd
-
   if (ISOLATION === 'docker') {
-    await docker(['rm', '-f', name])
-    const keys = Object.keys(env)
     command = [
-      'docker', 'run', '--rm', '-it', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
-      '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work',
-      '-e', 'HOME=/home/dev', ...keys.flatMap((key) => ['-e', key]),
-      '--entrypoint', 'bash', imageOf(project), '--rcfile', '/home/dev/.deplay-bashrc', '-i',
+      'docker', 'exec', '-it', '-w', '/work', '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
+      session.name, 'bash', '--rcfile', '/home/dev/.deplay-bashrc', '-i',
     ]
     spawnEnv = dockerEnv(env)
     cwd = process.cwd()
   } else {
-    command = ['bash', '--rcfile', join(home, '.deplay-bashrc'), '-i']
-    spawnEnv = { ...dockerEnv(env), HOME: home, BASH_SILENCE_DEPRECATION_WARNING: '1' }
-    cwd = dir
+    command = ['bash', '--rcfile', join(session.home, '.deplay-bashrc'), '-i']
+    spawnEnv = { ...dockerEnv(projectEnvironment(project.envVars)), ...dockerEnv(env), HOME: session.home, BASH_SILENCE_DEPRECATION_WARNING: '1' }
+    cwd = session.dir
   }
 
   const child = spawn('python3', [BRIDGE, String(size.cols), String(size.rows), '--', ...command], {
@@ -272,30 +338,10 @@ async function openSession(ws, project, ticket, size) {
     env: spawnEnv,
     stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
   })
-  child.on('error', (error) => { say(`Could not start the shell: ${error.message}`); end(1) })
-
-  const started = Date.now()
-  const session = { project, ownerId: ticket.ownerId, ws, child, lastInput: Date.now(), ended: false, timers: [] }
-  sessions.set(project.id, session)
-  sessionByOwner.set(ticket.ownerId, project.id)
-  log(`shell open: ${project.name} (${sessions.size} active)`)
-
-  let warned = false
-  function end(code, reason) {
-    if (session.ended) return
-    session.ended = true
-    session.timers.forEach(clearInterval)
-    sessions.delete(project.id)
-    if (sessionByOwner.get(ticket.ownerId) === project.id) sessionByOwner.delete(ticket.ownerId)
-    child.kill('SIGKILL')
-    if (ISOLATION === 'docker') docker(['rm', '-f', name]).catch(() => {})
-    unlink(lockOf(project)).catch(() => {})
-    if (reason) say(reason)
-    send(ws, { t: 'exit', code })
-    if (ws.readyState === ws.OPEN) ws.close(1000, 'session ended')
-    log(`shell closed: ${project.name} after ${Math.round((Date.now() - started) / 1000)}s`)
-  }
-  session.end = end
+  const tab = { ws, child, session, closed: false }
+  session.tabs.add(tab)
+  session.lastInput = Date.now()
+  child.on('error', (error) => { send(ws, { t: 'msg', text: `Could not start the shell: ${error.message}` }); closeTab(tab, 1) })
 
   child.stdout.on('data', (chunk) => {
     if (ws.readyState !== ws.OPEN) return
@@ -305,26 +351,54 @@ async function openSession(ws, project, ticket, size) {
       child.stdout.pause()
       const wait = setInterval(() => {
         if (ws.readyState !== ws.OPEN || ws.bufferedAmount < 256 * 1024) { clearInterval(wait); child.stdout.resume() }
-        else if (ws.bufferedAmount > 32 * 1024 * 1024) { clearInterval(wait); end(1, 'The connection is too slow: session closed.') }
+        else if (ws.bufferedAmount > 32 * 1024 * 1024) {
+          clearInterval(wait)
+          send(ws, { t: 'msg', text: 'The connection is too slow: tab closed.' })
+          closeTab(tab, 1)
+        }
       }, 100)
     }
   })
   child.stderr.on('data', () => {})
-  child.on('exit', (code) => end(code ?? 0))
+  child.on('exit', (code) => closeTab(tab, code ?? 0))
 
-  session.timers.push(setInterval(() => {
-    const idle = Date.now() - session.lastInput
-    if (idle > IDLE_MS) end(1, 'Closed after being idle too long.')
-    else if (idle > IDLE_MS - 60_000 && !warned) { warned = true; say('This session closes in about a minute if nothing is typed.') }
-    if (Date.now() - started > MAX_MS) end(1, 'Maximum session length reached.')
-    utimes(lockOf(project), new Date(), new Date()).catch(() => {})
-  }, 15_000))
-  session.timers.push(setInterval(async () => {
-    if ((await directoryBytes(dir, home)) > MAX_BYTES) end(1, `Storage limit reached (${Math.round(MAX_BYTES / 1024 / 1024)} MB for the workspace and home): session closed. Delete files, then reopen.`)
-  }, 30_000))
+  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size })
+  return tab
+}
 
-  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000) })
-  return session
+// Ferme un onglet ; le dernier onglet fermé termine la session
+function closeTab(tab, code, wsAlreadyClosed = false) {
+  if (tab.closed) return
+  tab.closed = true
+  const { session } = tab
+  session.tabs.delete(tab)
+  tab.child.kill('SIGKILL')
+  if (!wsAlreadyClosed) {
+    const last = session.tabs.size === 0
+    send(tab.ws, { t: 'exit', code, session: last })
+    if (tab.ws.readyState === tab.ws.OPEN) tab.ws.close(1000, 'tab closed')
+  }
+  if (session.tabs.size === 0) endSession(session)
+}
+
+function endSession(session, reason) {
+  if (session.ended) return
+  session.ended = true
+  session.timers.forEach(clearInterval)
+  const { project } = session
+  sessions.delete(project.id)
+  if (sessionByOwner.get(session.ownerId) === project.id) sessionByOwner.delete(session.ownerId)
+  for (const tab of [...session.tabs]) {
+    tab.closed = true
+    tab.child.kill('SIGKILL')
+    if (reason) send(tab.ws, { t: 'msg', text: reason })
+    send(tab.ws, { t: 'exit', code: 0, session: true })
+    if (tab.ws.readyState === tab.ws.OPEN) tab.ws.close(1000, 'session ended')
+  }
+  session.tabs.clear()
+  if (ISOLATION === 'docker') docker(['rm', '-f', session.name]).catch(() => {})
+  unlink(lockOf(project)).catch(() => {})
+  log(`shell closed: ${project.name} after ${Math.round((Date.now() - session.started) / 1000)}s`)
 }
 
 // Billet à usage unique : vérifié, marqué utilisé, puis son éventuel jeton GitHub est effacé
@@ -357,7 +431,7 @@ async function resetWorkspace(ws, project) {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 
 wss.on('connection', (ws) => {
-  let session = null
+  let tab = null
   let authenticating = false
   const authTimer = setTimeout(() => ws.close(4401, 'authentication timeout'), 8000)
 
@@ -366,14 +440,14 @@ wss.on('connection', (ws) => {
     let message
     try { message = JSON.parse(data.toString()) } catch { return }
 
-    if (session) {
+    if (tab) {
       if (message.t === 'i' && typeof message.d === 'string') {
-        session.lastInput = Date.now()
-        if (session.child.stdin.writable) session.child.stdin.write(message.d)
+        tab.session.lastInput = Date.now()
+        if (tab.child.stdin.writable) tab.child.stdin.write(message.d)
       } else if (message.t === 'r') {
         const cols = Math.max(10, Math.min(Number(message.c) || 80, 500))
         const rows = Math.max(4, Math.min(Number(message.r) || 24, 200))
-        const control = session.child.stdio[3]
+        const control = tab.child.stdio[3]
         if (control?.writable) control.write(`${cols} ${rows}\n`)
       }
       return
@@ -394,29 +468,23 @@ wss.on('connection', (ws) => {
         ws.close(1000, 'reset')
         return
       }
-      if (sessions.has(project.id) || sessionByOwner.has(ticket.ownerId)) {
-        send(ws, { t: 'msg', text: 'A shell is already open for this account. Close the other tab first.' })
-        ws.close(4409, 'already open')
-        return
-      }
-      if (sessions.size >= MAX_SESSIONS) {
-        send(ws, { t: 'msg', text: 'The server has too many open shells right now. Try again in a few minutes.' })
-        ws.close(4429, 'busy')
-        return
-      }
       const size = {
         cols: Math.max(10, Math.min(Number(message.cols) || 80, 500)),
         rows: Math.max(4, Math.min(Number(message.rows) || 24, 200)),
       }
-      // On réserve la place avant les opérations lentes (copie, clone)
-      sessionByOwner.set(ticket.ownerId, project.id)
-      try {
-        session = await openSession(ws, project, ticket, size)
-      } catch (error) {
-        sessionByOwner.delete(ticket.ownerId)
-        throw error
+      const session = await acquireSession(project, ticket, (text) => send(ws, { t: 'msg', text }))
+      if (ws.readyState !== ws.OPEN) {
+        // Le navigateur est parti pendant la préparation : on n'ouvre pas de terminal, et on libère la session si elle est vide
+        if (session.tabs.size === 0) endSession(session)
+        return
       }
+      tab = addTab(session, ws, ticket, size)
     } catch (error) {
+      if (error.closeCode) {
+        send(ws, { t: 'msg', text: error.text })
+        ws.close(error.closeCode, 'refused')
+        return
+      }
       log(`shell error: ${error.message}`)
       send(ws, { t: 'msg', text: `Could not open the shell: ${error.message}` })
       ws.close(4500, 'error')
@@ -425,7 +493,7 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     clearTimeout(authTimer)
-    if (session) session.end(0)
+    if (tab) closeTab(tab, 0, true)
   })
   ws.on('error', () => {})
 })
@@ -461,7 +529,7 @@ async function cleanupLeftovers() {
 }
 
 async function shutdown() {
-  for (const session of [...sessions.values()]) session.end(0, 'The server is restarting.')
+  for (const session of [...sessions.values()]) endSession(session, 'The server is restarting.')
   server.close()
   await prisma.$disconnect()
   process.exit(0)
