@@ -30,6 +30,9 @@ export interface Project {
   /** Libellé affiché, ex. « 2h ago » */
   updatedLabel: string
   stats: ProjectStats
+  /** Octets stockés et nombre de fichiers (buckets) */
+  sizeBytes: number
+  fileCount: number
   sparkline: number[]
 }
 

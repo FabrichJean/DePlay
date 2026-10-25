@@ -7,17 +7,19 @@ defineProps<{
 </script>
 
 <template>
-  <NuxtLink :to="project.type === 'shell' ? `/shell/${project.id}` : `/projects/${project.id}`" class="row">
+  <NuxtLink :to="project.type === 'shell' ? `/shell/${project.id}` : project.type === 'bucket' ? `/buckets/${project.id}` : `/projects/${project.id}`" class="row">
     <span class="sdot" :class="`is-${project.status}`" :title="project.status" />
 
     <div class="identity">
       <p class="name">{{ project.name }}</p>
-      <p class="url mono">{{ project.type === 'shell' ? 'Shell workspace' : project.url ? project.url.replace(/^https?:\/\//, '') : 'Not deployed yet' }}</p>
+      <p class="url mono">{{ project.type === 'shell' ? 'Shell workspace' : project.type === 'bucket' ? 'File storage' : project.url ? project.url.replace(/^https?:\/\//, '') : 'Not deployed yet' }}</p>
     </div>
 
     <ProjectStatusBadge :status="project.status" />
 
-    <dl class="stats mono">
+    <p v-if="project.type === 'bucket'" class="bucket-stats mono">{{ formatSize(project.sizeBytes) }} · {{ project.fileCount }} file{{ project.fileCount === 1 ? '' : 's' }}</p>
+    <p v-else-if="project.type === 'shell'" class="bucket-stats mono">terminal</p>
+    <dl v-else class="stats mono">
       <div>
         <dt>deploys</dt>
         <dd>{{ project.stats.deployments }}</dd>
@@ -142,5 +144,9 @@ defineProps<{
   .updated {
     display: none;
   }
+}
+.bucket-stats {
+  font-size: 12px;
+  color: var(--muted);
 }
 </style>

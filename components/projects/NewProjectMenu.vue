@@ -12,7 +12,7 @@ const items: MenuItem[] = [
   { label: 'Website', description: 'Deploy a static or server-rendered site from Git.', icon: 'globe', to: '/new/website' },
   { label: 'Web Service', description: 'Run a long-lived API or background process.', icon: 'server', to: '/new/website?type=webservice' },
   { label: 'Shell', description: 'A terminal on a permanent workspace to build code, then deploy it.', icon: 'terminal', to: '/new/shell' },
-  { label: 'File Storage', description: 'Store and serve files for your applications.', icon: 'box' },
+  { label: 'Bucket', description: 'Store files and browse them with a file manager.', icon: 'database', to: '/new/bucket' },
 ]
 
 const root = ref<HTMLElement | null>(null)

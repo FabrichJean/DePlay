@@ -18,6 +18,7 @@ const navigation: NavItem[] = [
       { label: 'Websites', to: '/websites', icon: 'globe' },
       { label: 'Web services', to: '/webservices', icon: 'server' },
       { label: 'Shells', to: '/shells', icon: 'terminal' },
+      { label: 'Buckets', to: '/buckets', icon: 'database' },
     ],
   },
   { label: 'Deployments', icon: 'box', to: '/deployments' },

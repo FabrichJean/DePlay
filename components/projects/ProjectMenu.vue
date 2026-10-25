@@ -78,8 +78,8 @@ async function remove() {
     await $fetch(`/api/projects/${props.project.id}`, { method: 'DELETE' })
     close()
     // Depuis la page du projet supprimé, on revient à la liste
-    if (route.path.startsWith('/projects/') || route.path.startsWith('/shell/')) {
-      await navigateTo(props.project.type === 'shell' ? '/shells' : '/websites')
+    if (route.path.startsWith('/projects/') || route.path.startsWith('/shell/') || route.path.startsWith('/buckets/')) {
+      await navigateTo(props.project.type === 'shell' ? '/shells' : props.project.type === 'bucket' ? '/buckets' : '/websites')
       return
     }
     // Recharge la liste des projets pour retirer la carte
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
       :style="{ top: `${position.top}px`, right: `${position.right}px` }"
     >
       <template v-if="!confirming">
-        <template v-if="project.type !== 'shell'">
+        <template v-if="project.type !== 'shell' && project.type !== 'bucket'">
         <a
           v-if="siteUrl"
           :href="siteUrl"
@@ -148,17 +148,22 @@ onBeforeUnmount(() => {
         </span>
         </template>
 
-        <NuxtLink v-if="showManage && project.type !== 'shell'" :to="`/projects/${project.id}`" class="item" role="menuitem" @click="close">
+        <NuxtLink v-if="showManage && project.type !== 'shell' && project.type !== 'bucket'" :to="`/projects/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="settings" :size="15" />
           Manage
         </NuxtLink>
 
-        <NuxtLink :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
+        <NuxtLink v-if="project.type === 'bucket'" :to="`/buckets/${project.id}`" class="item" role="menuitem" @click="close">
+          <AppIcon name="database" :size="15" />
+          Open files
+        </NuxtLink>
+
+        <NuxtLink v-else :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="terminal" :size="15" />
           Shell
         </NuxtLink>
 
-        <button v-if="project.type !== 'shell'" type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
+        <button v-if="project.type !== 'shell' && project.type !== 'bucket'" type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
           <AppIcon name="refresh" :size="15" />
           {{ redeploying ? 'Starting…' : 'Redeploy' }}
         </button>
@@ -174,7 +179,7 @@ onBeforeUnmount(() => {
 
       <!-- Confirmation avant suppression : l'action est irréversible -->
       <div v-else class="confirm" role="alertdialog" aria-label="Confirm delete">
-        <p class="confirm-text">Delete <strong>{{ project.name }}</strong> and {{ project.type === 'shell' ? 'its workspace files' : 'all its deployments' }}? This cannot be undone.</p>
+        <p class="confirm-text">Delete <strong>{{ project.name }}</strong> and {{ project.type === 'shell' ? 'its workspace files' : project.type === 'bucket' ? 'all the files it holds' : 'all its deployments' }}? This cannot be undone.</p>
         <p v-if="deleteError" class="confirm-error">{{ deleteError }}</p>
         <div class="confirm-actions">
           <button type="button" class="btn btn-small" :disabled="deleting" @click="confirming = false">Cancel</button>
