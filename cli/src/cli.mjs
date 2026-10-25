@@ -98,6 +98,7 @@ async function login(flags, config) {
   if (!token && interactive) token = await ask('Paste your token (Settings → CLI tokens):')
   if (!token) throw new Error('Missing token. Usage: deplay login --token <token>')
   if (!token.startsWith('dpl_')) throw new Error('This does not look like a Deplay token (it should start with dpl_).')
+  if (!/^dpl_[A-Za-z0-9_-]{8,}$/.test(token)) throw new Error('This token is incomplete or contains unexpected characters: paste the whole token as shown when it was created (not a placeholder such as dpl_…).')
 
   const me = await check({ ...config, token })
   const path = await saveConfig({ token, api: config.api })
@@ -124,7 +125,7 @@ async function check(config) {
     return await createClient(config).whoami()
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      throw new Error('Token rejected: it is invalid or has been revoked.')
+      throw new Error(`Token rejected by ${config.api}: it is invalid or has been revoked, or it was created on another Deplay server.\n    Check the server with --api <url> (saved: ${config.path}).`)
     }
     throw error
   }
