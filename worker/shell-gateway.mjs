@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client'
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { cp, mkdir, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
+import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -69,6 +69,8 @@ const SANDBOX_GID = process.getgid && process.getgid() !== 0 ? process.getgid() 
 const RUNTIMES = JSON.parse(readFileSync(new URL('../config/runtimes.json', import.meta.url), 'utf8'))
 const DEFAULT_IMAGE = process.env.SHELL_IMAGE ?? RUNTIMES.node.shellImage ?? RUNTIMES.node.image
 const CLONE_IMAGE = process.env.CLONE_IMAGE ?? 'docker.io/alpine/git'
+// Commande « dpl » (processus en arrière plan), copiée dans le dossier personnel de chaque session
+const DPL_SCRIPT = readFileSync(new URL('./dpl.sh', import.meta.url), 'utf8')
 const BRIDGE = fileURLToPath(new URL('./pty-bridge.py', import.meta.url))
 const CONTAINER_PREFIX = 'deplay-shell-'
 
@@ -206,9 +208,10 @@ async function writeRcfile(home, project) {
   const lines = [
     '# Écrit par Deplay à chaque ouverture du shell : ajoutez vos réglages dans ~/.bashrc',
     '[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"',
+    'export PATH="$HOME/.deplay-bin:$PATH"',
     `export PS1='\\[\\e[38;5;75m\\]deplay\\[\\e[0m\\]:\\[\\e[2m\\]${project.name}\\[\\e[0m\\] \\w \\$ '`,
     `printf '\\033[2mProject \\033[0m%s\\033[2m · workspace in /work · home in ~ (kept between sessions)\\033[0m\\n' '${project.name}'`,
-    "printf '\\033[2mNo inbound ports are exposed. Closing the tab ends the session.\\033[0m\\n'",
+    "printf '\\033[2mNo inbound ports are exposed. Closing the last tab ends the session. Run dpl start <command> to keep a process running in the background (dpl help).\\033[0m\\n'",
   ]
   // Chaque onglet a son propre environnement : l'accès GitHub est annoncé seulement dans ceux qui l'ont
   lines.push("[ -n \"$DEPLAY_ENV_LOADED\" ] && printf '\\033[2mThe project environment variables are loaded in this tab (secrets: run only code you trust).\\033[0m\\n'")
@@ -217,6 +220,10 @@ async function writeRcfile(home, project) {
     lines.push(`git config --global user.email >/dev/null 2>&1 || printf '\\033[2mBefore committing, set your identity: git config --global user.name "Your Name" && git config --global user.email "you@example.com"\\033[0m\\n'`)
   }
   await writeFile(join(home, '.deplay-bashrc'), lines.join('\n') + '\n')
+  // Réécrite à chaque session : la version du serveur de shell fait foi
+  await mkdir(join(home, '.deplay-bin'), { recursive: true })
+  await writeFile(join(home, '.deplay-bin', 'dpl'), DPL_SCRIPT, { mode: 0o755 })
+  await chmod(join(home, '.deplay-bin', 'dpl'), 0o755)
   // git refuse parfois les dossiers dont le propriétaire diffère à cause du mappage d'utilisateurs du conteneur
   const gitconfig = join(home, '.gitconfig')
   if (!(await stat(gitconfig).catch(() => null))) await writeFile(gitconfig, '[safe]\n\tdirectory = *\n')
@@ -344,7 +351,8 @@ function addTab(session, ws, ticket, size) {
   if (session.ended) throw refusal(4409, 'The session just ended. Open the shell again.')
   if (session.tabs.size >= MAX_TABS) throw refusal(4430, `A session has at most ${MAX_TABS} tabs.`)
   const { project } = session
-  const env = {}
+  // Dossier du suivi des processus lancés avec « dpl » : dans le workspace (ignoré par Apply et par le déploiement de dossiers)
+  const env = { DPL_DIR: ISOLATION === 'docker' ? '/work/.deplay/jobs' : join(session.dir, '.deplay', 'jobs') }
   // À la demande de l'utilisateur seulement : les variables d'environnement du projet (elles contiennent des secrets)
   if (ticket.projectEnv) Object.assign(env, projectEnvironment(project.envVars), { DEPLAY_ENV_LOADED: '1' })
   Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' })
