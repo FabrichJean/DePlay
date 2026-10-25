@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Deplay · film</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/local.css">
+<link rel="stylesheet" href="video.css">
+</head>
+<body>
+<!-- dégradé du logo, partagé par toutes les instances (un <defs> dans un display:none ne se rend pas) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="dg" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+    <linearGradient id="dgf" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+    <linearGradient id="dgw" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#dbeafe"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div id="cam"></div>
+
+  <div id="hud" data-theme="dark">
+    <div class="hud-top">
+      <div class="hud-brand"></div>
+      <div class="hud-label" id="hudLabel"></div>
+      <div class="hud-time" id="hudTime">00:00</div>
+    </div>
+    <div class="hud-bar"><i id="hudBar"></i></div>
+  </div>
+
+  <div id="wipeA" class="wipe"></div>
+  <div id="wipeB" class="wipe b"></div>
+  <div id="flash"></div>
+  <div id="vignette"></div>
+  <canvas id="grain" width="960" height="540"></canvas>
+  <div id="fade"></div>
+</div>
+
+<script src="copy.js"></script>
+<script src="engine.js"></script>
+<script src="scenes-a.js"></script>
+<script src="scenes-b.js"></script>
+<script src="scenes-c.js"></script>
+<script>
+  (() => {
+    const D = window.DEPLAY
+    D.wireTransitions()
+    const params = new URLSearchParams(location.search)
+    const render = params.has('render')
+
+    // aperçu navigateur : adapte la scène à la fenêtre, lecture en boucle, espace = pause, flèches = ±1 s
+    const stage = document.getElementById('stage')
+    function fit() {
+      if (render) return
+      const s = Math.min(innerWidth / 1920, innerHeight / 1080)
+      stage.style.transform = `scale(${s})`
+      stage.style.left = (innerWidth - 1920 * s) / 2 + 'px'
+      stage.style.top = (innerHeight - 1080 * s) / 2 + 'px'
+    }
+    addEventListener('resize', fit)
+    fit()
+
+    window.seek = (t) => D.seek(t)
+    window.sfxEvents = () => D.SFX.slice().sort((a, b) => a.t - b.t)
+
+    if (render) { D.seek(0); return }
+
+    let t = params.has('t') ? parseFloat(params.get('t')) : 0
+    let playing = !params.has('t')
+    let last = performance.now()
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Space') playing = !playing
+      if (e.code === 'ArrowRight') t = Math.min(D.DUR, t + 1)
+      if (e.code === 'ArrowLeft') t = Math.max(0, t - 1)
+    })
+    function loop(now) {
+      if (playing) { t += (now - last) / 1000; if (t > D.DUR) t = 0 }
+      last = now
+      D.seek(t)
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+  })()
+</script>
+</body>
+</html>
