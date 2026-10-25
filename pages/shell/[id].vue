@@ -37,6 +37,12 @@ const workspaceEl = ref<HTMLElement | null>(null)
 // Projet Git : mettre le jeton GitHub de l'utilisateur dans le shell pour pouvoir pousser (choix retenu par navigateur, désactivé par défaut)
 const gitPush = ref(false)
 const gitKey = `deplay:shell-git:${id}`
+// Variables d'environnement du projet dans les nouveaux onglets : elles contiennent des secrets, désactivé par défaut
+const projectEnv = ref(false)
+const envKey = `deplay:shell-env:${id}`
+watch(projectEnv, (value) => {
+  try { localStorage.setItem(envKey, value ? '1' : '0') } catch { /* stockage indisponible */ }
+})
 watch(gitPush, (value) => {
   try { localStorage.setItem(gitKey, value ? '1' : '0') } catch { /* stockage indisponible */ }
 })
@@ -70,10 +76,10 @@ function errorMessage(error: unknown, fallback: string): string {
   return (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? fallback
 }
 
-async function ticket(withGitPush = false) {
+async function ticket(withGitPush = false, withProjectEnv = false) {
   return await $fetch<{ ticket: string, url: string, source: string, gitPush: boolean, gitWarning: string | null }>(`/api/projects/${id}/shell`, {
     method: 'POST',
-    body: { gitPush: withGitPush },
+    body: { gitPush: withGitPush, projectEnv: withProjectEnv },
   })
 }
 
@@ -117,7 +123,7 @@ async function connectTab(tabId: number) {
 
   let access: Awaited<ReturnType<typeof ticket>>
   try {
-    access = await ticket(project.value?.source === 'git' && gitPush.value)
+    access = await ticket(project.value?.source === 'git' && gitPush.value, project.value?.type !== 'shell' && projectEnv.value)
   } catch (error) {
     setState(tab, 'closed', errorMessage(error, 'Could not open the shell.'))
     return
@@ -419,7 +425,7 @@ onMounted(async () => {
   observer = new ResizeObserver(() => runtime.get(activeId.value)?.fit.fit())
   observer.observe(termsEl.value)
 
-  try { gitPush.value = localStorage.getItem(gitKey) === '1' } catch { /* stockage indisponible */ }
+  try { gitPush.value = localStorage.getItem(gitKey) === '1'; projectEnv.value = localStorage.getItem(envKey) === '1' } catch { /* stockage indisponible */ }
   if (isSignedIn.value) await newTab()
 })
 
@@ -577,6 +583,16 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
           The project’s files changed since this workspace was last synced (for example a CLI deploy).
           Pull them into the workspace, or apply to overwrite them.
         </p>
+        <div v-if="project?.type !== 'shell'" class="git-access">
+          <label class="check">
+            <input v-model="projectEnv" type="checkbox" :disabled="!!busy">
+            <span>Load the project’s environment variables</span>
+          </label>
+          <p>
+            Makes this project’s variables (often secrets) available in the tabs you open from now on.
+            Any program you run there can read them, so turn it on only for code you trust.
+          </p>
+        </div>
         <div v-if="project?.source === 'git'" class="git-access">
           <label class="check">
             <input v-model="gitPush" type="checkbox" :disabled="!!busy">
