@@ -161,7 +161,7 @@
   .check-card li::before{content:'✓';display:grid;place-items:center;flex:none;width:20px;height:20px;border-radius:50%;background:var(--tint);color:var(--accent-light);font-size:11px;font-weight:700}
 
   .lim-head{max-width:640px}
-  .lim-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:40px}
+  .lim-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:40px}
   .lim{padding:22px 22px 20px;border:1px solid var(--border);border-radius:18px;background:var(--paper)}
   .lim .k{font-family:var(--mono);font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
   .lim .v{margin-top:18px;font-size:38px;font-weight:600;letter-spacing:-0.04em;line-height:1}
@@ -418,7 +418,73 @@
               <li data-i18n="why.l2">Every build runs in an isolated container.</li>
               <li data-i18n="why.l3">Environment variables, encrypted per project.</li>
               <li data-i18n="why.l4">Build logs, runtime logs and usage, live.</li>
+              <li data-i18n="why.l5">A shell in your browser, and buckets to store and share files.</li>
             </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <hr class="section-rule">
+
+    <section class="section" id="shell" style="padding-top:96px">
+      <div class="split">
+        <div class="copy">
+          <span class="tag" data-i18n="ws.sh.tag">Shell</span>
+          <h2 class="title" data-i18n="ws.sh.title">A terminal, right in your browser.</h2>
+          <p data-i18n="ws.sh.text">Open a shell in an isolated container, on a workspace kept between sessions. Install packages, run builds, use git, and put a server online with a public link.</p>
+          <ul class="feat-list">
+            <li data-i18n="ws.sh.l1">Several tabs in the same container: a server started in one is visible from the others.</li>
+            <li data-i18n="ws.sh.l2">Background processes with dpl start, kept running when you close a tab.</li>
+            <li data-i18n="ws.sh.l3">Public links with the name you choose, a duration, and a check before they are created.</li>
+            <li data-i18n="ws.sh.l4">git push on request, and Deploy a folder to turn what you built into a web service.</li>
+            <li data-i18n="ws.sh.l5">From your own terminal too: deplay shell and deplay share.</li>
+          </ul>
+          <div class="acts"><a href="/docs#shell" class="btn-ghost" data-i18n="ws.sh.cta">Read the shell guide →</a></div>
+        </div>
+        <div class="panel">
+          <div class="db-term shell-mini">
+            <div class="db-term-bar"><i></i><i></i><i></i><span>ondeplay.fabrich.site/shell/my-project</span></div>
+            <div class="mini-tabs"><span class="on"><b></b>Shell 1</span><span><b></b>Shell 2</span><span class="plus">+</span></div>
+            <div class="db-term-body">
+              <div class="cmd"><span class="p">/work $</span> dpl start -n web npm start</div>
+              <div class="ok">✔ started web (pid 21)</div>
+              <div class="cmd" style="margin-top:8px"><span class="p">~ $</span> deplay share 3000 --name my-demo</div>
+              <div class="ok">✔ my-demo.fabrich.site is available</div>
+              <div class="ok">✔ Your server answers on port 3000 (HTTP 200)</div>
+              <div class="link-line">✔ https://my-demo.fabrich.site</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="buckets" style="padding-top:96px">
+      <div class="split rev">
+        <div class="copy">
+          <span class="tag" data-i18n="ws.bk.tag">Buckets</span>
+          <h2 class="title" data-i18n="ws.bk.title">File storage with a file manager.</h2>
+          <p data-i18n="ws.bk.text">Keep files next to your projects: upload them, organise them in folders, preview them, download them as a zip and share a file with a link.</p>
+          <ul class="feat-list">
+            <li data-i18n="ws.bk.l1">Upload files, whole folders or drag and drop, up to 100 MB per file.</li>
+            <li data-i18n="ws.bk.l2">Preview images, PDF, audio, video and text without downloading.</li>
+            <li data-i18n="ws.bk.l3">Rename, move, copy and search; download a folder as a zip.</li>
+            <li data-i18n="ws.bk.l4">Public links with an expiry date, revocable at any time.</li>
+            <li data-i18n="ws.bk.l5">Counted in your 700 MB of storage. Nothing stored in a bucket is ever executed.</li>
+          </ul>
+          <div class="acts"><a href="/docs#buckets" class="btn-ghost" data-i18n="ws.bk.cta">Read the buckets guide →</a></div>
+        </div>
+        <div class="panel">
+          <div class="fm" aria-hidden="true">
+            <div class="fm-head"><div><small>BUCKET</small><b>assets</b></div><span class="fm-up">Upload files</span></div>
+            <div class="fm-use"><b>6.0 MB</b> in 6 files<i><u></u></i></div>
+            <div class="fm-row fm-th"><span></span><span>Name</span><span>Size</span></div>
+            <div class="fm-row"><span class="ic f">▤</span><span>images</span><span>—</span></div>
+            <div class="fm-row"><span class="ic f">▤</span><span>docs</span><span>—</span></div>
+            <div class="fm-row sel"><span class="ic i">▣</span><span>logo.png</span><span>48 KB</span></div>
+            <div class="fm-row"><span class="ic v">▶</span><span>intro.mp4</span><span>2.1 MB</span></div>
+            <div class="fm-row"><span class="ic">▭</span><span>report.pdf</span><span>394 KB</span></div>
+            <div class="fm-link"><small>Public link · expires in 24 h</small><b>https://ondeplay.fabrich.site/s/9fK2xQ7a…</b></div>
           </div>
         </div>
       </div>
@@ -429,8 +495,8 @@
     <section class="section" id="film" style="padding-top:96px">
       <div class="film-head">
         <span class="tag" data-i18n="film.tag">The film</span>
-        <h2 class="title" data-i18n="film.title">Two minutes to see the whole idea.</h2>
-        <p data-i18n="film.text">The thesis, the flow, the console and the command line, in one film.</p>
+        <h2 class="title" data-i18n="film.title">Just over two minutes to see the whole idea.</h2>
+        <p data-i18n="film.text">The thesis, the flow, the console, the command line, the shell and the buckets, in one film.</p>
       </div>
       <div class="film">
         <video id="film-video" controls preload="none" playsinline poster="film/poster-en.jpg" data-lang="en">
@@ -447,7 +513,7 @@
         <div class="copy">
           <span class="tag" data-i18n="cli.tag">Command line</span>
           <h2 class="title" data-i18n="cli.title">Deploy straight from your terminal.</h2>
-          <p data-i18n="cli.lede">Create a token in Settings, log in once, then ship any local folder with a single command. Builds are streamed live and your address is printed at the end.</p>
+          <p data-i18n="cli.lede">Create a token in Settings, log in once, then ship any local folder with a single command. Builds are streamed live and your address is printed at the end. A token with shell access can also open a terminal on a project and share a running server.</p>
           <div class="acts"><a href="/docs#cli" class="btn-ghost" data-i18n="cli.docs">Read the CLI guide →</a></div>
         </div>
         <div class="panel">
@@ -463,6 +529,7 @@
               <div class="ok" data-i18n="cli.t.live">✔ Live at https://&lt;name&gt;.fabrich.site</div>
             </div>
           </div>
+          <div class="cmd-chips"><code>deplay shell my-project</code><code>deplay share 3000 --name my-demo</code><code>dpl start -n web npm start</code></div>
         </div>
       </div>
     </section>
@@ -476,10 +543,12 @@
         <p class="lede" style="margin-top:16px" data-i18n="lim.lede">What each account gets today, read from the platform’s configuration.</p>
       </div>
       <div class="lim-grid">
-        <div class="lim"><div class="k" data-i18n="lim.storage">Storage</div><div class="v">700<small>MB</small></div><div class="d" data-i18n="lim.storage.d">shared between sites and web services</div></div>
+        <div class="lim"><div class="k" data-i18n="lim.storage">Storage</div><div class="v">700<small>MB</small></div><div class="d" data-i18n="lim.storage.d">shared between sites, web services and buckets</div></div>
         <div class="lim"><div class="k" data-i18n="lim.mem">Memory</div><div class="v">1<small>GB</small></div><div class="d" data-i18n="lim.mem.d">per web service, in its own container</div></div>
         <div class="lim"><div class="k">CPU</div><div class="v">1<small>vCPU</small></div><div class="d" data-i18n="lim.cpu.d">per web service</div></div>
         <div class="lim"><div class="k" data-i18n="lim.builds">Builds</div><div class="v">3<small data-i18n="lim.builds.u">at once</small></div><div class="d" data-i18n="lim.builds.d">across the server, 1 per account</div></div>
+        <div class="lim"><div class="k" data-i18n="lim.buckets">Buckets</div><div class="v">3<small data-i18n="lim.buckets.u">per account</small></div><div class="d" data-i18n="lim.buckets.d">up to 100 MB per file</div></div>
+        <div class="lim"><div class="k" data-i18n="lim.shells">Shells</div><div class="v">3<small data-i18n="lim.shells.u">per account</small></div><div class="d" data-i18n="lim.shells.d">1 open at a time · 1 GB · 1 vCPU</div></div>
       </div>
       <p class="build-note" data-i18n="lim.build"><b>Each build:</b> 2 GB of memory · 2 vCPU</p>
       <div class="rt-row">
