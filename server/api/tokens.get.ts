@@ -9,5 +9,6 @@ export default defineEventHandler(async (event) => {
     prefix: row.prefix,
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
+    allowShell: row.allowShell,
   }))
 })

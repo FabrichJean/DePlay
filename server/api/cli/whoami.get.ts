@@ -9,6 +9,7 @@ export default defineEventHandler(async (event) => {
   return {
     userId,
     token: event.context.apiToken?.name ?? null,
+    shell: event.context.apiToken?.allowShell ?? false,
     projects,
     storage: { used, quota: limits.storageQuotaBytes },
   }
