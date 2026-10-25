@@ -5,7 +5,7 @@ export const TOKEN_PREFIX = 'dpl_'
 declare module 'h3' {
   interface H3EventContext {
     /** Renseigné par server/middleware/api-token.ts quand la requête porte un jeton CLI valide */
-    apiToken?: { id: string, userId: string, name: string }
+    apiToken?: { id: string, userId: string, name: string, allowShell: boolean }
   }
 }
 
