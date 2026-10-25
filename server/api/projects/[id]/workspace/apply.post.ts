@@ -1,19 +1,3 @@
-import { readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-
-// Lit les fichiers du dossier de travail (sans node_modules ni .git, sans suivre les liens symboliques)
-async function collect(root: string, preset: string) {
-  const { files: listed } = await listSources(root, skippedAtRoot(preset))
-  const files: StoredFile[] = []
-  let totalBytes = 0
-  for (const file of listed) {
-    totalBytes += file.size
-    if (totalBytes > MAX_UPLOAD_BYTES) throw createError({ statusCode: 413, statusMessage: 'The workspace is larger than 200 MB without node_modules and .git' })
-    files.push({ path: file.path, data: await readFile(join(root, file.path)) })
-  }
-  return { files, totalBytes }
-}
-
 // « Appliquer au projet » : les fichiers du dossier de travail remplacent les sources du projet, puis il est redéployé.
 // Si les sources du projet ont changé depuis la dernière synchronisation (déploiement par la CLI, par exemple), elles seraient écrasées :
 // la requête doit alors porter { overwrite: true }.
@@ -50,7 +34,7 @@ export default defineEventHandler(async (event) => {
       })
     }
 
-    const { files, totalBytes } = await collect(workspaceDir(project.id), project.preset)
+    const { files, totalBytes } = await readSourceFiles(workspaceDir(project.id), skippedAtRoot(project.preset))
     if (files.length === 0) {
       throw createError({ statusCode: 400, statusMessage: 'The workspace is empty' })
     }
