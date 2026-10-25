@@ -130,7 +130,8 @@ Terminal dans la plateforme (`pages/shell/[id].vue`, xterm.js). Processus sépar
 - Protocole : texte JSON. Client → serveur : `auth`, `{t:'i',d}` (saisie), `{t:'r',c,r}` (taille). Serveur → client : binaire = sortie du terminal ; `msg`, `ready`, `exit`, `reset`.
 - Terminal : `worker/pty-bridge.py` (pseudo-terminal Python, sans dépendance native) lance `docker run -it` (podman) ; mêmes réglages de sécurité que les builds, `/work` = dossier de travail du projet (`storage/workspaces/<id>`), `/home/dev` = dossier personnel du compte (`storage/workspaces/.home/<compte>`).
 - Dossier de travail permanent : projet uploadé = copie des sources ; projet Git = clone à la première ouverture. `POST /api/projects/:id/workspace/apply` (uploadés) remplace les sources par le dossier de travail puis redéploie ; `GET .../workspace` donne l'état ; la réinitialisation passe par le serveur de shell (`mode:'reset'`) car les fichiers peuvent appartenir à un autre utilisateur de l'hôte.
-- Limites : 1 session par compte, 4 en tout, 15 min sans frappe, 2 h au plus, 2 Go (travail + personnel), coupure automatique. Verrou `storage/workspaces/<id>.session` pendant une session.
+- Onglets : plusieurs terminaux par session (6 au plus), un `docker exec` chacun dans le même conteneur ; la session finit avec le dernier onglet.
+- Limites : 1 session (un projet) par compte, 4 en tout, 15 min sans frappe, 2 h au plus, 2 Go (travail + personnel), coupure automatique. Verrou `storage/workspaces/<id>.session` pendant une session.
 - Non testé en local : le chemin Docker/podman réel (pas de démon sur le poste de développement). Testé avec un faux `docker` et en `SHELL_ISOLATION=none` (développement seulement, refusé en production).
 
 ## 7. Décisions et contraintes
