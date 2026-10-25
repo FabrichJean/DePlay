@@ -11,6 +11,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Invalid or revoked API token' })
   }
 
-  event.context.apiToken = { id: row.id, userId: row.userId, name: row.name }
+  event.context.apiToken = { id: row.id, userId: row.userId, name: row.name, allowShell: row.allowShell }
   await prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
 })
