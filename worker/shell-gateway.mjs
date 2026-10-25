@@ -12,7 +12,8 @@ import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { chmod, cp, mkdir, readdir, readFile, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
-import { createServer } from 'node:http'
+import { createServer, request as httpRequest } from 'node:http'
+import { request as httpsRequest } from 'node:https'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -60,6 +61,15 @@ const PREVIEW_PORTS = (process.env.SHELL_PREVIEW_PORTS ?? '3000,3001,4000,4200,4
 // SHELL_PREVIEW_ALLOW_NO_WARNING=0 : la page d'avertissement est toujours affichée, personne ne peut la désactiver
 const ALLOW_NO_WARNING = process.env.SHELL_PREVIEW_ALLOW_NO_WARNING !== '0'
 const MAX_LINKS_PER_SESSION = Number(process.env.SHELL_MAX_LINKS ?? 3)
+// Adresse choisie pour un lien : <nom>.<domaine>, 3 à 40 caractères. Le nom peut être celui que l'on veut (avec ou sans « sh- »),
+// tant qu'il n'est servi par rien d'autre : projets, sites et services publiés, noms réservés, autres sites du serveur, autres liens.
+const LINK_NAME_PATTERN = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/
+// Mots d'hameçonnage courants : refusés dans un nom de lien (le lien reste sous *.domaine, de confiance pour un visiteur)
+const BLOCKED_WORDS = ['login', 'signin', 'sign-in', 'password', 'passwd', 'account', 'secure', 'verify', 'wallet', 'bank', 'paypal', 'stripe', 'apple', 'icloud', 'google', 'gmail', 'microsoft', 'office365', 'outlook', 'facebook', 'instagram', 'whatsapp', 'amazon', 'netflix', 'binance', 'coinbase', 'metamask', 'deplay', 'clerk', 'github', 'admin', 'support', 'billing']
+// Noms réservés de la plateforme (config/reserved-names.txt, lu à chaque vérification) et noms techniques
+const ALWAYS_RESERVED = ['www', 'app', 'api', 'mail', 'smtp', 'imap', 'pop', 'ftp', 'ns1', 'ns2', 'static', 'assets', 'cdn', 'status', 'docs', 'dashboard', 'auth', 'accounts', 'clerk', 'localhost']
+// Durées proposées (minutes) ; sans durée, le lien dure autant que la session
+const LINK_TTLS = [15, 30, 60, 120]
 const PREVIEW_HOST_RANGE = { min: 20000, max: 20990 }
 const SEED_TIMEOUT_MS = 10 * 60 * 1000
 
@@ -404,7 +414,7 @@ function addTab(session, ws, ticket, size) {
   child.stderr.on('data', () => {})
   child.on('exit', (code) => closeTab(tab, code ?? 0))
 
-  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size, previewPorts: PREVIEW_PORTS, canSkipWarning: ALLOW_NO_WARNING, links: preview.list(session).map(preview.publicView) })
+  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size, previewPorts: PREVIEW_PORTS, canSkipWarning: ALLOW_NO_WARNING, linkTtls: LINK_TTLS, previewDomain: PREVIEW_DOMAIN, links: preview.list(session).map(preview.publicView) })
   return tab
 }
 
@@ -478,12 +488,62 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 // Les requêtes reçues par un lien comptent comme de l'activité (le délai d'inactivité ne coupe pas une démonstration), la durée maximale reste la limite
 const preview = createPreview({ domain: PREVIEW_DOMAIN, log, onActivity: (session) => { session.lastInput = Date.now() } })
 
+setInterval(() => { for (const session of preview.expire()) broadcastLinks(session) }, 15_000).unref()
+
 function broadcastLinks(session) {
   broadcast(session, { t: 'links', links: preview.list(session).map(preview.publicView) })
 }
 
+async function reservedNames() {
+  const content = await readFile(resolve(process.cwd(), 'config/reserved-names.txt'), 'utf8').catch(() => '')
+  return content.split('\n').map((line) => line.replace(/#.*/, '').trim()).flatMap((line) => line.split(/\s+/)).filter(Boolean)
+}
+
+// Ce nom est-il déjà servi par un autre site du serveur (ex. un site aaPanel) ? On interroge nginx en local avec ce nom d'hôte :
+// la réponse « lien inactif » de ce serveur d'aperçu (en-tête X-Deplay-Preview) prouve qu'aucun autre site ne le porte.
+function servedByAnotherSite(name) {
+  return new Promise((resolve) => {
+    const host = `${name}.${PREVIEW_DOMAIN}`
+    const req = httpsRequest({ host: '127.0.0.1', port: 443, path: '/', method: 'GET', servername: host, headers: { host, 'user-agent': 'deplay-link-check' }, rejectUnauthorized: false, timeout: 2000 }, (res) => {
+      res.resume()
+      resolve(!res.headers['x-deplay-preview'])
+    })
+    // Pas de nginx joignable (développement) ou pas de réponse : on ne peut rien affirmer, on laisse passer
+    req.on('timeout', () => { req.destroy(); resolve(false) })
+    req.on('error', () => resolve(false))
+    req.end()
+  })
+}
+
+// Le nom demandé est-il utilisable ? Renvoie { ok, error }
+async function checkLinkName(name) {
+  if (!name) return { ok: true }
+  if (!LINK_NAME_PATTERN.test(name)) return { ok: false, error: 'Use 3–40 lowercase letters, digits or dashes (not at the start or the end).' }
+  const word = BLOCKED_WORDS.find((blocked) => name.includes(blocked))
+  if (word) return { ok: false, error: `The name cannot contain "${word}" (it could be mistaken for a real service). Choose another one.` }
+  if (name.startsWith('sh-') && /^sh-[a-f0-9]{24}$/.test(name)) return { ok: false, error: 'This form of name is used for random links. Choose another one.' }
+  if (ALWAYS_RESERVED.includes(name) || (await reservedNames()).includes(name)) return { ok: false, error: 'This name is reserved. Choose another one.' }
+  if (preview.links.has(name)) return { ok: false, error: 'This name is already used by an active link.' }
+  if (await prisma.project.findUnique({ where: { name }, select: { id: true } }).catch(() => null)) return { ok: false, error: 'This name belongs to a Deplay project. Choose another one.' }
+  if (await servedByAnotherSite(name)) return { ok: false, error: `${name}.${PREVIEW_DOMAIN} is already served by another site.` }
+  return { ok: true }
+}
+
+// Le serveur de l'utilisateur répond-il sur ce port ? (appel local, sans lien public)
+function probePort(hostPort) {
+  return new Promise((resolve) => {
+    const req = httpRequest({ host: '127.0.0.1', port: hostPort, path: '/', method: 'GET', timeout: 2500, headers: { 'user-agent': 'deplay-link-check', accept: '*/*' } }, (res) => {
+      res.resume()
+      resolve({ listening: true, status: res.statusCode })
+    })
+    req.on('timeout', () => { req.destroy(); resolve({ listening: false, error: 'no answer within 2.5 s' }) })
+    req.on('error', () => resolve({ listening: false, error: 'connection refused or reset' }))
+    req.end()
+  })
+}
+
 // Crée un lien pour un port de la session : renvoie { link } ou { error }
-function createPreviewLink(session, port, ip, warning = true) {
+async function createPreviewLink(session, port, ip, { warning = true, name = '', ttlMinutes = null } = {}) {
   if (!warning && !ALLOW_NO_WARNING) return { error: 'Links without the warning page are turned off on this server.' }
   if (!PREVIEW_PORTS.includes(port)) return { error: `Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.` }
   if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return { error: `At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.` }
@@ -491,8 +551,13 @@ function createPreviewLink(session, port, ip, warning = true) {
   // En mode « none » (développement), le serveur de l'utilisateur écoute directement sur la machine
   const hostPort = ISOLATION === 'docker' ? session.hostPorts.get(port) : port
   if (!hostPort) return { error: 'Public links are not available for this session.' }
-  const link = preview.create(session, port, hostPort, { warning })
-  log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug} warning=${warning ? 'on' : 'OFF'}`)
+  const nameCheck = await checkLinkName(name)
+  if (!nameCheck.ok) return { error: nameCheck.error }
+  // Un autre onglet a pu prendre le nom pendant la vérification
+  if (name && preview.links.has(name)) return { error: 'This name is already used by an active link.' }
+  if (ttlMinutes !== null && !LINK_TTLS.includes(ttlMinutes)) return { error: `Duration must be one of ${LINK_TTLS.join(', ')} minutes, or until the shell closes.` }
+  const link = preview.create(session, port, hostPort, { warning, name, expiresAt: ttlMinutes ? Date.now() + ttlMinutes * 60_000 : null })
+  log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug} warning=${warning ? 'on' : 'OFF'} ttl=${ttlMinutes ?? 'session'}`)
   return { link }
 }
 
@@ -509,11 +574,43 @@ function stopPreviewLinks(session, selector) {
   return count
 }
 
-function shareLink(tab, port, ip, warning) {
-  const result = createPreviewLink(tab.session, port, ip, warning)
+// Options d'un lien demandées par le navigateur ou la CLI
+function linkOptions(message) {
+  const ttl = message.ttl === null || message.ttl === undefined || message.ttl === '' || message.ttl === 'session' ? null : Number(message.ttl)
+  return { warning: message.warning !== false, name: typeof message.name === 'string' ? message.name.trim().toLowerCase() : '', ttlMinutes: Number.isFinite(ttl) ? ttl : null }
+}
+
+async function shareLink(tab, message, ip) {
+  const result = await createPreviewLink(tab.session, Number(message.port), ip, linkOptions(message))
   if (result.error) send(tab.ws, { t: 'share-error', text: result.error })
   else broadcastLinks(tab.session)
 }
+
+// Vérification avant création : le port est-il partageable, le nom libre, le serveur de l'utilisateur répond-il ?
+async function checkLink(session, message) {
+  const options = linkOptions(message)
+  const port = Number(message.port)
+  const portOk = PREVIEW_PORTS.includes(port)
+  const nameCheck = await checkLinkName(options.name)
+  const hostPort = ISOLATION === 'docker' ? session.hostPorts.get(port) : port
+  const probe = portOk && hostPort ? await probePort(hostPort) : { listening: false, error: 'port not shareable' }
+  const slug = options.name || null
+  return {
+    t: 'check-result',
+    port,
+    name: options.name,
+    portOk,
+    portError: portOk ? null : `Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.`,
+    nameOk: nameCheck.ok,
+    nameError: nameCheck.ok ? null : nameCheck.error,
+    url: slug ? `https://${slug}.${PREVIEW_DOMAIN}` : null,
+    probe,
+    ttlOk: options.ttlMinutes === null || LINK_TTLS.includes(options.ttlMinutes),
+    full: preview.list(session).length >= MAX_LINKS_PER_SESSION,
+    alreadyShared: preview.list(session).some((link) => link.port === port),
+  }
+}
+
 
 // ───────────── limites par adresse IP ─────────────
 // nginx est le seul à parler à ce serveur (127.0.0.1) : l'adresse du visiteur vient de X-Real-IP
@@ -586,8 +683,10 @@ wss.on('connection', (ws, req) => {
         const rows = Math.max(4, Math.min(Number(message.r) || 24, 200))
         const control = tab.child.stdio[3]
         if (control?.writable) control.write(`${cols} ${rows}\n`)
+      } else if (message.t === 'check') {
+        checkLink(tab.session, message).then((answer) => send(tab.ws, answer))
       } else if (message.t === 'share') {
-        shareLink(tab, Number(message.port), ip, message.warning !== false)
+        shareLink(tab, message, ip)
       } else if (message.t === 'unshare' && typeof message.slug === 'string') {
         if (stopPreviewLinks(tab.session, message.slug)) broadcastLinks(tab.session)
       }
@@ -619,8 +718,12 @@ wss.on('connection', (ws, req) => {
           return
         }
         let created = null
+        if (message.op === 'check') {
+          finish(await checkLink(session, message))
+          return
+        }
         if (message.op === 'create') {
-          const result = createPreviewLink(session, Number(message.port), ip, message.warning !== false)
+          const result = await createPreviewLink(session, Number(message.port), ip, linkOptions(message))
           if (result.error) { finish({ t: 'share-error', text: result.error }); return }
           created = result.link.slug
         } else if (message.op === 'stop') {
