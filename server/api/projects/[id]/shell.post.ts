@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
   const gitPush = wantsPush && githubAccess !== null
 
   // Projet uploadé : on retient les sources telles qu'elles sont copiées, pour repérer plus tard un changement (CLI, autre envoi)
-  if (project.source === 'upload' && !(await workspaceExists(project.id))) {
+  if (project.source === 'upload' && project.type !== 'shell' && !(await workspaceExists(project.id))) {
     const projectHash = await projectSourceHash(project).catch(() => null)
     await writeSyncMeta(project.id, { projectHash: projectHash ?? undefined, syncedAt: undefined })
   }
