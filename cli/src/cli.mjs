@@ -3,6 +3,7 @@ import { parseArgs } from 'node:util'
 import { ApiError, createClient } from './api.mjs'
 import { DEFAULT_API, clearConfig, loadConfig, saveConfig } from './config.mjs'
 import { deploy } from './deploy.mjs'
+import { shell } from './shell.mjs'
 import { ask, c, formatBytes, interactive, log, ok } from './ui.mjs'
 
 const HELP = `
@@ -11,6 +12,7 @@ const HELP = `
   ${c.bold('Usage')}
     deplay login --token <token>   Save a token created in Settings → CLI tokens
     deplay deploy [folder]         Deploy a folder (default: current folder)
+    deplay shell [project]         Open a terminal on a project's workspace (token with shell access)
     deplay whoami                  Show the account linked to the token
     deplay logout                  Forget the saved token
 
@@ -83,6 +85,9 @@ export async function main(argv) {
       return whoami(config)
     case 'deploy':
       return deploy(rest[0], flags, config)
+    case 'shell':
+      process.exitCode = await shell(rest[0], flags, config)
+      return
     default:
       throw new Error(`Unknown command "${command}". Run \`deplay --help\`.`)
   }
@@ -108,6 +113,7 @@ async function whoami(config) {
   log()
   log(`${c.dim('Server')}    ${config.api}`)
   log(`${c.dim('Token')}     ${me.token ?? c.dim('(environment)')}`)
+  log(`${c.dim('Shell')}     ${me.shell ? 'allowed' : c.dim('not allowed (create a token with shell access)')}`)
   log(`${c.dim('Projects')}  ${me.projects}`)
   log(`${c.dim('Storage')}   ${formatBytes(me.storage.used)} / ${formatBytes(me.storage.quota)}`)
   log()
