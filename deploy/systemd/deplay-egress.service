@@ -1,0 +1,14 @@
+[Unit]
+Description=Deplay container egress filter (blocks containers from the server's own ports and private networks)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/opt/deplay/deploy/firewall/deplay-egress.sh apply
+ExecReload=/opt/deplay/deploy/firewall/deplay-egress.sh apply
+ExecStop=/opt/deplay/deploy/firewall/deplay-egress.sh remove
+
+[Install]
+WantedBy=multi-user.target
