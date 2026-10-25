@@ -23,11 +23,22 @@ export default defineEventHandler(async (event) => {
     bytes = Number.isFinite(kilobytes) ? kilobytes * 1024 : null
   }
 
+  // Projet uploadé : les sources ont-elles changé (CLI, autre envoi) ou le dossier a-t-il été modifié depuis la dernière synchronisation ?
+  let projectChanged = false
+  let modified = false
+  if (exists && project.source === 'upload') {
+    const meta = await readSyncMeta(project.id)
+    if (meta.projectHash) projectChanged = meta.projectHash !== (await projectSourceHash(project).catch(() => null))
+    modified = (await workspaceModified(project, meta.syncedAt)) === true
+  }
+
   return {
     exists,
     bytes,
     inUse: await workspaceInUse(project.id),
     source: project.source,
     canApply: project.source === 'upload',
+    projectChanged,
+    modified,
   }
 })
