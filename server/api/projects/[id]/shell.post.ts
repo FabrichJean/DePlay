@@ -1,6 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 const TICKET_TTL_MS = 60 * 1000
+// Billets par compte et par minute : largement au-dessus d'un usage normal (onglets, reconnexions)
+const MAX_TICKETS_PER_MINUTE = 20
 
 // Adresse WebSocket du serveur de shell, telle que le navigateur doit s'y connecter
 function shellUrl(event: Parameters<typeof getRequestURL>[0]): string {
@@ -13,6 +15,7 @@ function shellUrl(event: Parameters<typeof getRequestURL>[0]): string {
 
 // Ouvre une session de shell : renvoie un billet à usage unique que le navigateur présente au serveur de shell.
 // Réservé à la session Clerk (un jeton CLI n'ouvre jamais de shell) et au propriétaire du projet.
+// Corps facultatif { projectEnv: true } : charge les variables d'environnement du projet dans l'onglet (elles contiennent des secrets : désactivé par défaut).
 // Corps facultatif { gitPush: true } (projets Git) : le jeton GitHub de l'utilisateur est alors disponible dans le shell, pour cette session seulement.
 export default defineEventHandler(async (event) => {
   const { userId } = requireSessionUser(event)
@@ -24,7 +27,12 @@ export default defineEventHandler(async (event) => {
   }
   assertOwner(project, userId)
 
-  const body = await readBody<{ gitPush?: boolean }>(event).catch(() => null)
+  const recent = await prisma.shellTicket.count({ where: { ownerId: userId, createdAt: { gt: new Date(Date.now() - 60 * 1000) } } })
+  if (recent >= MAX_TICKETS_PER_MINUTE) {
+    throw createError({ statusCode: 429, statusMessage: 'Too many shell connections. Wait a moment and try again.' })
+  }
+
+  const body = await readBody<{ gitPush?: boolean, projectEnv?: boolean }>(event).catch(() => null)
   const wantsPush = project.source === 'git' && body?.gitPush === true
 
   // Projet Git : le jeton GitHub sert à cloner à la première ouverture, et à pousser si l'utilisateur l'a demandé
@@ -41,6 +49,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const ticket = randomBytes(32).toString('hex')
+  // Un billet jamais utilisé ne doit pas garder un jeton GitHub en base : effacé dès l'expiration
+  await prisma.shellTicket.updateMany({ where: { cloneToken: { not: null }, expiresAt: { lt: new Date() } }, data: { cloneToken: null } })
   await prisma.shellTicket.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 60 * 60 * 1000) } } })
   await prisma.shellTicket.create({
     data: {
@@ -49,6 +59,7 @@ export default defineEventHandler(async (event) => {
       ownerId: userId,
       cloneToken: githubAccess,
       gitPush,
+      projectEnv: body?.projectEnv === true && project.type !== 'shell',
       expiresAt: new Date(Date.now() + TICKET_TTL_MS),
     },
   })
