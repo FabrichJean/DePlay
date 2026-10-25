@@ -23,6 +23,18 @@ deplay login --token dpl_xxxxxxxx
 The token is saved in `~/.config/deplay/config.json` (readable only by you).
 `deplay whoami` checks it, `deplay logout` forgets it. To revoke it for good, use Settings → CLI tokens.
 
+## Open a shell on a project
+
+```sh
+deplay shell my-project   # a terminal on the project's workspace
+deplay shell              # the project linked to the current folder (.deplay/)
+```
+
+This needs a token created with **Allow this token to open project shells** (Settings → CLI tokens).
+It opens the same isolated container as the Shell page: run it twice to get two tabs in the same container.
+The project's environment variables and your GitHub access are only available from the web page, never from the CLI.
+Output from the container is filtered (clipboard-writing escape sequences are removed).
+
 ## 2. Deploy a folder
 
 ```sh
