@@ -8,6 +8,19 @@ export function requireUser(event: H3Event) {
   return requireSessionUser(event)
 }
 
+// Ouverture d'un shell : session Clerk, ou jeton CLI créé avec l'accès au shell (viaToken : son nom, pour le journal)
+export function requireShellUser(event: H3Event): { userId: string, viaToken: string | null } {
+  const token = event.context.apiToken
+  if (token) {
+    if (!token.allowShell) {
+      throw createError({ statusCode: 403, statusMessage: 'This token cannot open shells. Create a token with shell access in Settings → CLI tokens.' })
+    }
+    return { userId: token.userId, viaToken: token.name }
+  }
+
+  return { userId: requireSessionUser(event).userId, viaToken: null }
+}
+
 // Session Clerk uniquement : un jeton CLI ne peut pas gérer les jetons
 export function requireSessionUser(event: H3Event) {
   const auth = event.context.auth?.()

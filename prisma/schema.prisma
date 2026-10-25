@@ -97,6 +97,8 @@ model ApiToken {
   prefix     String
   lastUsedAt DateTime?
   createdAt  DateTime  @default(now())
+  /// Le jeton peut ouvrir des shells (deplay shell). Désactivé par défaut : il donne l'exécution de code dans les workspaces
+  allowShell Boolean   @default(false)
 
   @@index([userId])
 }
@@ -114,6 +116,8 @@ model ShellTicket {
   gitPush    Boolean   @default(false)
   /// Les variables d'environnement du projet sont chargées dans cet onglet, à la demande de l'utilisateur
   projectEnv Boolean   @default(false)
+  /// Nom du jeton CLI qui a demandé ce billet (null : session du navigateur), pour le journal d'audit
+  viaToken   String?
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
