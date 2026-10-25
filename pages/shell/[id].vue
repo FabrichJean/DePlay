@@ -28,9 +28,6 @@ const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceI
   lazy: true,
 })
 
-type State = 'idle' | 'connecting' | 'ready' | 'closed'
-const state = ref<State>('idle')
-const closedReason = ref('')
 const notice = ref('')
 const limits = ref<{ idle: number, max: number } | null>(null)
 const busy = ref<'' | 'apply' | 'pull' | 'reset' | 'redeploy'>('')
@@ -39,17 +36,35 @@ const workspaceEl = ref<HTMLElement | null>(null)
 
 // Projet Git : mettre le jeton GitHub de l'utilisateur dans le shell pour pouvoir pousser (choix retenu par navigateur, désactivé par défaut)
 const gitPush = ref(false)
-const sessionGitPush = ref(false)
 const gitKey = `deplay:shell-git:${id}`
 watch(gitPush, (value) => {
   try { localStorage.setItem(gitKey, value ? '1' : '0') } catch { /* stockage indisponible */ }
 })
 
-const terminalEl = ref<HTMLElement | null>(null)
-let term: import('@xterm/xterm').Terminal | null = null
-let fit: import('@xterm/addon-fit').FitAddon | null = null
-let socket: WebSocket | null = null
+// Onglets : chacun est un terminal (xterm) relié à son propre WebSocket ; le serveur de shell les place dans le même conteneur.
+// Les terminaux xterm ne sont pas réactifs : ils vivent dans `runtime`, l'état affiché dans `tabs`.
+interface Tab {
+  id: number
+  title: string
+  state: 'connecting' | 'ready' | 'closed'
+  reason: string
+}
+interface TabRuntime {
+  term: import('@xterm/xterm').Terminal
+  fit: import('@xterm/addon-fit').FitAddon
+  el: HTMLElement
+  socket: WebSocket | null
+}
+const MAX_TABS = 6
+const tabs = ref<Tab[]>([])
+const activeId = ref(0)
+const termsEl = ref<HTMLElement | null>(null)
+const runtime = new Map<number, TabRuntime>()
+let counter = 0
+let xterm: { Terminal: typeof import('@xterm/xterm').Terminal, FitAddon: typeof import('@xterm/addon-fit').FitAddon } | null = null
 let observer: ResizeObserver | null = null
+
+const activeTab = computed(() => tabs.value.find((tab) => tab.id === activeId.value) ?? null)
 
 function errorMessage(error: unknown, fallback: string): string {
   return (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? fallback
@@ -65,68 +80,150 @@ async function ticket(withGitPush = false) {
 const CLOSE_REASONS: Record<number, string> = {
   4401: 'The connection ticket was refused or expired. Open the shell again.',
   4404: 'This project is no longer available.',
-  4409: 'A shell is already open for your account, probably in another tab.',
+  4409: 'A shell is already open on another project of your account.',
   4429: 'The server has too many open shells right now. Try again in a few minutes.',
+  4430: 'A session has at most 6 tabs.',
   4500: 'The shell could not be started.',
 }
 
-function disconnect() {
-  if (socket) {
-    socket.onclose = null
-    socket.close()
-    socket = null
-  }
+function activate(tabId: number) {
+  activeId.value = tabId
+  for (const [rid, rt] of runtime) rt.el.style.display = rid === tabId ? 'block' : 'none'
+  const rt = runtime.get(tabId)
+  nextTick(() => {
+    rt?.fit.fit()
+    rt?.term.focus()
+  })
 }
 
-async function connect() {
-  if (!term || state.value === 'connecting') return
-  disconnect()
-  closedReason.value = ''
+function setState(tab: Tab, state: Tab['state'], reason = '') {
+  tab.state = state
+  tab.reason = reason
+}
+
+// Relie un onglet au serveur de shell : un billet, puis une connexion WebSocket
+async function connectTab(tabId: number) {
+  const tab = tabs.value.find((t) => t.id === tabId)
+  const rt = runtime.get(tabId)
+  if (!tab || !rt) return
+  if (rt.socket) {
+    rt.socket.onclose = null
+    rt.socket.close()
+    rt.socket = null
+  }
   notice.value = ''
-  state.value = 'connecting'
-  term.reset()
+  setState(tab, 'connecting')
+  rt.term.reset()
 
   let access: Awaited<ReturnType<typeof ticket>>
   try {
     access = await ticket(project.value?.source === 'git' && gitPush.value)
   } catch (error) {
-    state.value = 'closed'
-    closedReason.value = errorMessage(error, 'Could not open the shell.')
+    setState(tab, 'closed', errorMessage(error, 'Could not open the shell.'))
     return
   }
-
-  sessionGitPush.value = access.gitPush
+  if (!runtime.has(tabId)) return
   if (access.gitWarning) notice.value = access.gitWarning
+
   const ws = new WebSocket(access.url)
   ws.binaryType = 'arraybuffer'
-  socket = ws
+  rt.socket = ws
   ws.onopen = () => {
-    ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, cols: term?.cols ?? 80, rows: term?.rows ?? 24 }))
+    ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, cols: rt.term.cols, rows: rt.term.rows }))
   }
   ws.onmessage = (event) => {
     if (typeof event.data !== 'string') {
-      term?.write(new Uint8Array(event.data as ArrayBuffer))
+      rt.term.write(new Uint8Array(event.data as ArrayBuffer))
       return
     }
-    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number }
-    if (message.t === 'msg') term?.writeln(`\x1b[2m${message.text}\x1b[0m`)
+    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean }
+    if (message.t === 'msg') rt.term.writeln(`\x1b[2m${message.text}\x1b[0m`)
     else if (message.t === 'ready') {
-      state.value = 'ready'
+      setState(tab, 'ready')
       limits.value = { idle: message.idleMinutes ?? 0, max: message.maxMinutes ?? 0 }
-      term?.focus()
+      if (activeId.value === tabId) rt.term.focus()
       refreshWorkspace()
+    } else if (message.t === 'exit') {
+      // L'utilisateur a quitté ce terminal (exit) alors que d'autres restent ouverts : l'onglet disparaît.
+      // Si la session entière se termine, l'onglet reste affiché avec son historique.
+      if (message.session === false) removeTab(tabId)
+      else if (rt.socket === ws) setState(tab, 'closed', 'The session ended.')
     }
   }
   ws.onclose = (event) => {
-    if (socket !== ws) return
-    socket = null
-    state.value = 'closed'
-    closedReason.value = CLOSE_REASONS[event.code] ?? ''
+    if (rt.socket !== ws) return
+    rt.socket = null
+    if (tab.state !== 'closed' || !tab.reason) setState(tab, 'closed', CLOSE_REASONS[event.code] ?? tab.reason)
     refreshWorkspace()
   }
   ws.onerror = () => {
-    if (state.value === 'connecting') closedReason.value = 'Could not reach the shell server.'
+    if (tab.state === 'connecting') tab.reason = 'Could not reach the shell server.'
   }
+}
+
+// Ajoute un onglet (un terminal de plus dans la même session) et s'y connecte
+async function newTab() {
+  if (!xterm || !termsEl.value || tabs.value.length >= MAX_TABS) return
+  const tabId = ++counter
+  const el = document.createElement('div')
+  el.className = 'term'
+  el.style.cssText = 'position:absolute;inset:0;padding:12px 0 8px 14px;display:none'
+  termsEl.value.appendChild(el)
+
+  const term = new xterm.Terminal({
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
+    fontSize: 14,
+    lineHeight: 1.25,
+    cursorBlink: true,
+    scrollback: 5000,
+    theme: { background: '#08080a', foreground: '#e6e6e9', cursor: '#3b82f6', selectionBackground: 'rgba(59,130,246,0.35)' },
+  })
+  const fit = new xterm.FitAddon()
+  term.loadAddon(fit)
+  term.open(el)
+  const rt: TabRuntime = { term, fit, el, socket: null }
+  runtime.set(tabId, rt)
+  term.onData((data) => {
+    if (rt.socket?.readyState === WebSocket.OPEN) rt.socket.send(JSON.stringify({ t: 'i', d: data }))
+  })
+  term.onResize(({ cols, rows }) => {
+    if (rt.socket?.readyState === WebSocket.OPEN) rt.socket.send(JSON.stringify({ t: 'r', c: cols, r: rows }))
+  })
+
+  tabs.value.push({ id: tabId, title: `Shell ${tabId}`, state: 'connecting', reason: '' })
+  activate(tabId)
+  await connectTab(tabId)
+}
+
+// Ferme un onglet. Fermer le dernier termine la session (le conteneur est supprimé, le dossier de travail reste).
+function removeTab(tabId: number) {
+  const rt = runtime.get(tabId)
+  if (!rt) return
+  if (rt.socket) {
+    rt.socket.onclose = null
+    rt.socket.close()
+  }
+  rt.term.dispose()
+  rt.el.remove()
+  runtime.delete(tabId)
+  const index = tabs.value.findIndex((tab) => tab.id === tabId)
+  tabs.value.splice(index, 1)
+  if (activeId.value === tabId) {
+    const next = tabs.value[Math.min(index, tabs.value.length - 1)]
+    if (next) activate(next.id)
+    else activeId.value = 0
+  }
+  refreshWorkspace()
+}
+
+function closeAllTabs() {
+  for (const tabId of [...runtime.keys()]) removeTab(tabId)
+}
+
+// Bouton de la couche « fermé » : rouvre l'onglet affiché, ou en crée un s'il n'y en a plus
+function reopen() {
+  if (activeTab.value) connectTab(activeTab.value.id)
+  else newTab()
 }
 
 // Ouvre une connexion à usage ponctuel (réinitialisation du dossier de travail)
@@ -150,9 +247,7 @@ async function reset() {
   confirming.value = ''
   busy.value = 'reset'
   notice.value = ''
-  disconnect()
-  state.value = 'idle'
-  term?.reset()
+  closeAllTabs()
   try {
     const ok = await oneShot('reset')
     notice.value = ok ? 'Workspace reset. Open the shell to start from the project again.' : 'Could not reset the workspace.'
@@ -185,8 +280,7 @@ async function apply() {
   confirming.value = ''
   busy.value = 'apply'
   notice.value = ''
-  disconnect()
-  state.value = 'idle'
+  closeAllTabs()
   try {
     await afterClosingShell(() => $fetch(`/api/projects/${id}/workspace/apply`, { method: 'POST', body: { overwrite } }))
     await refreshNuxtData([`project:${id}`, `project-deployment:${id}`, 'projects'])
@@ -225,9 +319,7 @@ async function pull() {
   confirming.value = ''
   busy.value = 'pull'
   notice.value = ''
-  disconnect()
-  state.value = 'idle'
-  term?.reset()
+  closeAllTabs()
   try {
     await afterClosingShell(() => $fetch(`/api/projects/${id}/workspace/pull`, { method: 'POST' }))
     notice.value = 'The workspace now matches the project’s files. Open the shell to continue.'
@@ -247,46 +339,32 @@ function formatSize(bytes: number | null): string {
 }
 
 onMounted(async () => {
-  if (!terminalEl.value) return
+  if (!termsEl.value) return
   await import('@xterm/xterm/css/xterm.css')
   const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')])
-  term = new Terminal({
-    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
-    fontSize: 14,
-    lineHeight: 1.25,
-    cursorBlink: true,
-    scrollback: 5000,
-    theme: { background: '#08080a', foreground: '#e6e6e9', cursor: '#3b82f6', selectionBackground: 'rgba(59,130,246,0.35)' },
-  })
-  fit = new FitAddon()
-  term.loadAddon(fit)
-  term.open(terminalEl.value)
-  fit.fit()
-
-  term.onData((data) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'i', d: data }))
-  })
-  term.onResize(({ cols, rows }) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'r', c: cols, r: rows }))
-  })
-  observer = new ResizeObserver(() => fit?.fit())
-  observer.observe(terminalEl.value)
+  xterm = { Terminal, FitAddon }
+  observer = new ResizeObserver(() => runtime.get(activeId.value)?.fit.fit())
+  observer.observe(termsEl.value)
 
   try { gitPush.value = localStorage.getItem(gitKey) === '1' } catch { /* stockage indisponible */ }
-  if (isSignedIn.value) await connect()
+  if (isSignedIn.value) await newTab()
 })
 
 watch(isSignedIn, (signedIn) => {
-  if (signedIn && term && state.value === 'idle') connect()
+  if (signedIn && xterm && tabs.value.length === 0) newTab()
 })
 
 onBeforeUnmount(() => {
-  disconnect()
+  closeAllTabs()
   observer?.disconnect()
-  term?.dispose()
 })
 
-const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connecting…', ready: 'Connected', closed: 'Closed' })[state.value])
+const statusLabel = computed(() => {
+  const tab = activeTab.value
+  if (!tab) return 'Not connected'
+  return { connecting: 'Connecting…', ready: 'Connected', closed: 'Closed' }[tab.state]
+})
+const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
 </script>
 
 <template>
@@ -298,7 +376,7 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
       </NuxtLink>
       <div class="title-row">
         <h1>Shell</h1>
-        <span class="state" :class="`is-${state}`"><span class="dot" />{{ statusLabel }}</span>
+        <span class="state" :class="statusClass"><span class="dot" />{{ statusLabel }}</span>
         <button
           type="button"
           class="btn btn-primary deploy"
@@ -310,21 +388,42 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
         </button>
       </div>
       <p class="sub">
-        A terminal on this project’s workspace, in an isolated container. Install packages, run builds, use git.
+        A terminal on this project’s workspace, in an isolated container. Install packages, run builds, use git. Tabs share the same container, so a server started in one is visible from the others.
         <template v-if="limits">Closes after {{ limits.idle }} min without typing, or {{ limits.max }} min in total.</template>
       </p>
     </header>
 
     <p v-if="isLoaded && !isSignedIn" class="notice">Sign in to open a shell.</p>
 
+    <div class="tabs" role="tablist">
+      <div v-for="tab in tabs" :key="tab.id" class="tab" :class="{ active: tab.id === activeId }" role="tab" :aria-selected="tab.id === activeId">
+        <button type="button" class="tab-label" @click="activate(tab.id)">
+          <span class="tab-dot" :class="`is-${tab.state}`" />
+          {{ tab.title }}
+        </button>
+        <button type="button" class="tab-close" :aria-label="`Close ${tab.title}`" @click="removeTab(tab.id)">
+          <AppIcon name="x" :size="12" />
+        </button>
+      </div>
+      <button
+        type="button"
+        class="tab-add"
+        title="New tab in the same session"
+        :disabled="!isSignedIn || !!busy || tabs.length >= MAX_TABS"
+        @click="newTab"
+      >
+        <AppIcon name="plus" :size="14" />
+      </button>
+    </div>
+
     <section class="terminal-wrap">
-      <div ref="terminalEl" class="terminal" />
-      <div v-if="state === 'closed' || state === 'idle'" class="overlay">
-        <p v-if="closedReason">{{ closedReason }}</p>
-        <p v-else-if="state === 'closed'">The session ended.</p>
-        <button type="button" class="btn btn-primary" :disabled="!!busy || !isSignedIn" @click="connect">
+      <div ref="termsEl" class="terminal" />
+      <div v-if="!activeTab || activeTab.state === 'closed'" class="overlay">
+        <p v-if="activeTab?.reason">{{ activeTab.reason }}</p>
+        <p v-else-if="activeTab">The session ended.</p>
+        <button type="button" class="btn btn-primary" :disabled="!!busy || !isSignedIn" @click="reopen">
           <AppIcon name="terminal" :size="14" />
-          {{ state === 'closed' ? 'Open a new shell' : 'Open shell' }}
+          {{ activeTab ? 'Open a new shell' : 'Open shell' }}
         </button>
       </div>
     </section>
@@ -355,14 +454,7 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
           <p>
             Puts your GitHub token in the shell’s environment for the session only (nothing is saved).
             Any program you run there can read it, so turn it on only for code you trust.
-            <button
-              v-if="state === 'ready' && gitPush !== sessionGitPush"
-              type="button"
-              class="link"
-              @click="connect"
-            >
-              Reconnect to apply
-            </button>
+            Applies to the tabs you open from now on.
           </p>
         </div>
       </div>
@@ -532,7 +624,91 @@ h2 {
 .terminal {
   position: absolute;
   inset: 0;
-  padding: 12px 0 8px 14px;
+}
+
+.tabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: -8px;
+  overflow-x: auto;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.tab.active {
+  background: #08080a;
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+  padding: 0 4px 0 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tab-close,
+.tab-add {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.tab-close:hover,
+.tab-add:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.tab-add {
+  width: 30px;
+  height: 30px;
+  margin: 0 0 0 4px;
+}
+
+.tab-add:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.tab-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+
+.tab-dot.is-ready {
+  background: var(--ok);
+}
+
+.tab-dot.is-connecting {
+  background: var(--warn);
 }
 
 .overlay {
@@ -610,15 +786,6 @@ h2 {
   font-size: 12px;
 }
 
-.link {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  color: var(--accent);
-  cursor: pointer;
-  text-decoration: underline;
-}
 
 .ws-actions {
   display: flex;
