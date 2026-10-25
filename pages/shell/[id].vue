@@ -28,6 +28,14 @@ const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceI
   lazy: true,
 })
 
+// Liens publics d'aperçu d'un serveur lancé dans le shell (créés et fermés par le serveur de shell, via le WebSocket)
+interface PreviewLink { slug: string, port: number, url: string, createdAt: number }
+const previewPorts = ref<number[]>([])
+const links = ref<PreviewLink[]>([])
+const sharePort = ref(3000)
+const shareError = ref('')
+const copiedLink = ref('')
+
 const notice = ref('')
 const limits = ref<{ idle: number, max: number } | null>(null)
 const busy = ref<'' | 'apply' | 'pull' | 'reset' | 'redeploy'>('')
@@ -142,18 +150,26 @@ async function connectTab(tabId: number) {
       rt.term.write(new Uint8Array(event.data as ArrayBuffer))
       return
     }
-    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean }
+    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean, previewPorts?: number[], links?: PreviewLink[] }
     if (message.t === 'msg') rt.term.writeln(`\x1b[2m${message.text}\x1b[0m`)
     else if (message.t === 'ready') {
       setState(tab, 'ready')
       limits.value = { idle: message.idleMinutes ?? 0, max: message.maxMinutes ?? 0 }
+      previewPorts.value = message.previewPorts ?? []
+      links.value = message.links ?? []
+      if (previewPorts.value.length && !previewPorts.value.includes(sharePort.value)) sharePort.value = previewPorts.value[0]
       if (activeId.value === tabId) rt.term.focus()
       refreshWorkspace()
+    } else if (message.t === 'links') {
+      links.value = message.links ?? []
+      shareError.value = ''
+    } else if (message.t === 'share-error') {
+      shareError.value = message.text ?? 'Could not create the link.'
     } else if (message.t === 'exit') {
       // L'utilisateur a quitté ce terminal (exit) alors que d'autres restent ouverts : l'onglet disparaît.
       // Si la session entière se termine, l'onglet reste affiché avec son historique.
       if (message.session === false) removeTab(tabId)
-      else if (rt.socket === ws) setState(tab, 'closed', 'The session ended.')
+      else if (rt.socket === ws) { setState(tab, 'closed', 'The session ended.'); links.value = [] }
     }
   }
   ws.onclose = (event) => {
@@ -230,6 +246,23 @@ function closeAllTabs() {
 function reopen() {
   if (activeTab.value) connectTab(activeTab.value.id)
   else newTab()
+}
+
+// Liens publics : la demande passe par le WebSocket de l'onglet affiché
+function sendControl(message: Record<string, unknown>) {
+  const socket = runtime.get(activeId.value)?.socket
+  if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+}
+
+function createLink() {
+  shareError.value = ''
+  sendControl({ t: 'share', port: sharePort.value })
+}
+
+async function copyLink(link: PreviewLink) {
+  try { await navigator.clipboard.writeText(link.url) } catch { /* presse-papiers indisponible */ }
+  copiedLink.value = link.slug
+  setTimeout(() => { if (copiedLink.value === link.slug) copiedLink.value = '' }, 1500)
 }
 
 // Ouvre une connexion à usage ponctuel (réinitialisation du dossier de travail)
@@ -512,6 +545,36 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
           {{ activeTab ? 'Open a new shell' : 'Open shell' }}
         </button>
       </div>
+    </section>
+
+    <section v-if="previewPorts.length" class="share">
+      <div class="share-head">
+        <div>
+          <h2>Public links</h2>
+          <p>
+            Put a server started in this shell online at a temporary https address. Your server must listen on <code>0.0.0.0</code> (not only localhost)
+            on one of: {{ previewPorts.join(', ') }}. A link works while this shell stays open ({{ limits?.max }} min at most) and visitors first see a warning page.
+          </p>
+        </div>
+        <form class="share-form" @submit.prevent="createLink">
+          <select v-model="sharePort" aria-label="Port to share">
+            <option v-for="port in previewPorts" :key="port" :value="port">Port {{ port }}</option>
+          </select>
+          <button type="submit" class="btn btn-small btn-primary" :disabled="activeTab?.state !== 'ready'">
+            <AppIcon name="link" :size="13" />
+            Create public link
+          </button>
+        </form>
+      </div>
+      <p v-if="shareError" class="warn">{{ shareError }}</p>
+      <ul v-if="links.length" class="link-list">
+        <li v-for="link in links" :key="link.slug">
+          <span class="link-port">:{{ link.port }}</span>
+          <a :href="link.url" target="_blank" rel="noopener noreferrer" class="link-url">{{ link.url }}</a>
+          <button type="button" class="btn btn-small" @click="copyLink(link)">{{ copiedLink === link.slug ? 'Copied' : 'Copy' }}</button>
+          <button type="button" class="btn btn-small" @click="sendControl({ t: 'unshare', slug: link.slug })">Stop</button>
+        </li>
+      </ul>
     </section>
 
     <div v-if="folderDialog" class="modal" @click.self="!folderSubmitting && (folderDialog = false)">
@@ -914,6 +977,98 @@ h2 {
 
 .warn {
   color: var(--warn);
+}
+
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.share-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.share-head p {
+  margin-top: 4px;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.share-head code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.share-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.share-form select {
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.share-form .btn,
+.link-list .btn {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.link-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.link-port {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.link-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--primary);
+}
+
+@media (max-width: 760px) {
+  .share-head {
+    flex-direction: column;
+  }
 }
 
 .modal {
