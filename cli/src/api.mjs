@@ -44,6 +44,8 @@ export function createClient({ api, token }) {
     whoami: () => request('GET', '/api/cli/whoami'),
     createWebsite: (form) => request('POST', '/api/projects/website', form),
     uploadFiles: (projectId, form) => request('POST', `/api/projects/${encodeURIComponent(projectId)}/upload`, form),
+    projects: () => request('GET', '/api/projects'),
+    openShell: (projectId) => request('POST', `/api/projects/${encodeURIComponent(projectId)}/shell`, {}),
     project: (projectId) => request('GET', `/api/projects/${encodeURIComponent(projectId)}`),
     latestDeployment: (projectId) => request('GET', `/api/projects/${encodeURIComponent(projectId)}/deployment`),
   }
