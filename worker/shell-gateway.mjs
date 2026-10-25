@@ -150,7 +150,10 @@ async function seedWorkspace(project, cloneToken, say) {
   const staging = `${target}.seeding`
   await rm(staging, { recursive: true, force: true })
 
-  if (project.source === 'upload') {
+  if (project.type === 'shell' && project.source === 'upload') {
+    // Projet de type shell sans dépôt : un dossier de travail vide
+    await mkdir(staging, { recursive: true })
+  } else if (project.source === 'upload') {
     say('Copying the project files into your workspace…')
     await cp(join(resolve(STORAGE_DIR), project.name), staging, { recursive: true })
     await removeSymlinks(staging)
@@ -179,7 +182,7 @@ async function seedWorkspace(project, cloneToken, say) {
     }
   }
   await rename(staging, target)
-  if (project.source === 'upload') {
+  if (project.source === 'upload' && project.type !== 'shell') {
     // Le dossier de travail est identique au projet à cet instant : l'application s'en sert pour repérer les modifications ultérieures
     const meta = JSON.parse(await readFile(syncMetaOf(project), 'utf8').catch(() => '{}'))
     await writeFile(syncMetaOf(project), JSON.stringify({ ...meta, syncedAt: Date.now() }))
