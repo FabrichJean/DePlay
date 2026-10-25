@@ -19,6 +19,8 @@ interface WorkspaceInfo {
   inUse: boolean
   source: string
   canApply: boolean
+  projectChanged: boolean
+  modified: boolean
 }
 const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceInfo>(`/api/projects/${id}/workspace`, {
   key: `workspace:${id}`,
@@ -31,8 +33,16 @@ const state = ref<State>('idle')
 const closedReason = ref('')
 const notice = ref('')
 const limits = ref<{ idle: number, max: number } | null>(null)
-const busy = ref<'' | 'apply' | 'reset'>('')
-const confirming = ref<'' | 'apply' | 'reset'>('')
+const busy = ref<'' | 'apply' | 'pull' | 'reset'>('')
+const confirming = ref<'' | 'apply' | 'pull' | 'reset'>('')
+
+// Projet Git : mettre le jeton GitHub de l'utilisateur dans le shell pour pouvoir pousser (choix retenu par navigateur, désactivé par défaut)
+const gitPush = ref(false)
+const sessionGitPush = ref(false)
+const gitKey = `deplay:shell-git:${id}`
+watch(gitPush, (value) => {
+  try { localStorage.setItem(gitKey, value ? '1' : '0') } catch { /* stockage indisponible */ }
+})
 
 const terminalEl = ref<HTMLElement | null>(null)
 let term: import('@xterm/xterm').Terminal | null = null
@@ -44,8 +54,11 @@ function errorMessage(error: unknown, fallback: string): string {
   return (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? fallback
 }
 
-async function ticket() {
-  return await $fetch<{ ticket: string, url: string, source: string }>(`/api/projects/${id}/shell`, { method: 'POST' })
+async function ticket(withGitPush = false) {
+  return await $fetch<{ ticket: string, url: string, source: string, gitPush: boolean, gitWarning: string | null }>(`/api/projects/${id}/shell`, {
+    method: 'POST',
+    body: { gitPush: withGitPush },
+  })
 }
 
 const CLOSE_REASONS: Record<number, string> = {
@@ -74,13 +87,15 @@ async function connect() {
 
   let access: Awaited<ReturnType<typeof ticket>>
   try {
-    access = await ticket()
+    access = await ticket(project.value?.source === 'git' && gitPush.value)
   } catch (error) {
     state.value = 'closed'
     closedReason.value = errorMessage(error, 'Could not open the shell.')
     return
   }
 
+  sessionGitPush.value = access.gitPush
+  if (access.gitWarning) notice.value = access.gitWarning
   const ws = new WebSocket(access.url)
   ws.binaryType = 'arraybuffer'
   socket = ws
@@ -148,32 +163,56 @@ async function reset() {
   }
 }
 
+// Le serveur de shell retire son verrou un instant après la fermeture de la connexion : on réessaie quelques fois
+async function afterClosingShell(request: () => Promise<unknown>) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await request()
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 409 && attempt < 4 && /Close the shell/.test(errorMessage(error, ''))) {
+        await wait(800)
+        continue
+      }
+      throw error
+    }
+  }
+}
+
 async function apply() {
+  // Si le projet a changé depuis la dernière synchronisation, l'utilisateur vient de le lire et accepte de l'écraser
+  const overwrite = Boolean(workspace.value?.projectChanged)
   confirming.value = ''
   busy.value = 'apply'
   notice.value = ''
   disconnect()
   state.value = 'idle'
   try {
-    // Le serveur de shell retire son verrou un instant après la fermeture de la connexion
-    for (let attempt = 0; ; attempt++) {
-      try {
-        await $fetch(`/api/projects/${id}/workspace/apply`, { method: 'POST' })
-        break
-      } catch (error) {
-        if ((error as { statusCode?: number }).statusCode === 409 && attempt < 4 && /Close the shell/.test(errorMessage(error, ''))) {
-          await wait(800)
-          continue
-        }
-        throw error
-      }
-    }
+    await afterClosingShell(() => $fetch(`/api/projects/${id}/workspace/apply`, { method: 'POST', body: { overwrite } }))
     await refreshNuxtData([`project:${id}`, `project-deployment:${id}`, 'projects'])
     await navigateTo(`/projects/${id}`)
   } catch (error) {
     notice.value = errorMessage(error, 'Could not apply the workspace.')
   } finally {
     busy.value = ''
+    await refreshWorkspace()
+  }
+}
+
+async function pull() {
+  confirming.value = ''
+  busy.value = 'pull'
+  notice.value = ''
+  disconnect()
+  state.value = 'idle'
+  term?.reset()
+  try {
+    await afterClosingShell(() => $fetch(`/api/projects/${id}/workspace/pull`, { method: 'POST' }))
+    notice.value = 'The workspace now matches the project’s files. Open the shell to continue.'
+  } catch (error) {
+    notice.value = errorMessage(error, 'Could not update the workspace from the project.')
+  } finally {
+    busy.value = ''
+    await refreshWorkspace()
   }
 }
 
@@ -210,6 +249,7 @@ onMounted(async () => {
   observer = new ResizeObserver(() => fit?.fit())
   observer.observe(terminalEl.value)
 
+  try { gitPush.value = localStorage.getItem(gitKey) === '1' } catch { /* stockage indisponible */ }
   if (isSignedIn.value) await connect()
 })
 
@@ -267,16 +307,51 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
             {{ formatSize(workspace.bytes) }} on disk · kept between sessions, with your node_modules and git history.
           </template>
           <template v-else>Created the first time you open the shell.</template>
-          <template v-if="project?.source === 'git'"> Deployed from Git: commit and push from the shell, then redeploy.</template>
+          <template v-if="project?.source === 'git'"> Deployed from Git: commit and push from the shell, then redeploy the project.</template>
+          <template v-else-if="workspace?.modified"> Changes not yet applied to the project.</template>
           <template v-else> Changes only go live when you apply them to the project.</template>
         </p>
+        <p v-if="workspace?.projectChanged" class="warn">
+          The project’s files changed since this workspace was last synced (for example a CLI deploy).
+          Pull them into the workspace, or apply to overwrite them.
+        </p>
+        <div v-if="project?.source === 'git'" class="git-access">
+          <label class="check">
+            <input v-model="gitPush" type="checkbox" :disabled="!!busy">
+            <span>Allow <code>git push</code> in the shell</span>
+          </label>
+          <p>
+            Puts your GitHub token in the shell’s environment for the session only (nothing is saved).
+            Any program you run there can read it, so turn it on only for code you trust.
+            <button
+              v-if="state === 'ready' && gitPush !== sessionGitPush"
+              type="button"
+              class="link"
+              @click="connect"
+            >
+              Reconnect to apply
+            </button>
+          </p>
+        </div>
       </div>
 
       <div class="ws-actions">
         <template v-if="confirming === 'apply'">
-          <span class="confirm-text">Ends the shell, replaces the project’s files with the workspace (without node_modules and .git) and redeploys.</span>
+          <span class="confirm-text">
+            Ends the shell, replaces the project’s files with the workspace (without node_modules and .git) and redeploys.
+            <strong v-if="workspace?.projectChanged">The newer files uploaded to the project will be lost.</strong>
+          </span>
           <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
-          <button type="button" class="btn btn-small btn-primary" @click="apply">Apply and redeploy</button>
+          <button type="button" class="btn btn-small btn-primary" @click="apply">
+            {{ workspace?.projectChanged ? 'Overwrite and redeploy' : 'Apply and redeploy' }}
+          </button>
+        </template>
+        <template v-else-if="confirming === 'pull'">
+          <span class="confirm-text">
+            Ends the shell and makes the workspace identical to the project’s files: your changes there are lost and files that are not in the project are deleted (node_modules and .git are kept).
+          </span>
+          <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
+          <button type="button" class="btn btn-small btn-danger" @click="pull">Pull from project</button>
         </template>
         <template v-else-if="confirming === 'reset'">
           <span class="confirm-text">Deletes the whole workspace and starts again from the project. This cannot be undone.</span>
@@ -293,6 +368,17 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
           >
             <AppIcon name="refresh" :size="13" />
             {{ busy === 'apply' ? 'Applying…' : 'Apply to project' }}
+          </button>
+          <button
+            v-if="workspace?.canApply"
+            type="button"
+            class="btn btn-small"
+            :class="{ 'btn-primary': workspace?.projectChanged }"
+            :disabled="!!busy || !workspace?.exists"
+            @click="confirming = 'pull'"
+          >
+            <AppIcon name="folder" :size="13" />
+            {{ busy === 'pull' ? 'Pulling…' : 'Pull from project' }}
           </button>
           <button type="button" class="btn btn-small" :disabled="!!busy || !workspace?.exists" @click="confirming = 'reset'">
             <AppIcon name="trash" :size="13" />
@@ -451,6 +537,42 @@ h2 {
   font-size: 13px;
   line-height: 1.55;
   color: var(--muted);
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.git-access {
+  margin-top: 12px;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.check input {
+  accent-color: var(--accent);
+}
+
+.check code {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+  text-decoration: underline;
 }
 
 .ws-actions {
