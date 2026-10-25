@@ -122,3 +122,18 @@ model ShellTicket {
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
 }
+
+// Lien public vers un fichier d'un bucket : https://<plateforme>/s/<jeton>. Le jeton est aléatoire ; le lien se révoque en le supprimant.
+model BucketShare {
+  id        String    @id @default(cuid())
+  token     String    @unique
+  projectId String
+  ownerId   String
+  /// Chemin du fichier dans le bucket, sans « / » au début (mis à jour quand le fichier est renommé ou déplacé)
+  path      String
+  expiresAt DateTime?
+  downloads Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  @@index([projectId])
+}

@@ -4,7 +4,7 @@ export type FrameworkPreset = 'nuxt' | 'next' | 'vite' | 'static'
 export type ProjectSource = 'git' | 'upload'
 
 /** Site statique (website) ou processus qui écoute sur un port (webservice) */
-export type ProjectType = 'website' | 'webservice' | 'shell'
+export type ProjectType = 'website' | 'webservice' | 'shell' | 'bucket'
 
 export interface WebsiteProjectInput {
   name: string

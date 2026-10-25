@@ -20,7 +20,7 @@ export interface Project {
   /** Capture d'écran du site publié (vide si aucune) */
   thumbnailUrl: string | null
   /** Site statique, web service (processus sur un port) ou shell (dossier de travail avec terminal, sans déploiement) */
-  type: 'website' | 'webservice' | 'shell'
+  type: 'website' | 'webservice' | 'shell' | 'bucket'
   /** Origine du code : dépôt Git ou fichiers déposés */
   source: 'git' | 'upload'
   /** Branche du dernier déploiement (vide pour un upload) */

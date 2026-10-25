@@ -12,6 +12,12 @@ interface Limits {
   maxWebServicesPerUser: number
   /** Projets de type shell (un dossier de travail permanent chacun) par compte */
   maxShellProjectsPerUser: number
+  /** Buckets (stockage de fichiers) par compte ; leur contenu compte dans le quota de stockage */
+  maxBucketsPerUser: number
+  /** Taille maximale d'un fichier d'un bucket, en octets */
+  maxBucketFileBytes: number
+  /** Fichiers par bucket */
+  maxBucketFiles: number
   /** Ressources de chaque web service (conteneur) */
   webServiceMemory: string
   webServiceCpus: string
