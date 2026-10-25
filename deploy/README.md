@@ -32,7 +32,7 @@ Ce dossier contient les fichiers à installer sur le VPS. Rien n'est copié auto
    ```bash
    sudo cp deploy/systemd/*.service /etc/systemd/system/
    sudo systemctl daemon-reload
-   sudo systemctl enable --now deplay-app deplay-worker
+   sudo systemctl enable --now deplay-app deplay-worker   # deplay-shell : voir la section dédiée
    ```
 5. **nginx**
    ```bash
@@ -53,6 +53,35 @@ Ce dossier contient les fichiers à installer sur le VPS. Rien n'est copié auto
    ```
    Puis supprimer uniquement les fichiers des projets (jamais `deplay-app.conf`), recharger, et retirer `/etc/sudoers.d/deplay` si la règle `nginx-site.sh` y est encore.
 
+## Shell des projets (terminal dans la plateforme)
+
+Page `/shell/<projet>` : un terminal dans un conteneur jetable, avec le dossier de travail permanent du projet (`/work`) et un dossier personnel par compte (`~`, conservé : npm, git, historique). Réservé au propriétaire du projet, depuis une session Clerk (un jeton CLI n'ouvre jamais de shell).
+
+- Le navigateur demande un billet à l'application (`POST /api/projects/:id/shell`, valable 1 minute, usage unique, seul son condensat est en base), puis se connecte en WebSocket à `wss://ondeplay.fabrich.site/shell-ws`. nginx transmet à `deplay-shell.service` (`worker/shell-gateway.mjs`, `127.0.0.1:3200`). L'application et ce serveur ne se parlent que par la base.
+- Le conteneur a les réglages de sécurité des builds (utilisateur non root, aucune capacité, système de fichiers en lecture seule hors `/work`, `/home/dev` et `/tmp`, 1 Go, 1 CPU, 256 processus) et aucun port entrant. Il garde l'accès sortant au réseau, comme les builds.
+- Limites : une session par compte, 4 en tout, coupée après 15 minutes sans frappe ou 2 heures, ou si le dossier de travail + le dossier personnel dépassent 2 Go (variables `SHELL_*` de `env.example`).
+- Projet uploadé : le dossier de travail est une copie des fichiers ; « Apply to project » (page du shell) remplace les sources par son contenu (sans `node_modules`, `.git`, ni le dossier de sortie du framework) et redéploie. Projet Git : cloné à la première ouverture avec le jeton GitHub de l'utilisateur (utilisé une seule fois, jamais mis dans le shell) ; les changements partent avec `git push` (l'utilisateur fournit lui-même ses identifiants dans le shell).
+- Les variables d'environnement du projet sont disponibles dans le shell. Un script lancé dans le shell (ex. `postinstall` d'une dépendance) peut les lire : c'est le comportement d'un poste local.
+
+**Installation** (après le premier déploiement qui contient cette fonction) :
+
+1. Prérequis : `python3` sur le serveur (pont de pseudo-terminal `worker/pty-bridge.py`, sans dépendance native) et le port 3200 libre (`ss -ltnp | grep 3200`).
+2. Construire les images, **en tant que `deplay`** (les images podman rootless sont propres à l'utilisateur). Pour Python, l'image du runtime doit exister avant :
+   ```bash
+   sudo -u deplay podman build -t localhost/deplay-shell:node22 deploy/runtimes/shell-node
+   sudo -u deplay podman build -t localhost/deplay-shell:python3.12 deploy/runtimes/shell-python
+   ```
+3. Ajouter les variables `SHELL_*` de `deploy/env.example` à `/opt/deplay/.env`.
+4. Installer et démarrer le service :
+   ```bash
+   sudo cp deploy/systemd/deplay-shell.service /etc/systemd/system/
+   sudo systemctl daemon-reload && sudo systemctl enable --now deplay-shell
+   ```
+5. Recharger nginx avec `deploy/nginx/deplay-app.conf` (nouveau bloc `location /shell-ws`).
+6. Vérifier : `curl http://127.0.0.1:3200/healthz` répond `ok`, puis ouvrir un shell depuis la plateforme.
+
+`update.sh` redémarre ensuite `deplay-shell` à chaque mise à jour (les shells ouverts se ferment). Sauvegarder aussi `/opt/deplay/storage/workspaces` si le travail fait dans les shells compte.
+
 ## Points d'attention
 
 - **Lecture par nginx** : l'utilisateur `www` doit pouvoir lire les dossiers des sites. Le worker donne `755` aux fichiers publiés.
@@ -66,7 +95,7 @@ Ce dossier contient les fichiers à installer sur le VPS. Rien n'est copié auto
 ## Vérifications
 
 ```bash
-systemctl status deplay-app deplay-worker
+systemctl status deplay-app deplay-worker deplay-shell
 curl -I https://deplay.fabrich.site        # landing
 curl -I https://ondeplay.fabrich.site      # plateforme
 curl -I https://deplay.fabrich.site/projects   # doit répondre 308 vers ondeplay
