@@ -105,3 +105,13 @@ curl -I https://ondeplay.fabrich.site      # plateforme
 curl -I https://deplay.fabrich.site/projects   # doit répondre 308 vers ondeplay
 sudo /www/server/nginx/sbin/nginx -t
 ```
+
+
+## Sécurité du shell et des conteneurs
+
+- **Filtre sortant** (`deploy/firewall/deplay-egress.sh`, unité `deploy/systemd/deplay-egress.service`) : les conteneurs rootless sortent par un processus de l'utilisateur `deplay`, donc depuis le serveur lui-même. Sans filtre, un conteneur atteint l'adresse publique du serveur sur des ports fermés à Internet (administration LiteSpeed, IMAP/POP…) et les réseaux privés (ponts Docker, réseau du fournisseur, métadonnées `169.254.169.254`). Le script ajoute une chaîne `DEPLAY_EGRESS` (iptables et ip6tables) pour l'uid de `deplay` : vers le serveur lui-même seuls les ports 80/443 passent, les réseaux privés sont refusés, le reste d'Internet reste ouvert, le loopback n'est pas touché. `deplay-egress.sh apply|remove|status` ; `update.sh` le relance à chaque mise à jour. Pour qu'il survive à un redémarrage : `cp deploy/systemd/deplay-egress.service /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now deplay-egress`. Retour arrière : `deploy/firewall/deplay-egress.sh remove`.
+- **Disque** : `storage/workspaces` est un volume ext4 de taille fixe (`/opt/deplay/shell-data.img`, 16 Go, monté `nodev,nosuid`, ligne `nofail` dans `/etc/fstab`) : les shells ne peuvent pas remplir le disque du serveur. Création : `truncate -s 16G shell-data.img && mkfs.ext4 -m 0 -F shell-data.img`, puis monter avec `-o loop,nodev,nosuid` sur `storage/workspaces` (arrêter `deplay-shell`, déplacer le contenu existant). En plus : 2 Go par session (contrôle toutes les 10 s) et 1 Go au plus par fichier (`ulimit fsize` du conteneur).
+- **nginx** : `/shell-ws` est limité par adresse IP (30 nouvelles connexions par minute, 20 ouvertes, réponse 429). Le serveur de shell ajoute ses propres limites (`SHELL_IP_RATE`, `SHELL_IP_OPEN`) et bloque 5 minutes une adresse après 10 faux billets.
+- **Secrets** : les variables d'environnement du projet ne sont plus dans le shell par défaut (case « Load the project's environment variables », par onglet) ; le jeton GitHub non plus (case « Allow git push ») ; un billet jamais utilisé perd son jeton dès son expiration.
+- **Journal** : `journalctl -u deplay-shell | grep audit` donne, pour chaque onglet ouvert, le projet, le compte, l'adresse IP et les accès accordés (git push, variables), ainsi que les billets refusés et les adresses bloquées.
+- **Limite connue** : l'isolation reste celle du noyau (podman rootless, seccomp, aucune capacité). Un runtime renforcé (gVisor, Kata) serait l'étape suivante.
