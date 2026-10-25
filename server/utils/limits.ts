@@ -10,6 +10,8 @@ interface Limits {
   maxBuildsPerUser: number
   /** Web services par compte (partagent le quota de stockage avec les sites) */
   maxWebServicesPerUser: number
+  /** Projets de type shell (un dossier de travail permanent chacun) par compte */
+  maxShellProjectsPerUser: number
   /** Ressources de chaque web service (conteneur) */
   webServiceMemory: string
   webServiceCpus: string

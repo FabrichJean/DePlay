@@ -19,8 +19,8 @@ export interface Project {
   status: ProjectStatus
   /** Capture d'écran du site publié (vide si aucune) */
   thumbnailUrl: string | null
-  /** Site statique ou web service (processus sur un port) */
-  type: 'website' | 'webservice'
+  /** Site statique, web service (processus sur un port) ou shell (dossier de travail avec terminal, sans déploiement) */
+  type: 'website' | 'webservice' | 'shell'
   /** Origine du code : dépôt Git ou fichiers déposés */
   source: 'git' | 'upload'
   /** Branche du dernier déploiement (vide pour un upload) */
