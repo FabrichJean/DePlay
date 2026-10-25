@@ -36,9 +36,10 @@ export function createPreview({ domain, log, onActivity }) {
   }
 
   // warning : afficher la page d'avertissement aux navigateurs (par défaut). L'utilisateur peut la désactiver pour un lien, par exemple pour une démonstration.
-  function create(session, port, hostPort, { warning = true } = {}) {
-    const slug = `sh-${randomBytes(12).toString('hex')}`
-    const link = { slug, session, port, hostPort, createdAt: Date.now(), open: 0, hits: [], warning }
+  // name : adresse choisie par l'utilisateur (<nom>.domaine), sinon un code aléatoire sh-<code>. expiresAt : fin du lien (ms), sinon la fin de la session.
+  function create(session, port, hostPort, { warning = true, name = '', expiresAt = null } = {}) {
+    const slug = name || `sh-${randomBytes(12).toString('hex')}`
+    const link = { slug, session, port, hostPort, createdAt: Date.now(), open: 0, hits: [], warning, expiresAt }
     links.set(slug, link)
     return link
   }
@@ -46,7 +47,7 @@ export function createPreview({ domain, log, onActivity }) {
   const remove = (slug) => links.delete(slug)
   const removeAll = (session) => { for (const [slug, link] of links) if (link.session === session) links.delete(slug) }
   const list = (session) => [...links.values()].filter((link) => link.session === session)
-  const publicView = (link) => ({ slug: link.slug, port: link.port, url: `https://${link.slug}.${domain}`, createdAt: link.createdAt, warning: link.warning })
+  const publicView = (link) => ({ slug: link.slug, port: link.port, url: `https://${link.slug}.${domain}`, createdAt: link.createdAt, warning: link.warning, expiresAt: link.expiresAt })
 
   // En-têtes envoyés au serveur de l'utilisateur
   function upstreamHeaders(req, link) {
@@ -81,8 +82,10 @@ export function createPreview({ domain, log, onActivity }) {
 
   const server = createServer((req, res) => {
     const link = links.get(slugOf(req.headers.host))
-    if (!link || link.session.ended) {
-      reply(res, 404, 'Preview not found', '<h1>This preview link is not active</h1><p>The person who shared it has closed their shell, or stopped sharing.</p>')
+    if (link && link.expiresAt && Date.now() > link.expiresAt) links.delete(link.slug)
+    if (!link || link.session.ended || (link.expiresAt && Date.now() > link.expiresAt)) {
+      // L'en-tête sert à savoir qu'un nom n'est servi par personne d'autre (vérification avant création d'un lien)
+      reply(res, 404, 'Preview not found', '<h1>This preview link is not active</h1><p>The person who shared it has closed their shell, or stopped sharing.</p>', { 'X-Deplay-Preview': 'not-active' })
       return
     }
 
@@ -148,7 +151,7 @@ export function createPreview({ domain, log, onActivity }) {
   // WebSocket (rechargement à chaud, applications temps réel) : même cible, mêmes limites, sans page d'avertissement
   server.on('upgrade', (req, socket, head) => {
     const link = links.get(slugOf(req.headers.host))
-    if (!link || link.session.ended || !admit(link)) {
+    if (!link || link.session.ended || (link.expiresAt && Date.now() > link.expiresAt) || !admit(link)) {
       socket.write('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n')
       socket.destroy()
       return
@@ -173,5 +176,14 @@ export function createPreview({ domain, log, onActivity }) {
     socket.setTimeout(3 * 60 * 60 * 1000, end)
   })
 
-  return { server, create, remove, removeAll, list, publicView, links }
+  // Retire les liens arrivés à échéance ; renvoie les sessions concernées (pour prévenir leurs onglets)
+  function expire() {
+    const sessions = new Set()
+    for (const [slug, link] of links) {
+      if (link.expiresAt && Date.now() > link.expiresAt) { links.delete(slug); sessions.add(link.session) }
+    }
+    return sessions
+  }
+
+  return { server, create, remove, removeAll, list, publicView, links, expire }
 }

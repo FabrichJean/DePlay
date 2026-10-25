@@ -12,7 +12,7 @@ export async function reservedNames(): Promise<string[]> {
     .filter(Boolean)
 }
 
-// Préfixe des liens publics d'aperçu des shells (sh-<code>.fabrich.site) : aucun projet ne peut le prendre
+// Préfixe des liens publics aléatoires des shells (sh-<code>.fabrich.site) : aucun projet ne peut le prendre
 export const PREVIEW_PREFIX = 'sh-'
 
 export async function isReservedName(name: string): Promise<boolean> {
