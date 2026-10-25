@@ -6,7 +6,7 @@
   const BPM = 120
   const BEAT = 60 / BPM
   const BAR = BEAT * 4
-  const TOTAL_BARS = 60
+  const TOTAL_BARS = 70
   const DUR = TOTAL_BARS * BAR
   const TAIL = BEAT * 1.4 // une scène reste affichée sous la suivante pendant la transition
 
