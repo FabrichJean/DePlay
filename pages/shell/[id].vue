@@ -33,8 +33,9 @@ const state = ref<State>('idle')
 const closedReason = ref('')
 const notice = ref('')
 const limits = ref<{ idle: number, max: number } | null>(null)
-const busy = ref<'' | 'apply' | 'pull' | 'reset'>('')
-const confirming = ref<'' | 'apply' | 'pull' | 'reset'>('')
+const busy = ref<'' | 'apply' | 'pull' | 'reset' | 'redeploy'>('')
+const confirming = ref<'' | 'apply' | 'pull' | 'reset' | 'redeploy'>('')
+const workspaceEl = ref<HTMLElement | null>(null)
 
 // Projet Git : mettre le jeton GitHub de l'utilisateur dans le shell pour pouvoir pousser (choix retenu par navigateur, désactivé par défaut)
 const gitPush = ref(false)
@@ -198,6 +199,28 @@ async function apply() {
   }
 }
 
+// Projet Git : relance le déploiement avec les commits déjà poussés sur GitHub (le shell n'est pas touché jusqu'à la navigation)
+async function redeploy() {
+  confirming.value = ''
+  busy.value = 'redeploy'
+  notice.value = ''
+  try {
+    await $fetch(`/api/projects/${id}/redeploy`, { method: 'POST' })
+    await refreshNuxtData([`project:${id}`, `project-deployment:${id}`, 'projects'])
+    await navigateTo(`/projects/${id}`)
+  } catch (error) {
+    notice.value = errorMessage(error, 'Could not start the deployment.')
+  } finally {
+    busy.value = ''
+  }
+}
+
+// Bouton « Deploy » en tête de page : demande confirmation dans le panneau du dossier de travail
+function startDeploy() {
+  confirming.value = project.value?.source === 'git' ? 'redeploy' : 'apply'
+  workspaceEl.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+}
+
 async function pull() {
   confirming.value = ''
   busy.value = 'pull'
@@ -276,6 +299,15 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
       <div class="title-row">
         <h1>Shell</h1>
         <span class="state" :class="`is-${state}`"><span class="dot" />{{ statusLabel }}</span>
+        <button
+          type="button"
+          class="btn btn-primary deploy"
+          :disabled="!!busy || !isSignedIn || (project?.source === 'upload' && !workspace?.exists)"
+          @click="startDeploy"
+        >
+          <AppIcon name="rocket" :size="14" />
+          {{ busy === 'apply' || busy === 'redeploy' ? 'Deploying…' : 'Deploy' }}
+        </button>
       </div>
       <p class="sub">
         A terminal on this project’s workspace, in an isolated container. Install packages, run builds, use git.
@@ -299,7 +331,7 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
 
     <p v-if="notice" class="notice">{{ notice }}</p>
 
-    <section class="workspace">
+    <section ref="workspaceEl" class="workspace">
       <div class="ws-info">
         <h2>Workspace</h2>
         <p>
@@ -338,13 +370,20 @@ const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connec
       <div class="ws-actions">
         <template v-if="confirming === 'apply'">
           <span class="confirm-text">
-            Ends the shell, replaces the project’s files with the workspace (without node_modules and .git) and redeploys.
+            Ends the shell (a server running in it stops), replaces the project’s files with the workspace (without node_modules and .git) and deploys it.
             <strong v-if="workspace?.projectChanged">The newer files uploaded to the project will be lost.</strong>
           </span>
           <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
           <button type="button" class="btn btn-small btn-primary" @click="apply">
-            {{ workspace?.projectChanged ? 'Overwrite and redeploy' : 'Apply and redeploy' }}
+            {{ workspace?.projectChanged ? 'Overwrite and deploy' : 'Deploy workspace' }}
           </button>
+        </template>
+        <template v-else-if="confirming === 'redeploy'">
+          <span class="confirm-text">
+            Deploys the commits already pushed to GitHub ({{ project?.branch }}). Commits and changes that are only in the shell are not included: run git push first.
+          </span>
+          <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
+          <button type="button" class="btn btn-small btn-primary" @click="redeploy">Deploy</button>
         </template>
         <template v-else-if="confirming === 'pull'">
           <span class="confirm-text">
@@ -436,6 +475,12 @@ h2 {
   font-size: 13px;
   line-height: 1.55;
   color: var(--muted);
+}
+
+.deploy {
+  margin-left: auto;
+  height: 34px;
+  padding: 0 14px;
 }
 
 .state {
