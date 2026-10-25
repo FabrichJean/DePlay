@@ -51,3 +51,11 @@ export async function withExclusiveWorkspace<T>(projectId: string, work: () => P
     await rm(marker, { force: true })
   }
 }
+
+// Supprime le dossier de travail d'un projet et ses fichiers de suivi (le dossier personnel du compte reste)
+export async function removeWorkspace(projectId: string): Promise<void> {
+  await rm(workspaceDir(projectId), { recursive: true, force: true }).catch(() => {})
+  for (const suffix of ['.sync.json', '.sync-lock', '.session']) {
+    await rm(join(workspacesRoot(), `${projectId}${suffix}`), { force: true }).catch(() => {})
+  }
+}
