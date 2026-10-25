@@ -35,6 +35,16 @@ It opens the same isolated container as the Shell page: run it twice to get two 
 The project's environment variables and your GitHub access are only available from the web page, never from the CLI.
 Output from the container is filtered (clipboard-writing escape sequences are removed).
 
+### Public links from the CLI
+
+Start your server in the shell (it must listen on `0.0.0.0`, on port 3000, 3001, 4000, 4200, 4321, 5000, 5173, 8000, 8080 or 8888), then:
+
+- **In the shell itself:** press `Ctrl+]` (or type `~c` at the start of a line, like ssh) to get a `deplay>` prompt, even while your server is running in the foreground:
+  `share 3000` creates the link, `links` lists them, `stop 3000` (or `stop all`) closes them, Enter goes back to the shell.
+- **From another terminal:** `deplay share my-project 3000`, `deplay share my-project --list`, `deplay share my-project --stop all`.
+
+A link works while the shell stays open (2 hours at most), visitors first see a warning page, and there are at most 3 links per session.
+
 ## 2. Deploy a folder
 
 ```sh
