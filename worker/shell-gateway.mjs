@@ -1,0 +1,449 @@
+// Serveur de shell.
+// Ouvre un terminal dans un conteneur jetable : l'image du projet, son dossier de travail permanent monté en /work,
+// et un dossier personnel permanent par compte (npm, git, historique) monté en /home/dev.
+// Le navigateur se connecte en WebSocket avec un billet à usage unique, créé par l'application (POST /api/projects/:id/shell)
+// et stocké en base : l'application et ce serveur ne se parlent que par la base, comme avec le worker de build.
+// Lancer avec : npm run shell
+//
+// Isolation : SHELL_ISOLATION=docker (défaut) ouvre un conteneur aux mêmes réglages de sécurité que les builds.
+// SHELL_ISOLATION=none ouvre un bash sur cette machine : développement local uniquement, refusé en production.
+import { PrismaClient } from '@prisma/client'
+import { execFile, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { cp, mkdir, readdir, rename, rm, stat, unlink, utimes, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:http'
+import { dirname, join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { promisify } from 'node:util'
+import { WebSocketServer } from 'ws'
+
+const run = promisify(execFile)
+
+const STORAGE_DIR = process.env.NUXT_PROJECTS_STORAGE_DIR
+if (!STORAGE_DIR) {
+  console.error('NUXT_PROJECTS_STORAGE_DIR is required (set it in .env)')
+  process.exit(1)
+}
+
+const HOST = process.env.SHELL_HOST ?? '127.0.0.1'
+const PORT = Number(process.env.SHELL_PORT ?? 3200)
+const ISOLATION = process.env.SHELL_ISOLATION ?? 'docker'
+if (ISOLATION === 'none' && process.env.NODE_ENV === 'production') {
+  console.error('SHELL_ISOLATION=none is refused in production: it would give a shell on the server itself')
+  process.exit(1)
+}
+
+// Seules ces origines peuvent ouvrir un shell (contre le détournement de WebSocket depuis un autre site)
+const ALLOWED_ORIGINS = (process.env.SHELL_ALLOWED_ORIGINS ?? 'https://ondeplay.fabrich.site,http://localhost:3000').split(',').map((o) => o.trim())
+
+const WORKSPACES_DIR = resolve(process.env.NUXT_SHELL_WORKSPACES_DIR ?? join(dirname(resolve(STORAGE_DIR)), 'workspaces'))
+const HOMES_DIR = join(WORKSPACES_DIR, '.home')
+
+// Ressources et durées d'une session
+const SHELL_MEMORY = process.env.SHELL_MEMORY ?? '1g'
+const SHELL_CPUS = process.env.SHELL_CPUS ?? '1'
+const SHELL_PIDS = process.env.SHELL_PIDS ?? '256'
+const IDLE_MS = Number(process.env.SHELL_IDLE_MINUTES ?? 15) * 60 * 1000
+const MAX_MS = Number(process.env.SHELL_MAX_MINUTES ?? 120) * 60 * 1000
+const MAX_SESSIONS = Number(process.env.SHELL_MAX_SESSIONS ?? 4)
+// Un shell peut remplir le disque (node_modules, téléchargements) : au-delà de cette taille (dossier de travail + dossier personnel), la session est coupée
+const MAX_BYTES = Number(process.env.SHELL_MAX_MB ?? 2048) * 1024 * 1024
+const SEED_TIMEOUT_MS = 10 * 60 * 1000
+
+const SANDBOX_UID = process.getuid && process.getuid() !== 0 ? process.getuid() : 10001
+const SANDBOX_GID = process.getgid && process.getgid() !== 0 ? process.getgid() : 10001
+
+const RUNTIMES = JSON.parse(readFileSync(new URL('../config/runtimes.json', import.meta.url), 'utf8'))
+const DEFAULT_IMAGE = process.env.SHELL_IMAGE ?? RUNTIMES.node.shellImage ?? RUNTIMES.node.image
+const CLONE_IMAGE = process.env.CLONE_IMAGE ?? 'docker.io/alpine/git'
+const BRIDGE = fileURLToPath(new URL('./pty-bridge.py', import.meta.url))
+const CONTAINER_PREFIX = 'deplay-shell-'
+
+const prisma = new PrismaClient()
+
+const clock = () => new Date().toLocaleTimeString('en-GB', { hour12: false })
+const log = (message) => console.log(`[${clock()}] ${message}`)
+const sha256 = (value) => createHash('sha256').update(value).digest('hex')
+
+// Variables sensibles : jamais transmises aux commandes (mêmes règles que le worker de build)
+const RESERVED_ENV = new Set(['PATH', 'HOME', 'LANG', 'CI', 'HOSTNAME', 'NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'TERM'])
+function projectEnvironment(json) {
+  const result = {}
+  for (const { key, value } of JSON.parse(json || '[]')) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || RESERVED_ENV.has(key) || key.startsWith('npm_config_') || key.startsWith('GIT_')) continue
+    result[key] = String(value)
+  }
+  return result
+}
+
+// Authentification git pour un dépôt privé : l'en-tête passe par l'environnement, jamais par la ligne de commande
+function gitAuthEnv(token) {
+  const basic = Buffer.from(`x-access-token:${token}`).toString('base64')
+  return {
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
+    GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${basic}`,
+  }
+}
+
+// Environnement minimal des commandes docker : ni les secrets de l'application ni ceux d'un projet
+function dockerEnv(extra = {}) {
+  const keep = ['PATH', 'HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS', 'TMPDIR']
+  const env = {}
+  for (const key of keep) if (process.env[key]) env[key] = process.env[key]
+  return { ...env, ...extra }
+}
+
+function docker(args, env = {}, timeoutMs = 30_000) {
+  return new Promise((done) => {
+    const child = spawn('docker', args, { env: dockerEnv(env) })
+    let out = ''
+    let err = ''
+    child.stdout.on('data', (d) => { out += d })
+    child.stderr.on('data', (d) => { err += d })
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs)
+    child.on('error', (error) => { clearTimeout(timer); done({ code: 1, out, err: error.message }) })
+    child.on('close', (code) => { clearTimeout(timer); done({ code, out, err }) })
+  })
+}
+
+const safeKey = (value) => String(value).replace(/[^A-Za-z0-9_-]/g, '_')
+const workspaceOf = (project) => join(WORKSPACES_DIR, project.id)
+const homeOf = (ownerId) => join(HOMES_DIR, safeKey(ownerId))
+const lockOf = (project) => join(WORKSPACES_DIR, `${project.id}.session`)
+const containerOf = (project) => `${CONTAINER_PREFIX}${project.id}`
+const imageOf = (project) => process.env.SHELL_IMAGE ?? RUNTIMES[project.runtime]?.shellImage ?? DEFAULT_IMAGE
+
+// Réglages de sécurité communs aux conteneurs de ce serveur : ceux des builds, sans réseau d'entrée
+function sandboxArgs({ name, memory, cpus, pids }) {
+  return [
+    '--name', name,
+    '--user', `${SANDBOX_UID}:${SANDBOX_GID}`,
+    '--cap-drop', 'ALL',
+    '--security-opt', 'no-new-privileges',
+    '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=512m',
+    '--memory', memory, '--memory-swap', memory,
+    '--cpus', cpus, '--pids-limit', pids,
+  ]
+}
+
+// Les liens symboliques d'un dossier copié ne doivent pas pointer ailleurs sur le serveur
+async function removeSymlinks(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name)
+    if (entry.isSymbolicLink()) await rm(path, { force: true })
+    else if (entry.isDirectory()) await removeSymlinks(path)
+  }
+}
+
+// Première ouverture : crée le dossier de travail à côté, puis l'échange (jamais de dossier à moitié rempli)
+async function seedWorkspace(project, cloneToken, say) {
+  const target = workspaceOf(project)
+  if (await stat(target).catch(() => null)) return
+
+  await mkdir(WORKSPACES_DIR, { recursive: true })
+  const staging = `${target}.seeding`
+  await rm(staging, { recursive: true, force: true })
+
+  if (project.source === 'upload') {
+    say('Copying the project files into your workspace…')
+    await cp(join(resolve(STORAGE_DIR), project.name), staging, { recursive: true })
+    await removeSymlinks(staging)
+  } else {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(project.repository)) throw new Error(`invalid repository "${project.repository}"`)
+    say(`Cloning ${project.repository} (${project.branch})…${cloneToken ? '' : ' (no GitHub token: only public repositories work)'}`)
+    await mkdir(staging, { recursive: true })
+    const url = `https://github.com/${project.repository}.git`
+    const args = ['clone', '--branch', project.branch, url, '.']
+    if (ISOLATION === 'docker') {
+      const name = `${CONTAINER_PREFIX}seed-${project.id}`
+      const result = await docker(
+        ['run', '--rm', ...sandboxArgs({ name, memory: '1g', cpus: '1', pids: '256' }),
+          '-v', `${staging}:/work`, '-w', '/work', '-e', 'HOME=/tmp', '-e', 'GIT_TERMINAL_PROMPT=0',
+          ...Object.keys(cloneToken ? gitAuthEnv(cloneToken) : {}).flatMap((key) => ['-e', key]),
+          '--entrypoint', 'git', CLONE_IMAGE, ...args],
+        cloneToken ? gitAuthEnv(cloneToken) : {},
+        SEED_TIMEOUT_MS,
+      )
+      if (result.code !== 0) {
+        await rm(staging, { recursive: true, force: true })
+        throw new Error(`git clone failed: ${result.err.trim().split('\n').slice(-2).join(' ')}`)
+      }
+    } else {
+      await run('git', args, { cwd: staging, timeout: SEED_TIMEOUT_MS, env: { ...dockerEnv(), GIT_TERMINAL_PROMPT: '0', ...(cloneToken ? gitAuthEnv(cloneToken) : {}) } })
+    }
+  }
+  await rename(staging, target)
+}
+
+// Fichier de démarrage de bash, réécrit à chaque session : invite, accueil, puis le ~/.bashrc de l'utilisateur
+async function writeRcfile(home, project) {
+  const lines = [
+    '# Écrit par Deplay à chaque ouverture du shell : ajoutez vos réglages dans ~/.bashrc',
+    '[ -f "$HOME/.bashrc" ] && . "$HOME/.bashrc"',
+    `export PS1='\\[\\e[38;5;75m\\]deplay\\[\\e[0m\\]:\\[\\e[2m\\]${project.name}\\[\\e[0m\\] \\w \\$ '`,
+    `printf '\\033[2mProject \\033[0m%s\\033[2m · workspace in /work · home in ~ (kept between sessions)\\033[0m\\n' '${project.name}'`,
+    "printf '\\033[2mNo inbound ports are exposed. Closing the tab ends the session.\\033[0m\\n'",
+  ]
+  await writeFile(join(home, '.deplay-bashrc'), lines.join('\n') + '\n')
+  // git refuse parfois les dossiers dont le propriétaire diffère à cause du mappage d'utilisateurs du conteneur
+  const gitconfig = join(home, '.gitconfig')
+  if (!(await stat(gitconfig).catch(() => null))) await writeFile(gitconfig, '[safe]\n\tdirectory = *\n')
+}
+
+// ───────────── sessions ─────────────
+const sessions = new Map() // projectId -> session
+const sessionByOwner = new Map() // ownerId -> projectId
+
+async function directoryBytes(...dirs) {
+  const result = await run('du', ['-sk', ...dirs], { timeout: 20_000 }).catch(() => null)
+  if (!result) return 0
+  return result.stdout.split('\n').filter(Boolean).reduce((sum, line) => sum + (Number.parseInt(line, 10) || 0) * 1024, 0)
+}
+
+function send(ws, message) {
+  if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(message))
+}
+
+async function openSession(ws, project, ticket, size) {
+  const say = (text) => send(ws, { t: 'msg', text })
+  const dir = workspaceOf(project)
+  const home = homeOf(ticket.ownerId)
+
+  say('Preparing your workspace…')
+  await seedWorkspace(project, ticket.cloneToken, say)
+  if (ws.readyState !== ws.OPEN) throw new Error('connection closed')
+  await mkdir(home, { recursive: true })
+  await writeRcfile(home, project)
+
+  const name = containerOf(project)
+  const env = { ...(RUNTIMES[project.runtime]?.env ?? {}), ...projectEnvironment(project.envVars), TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' }
+  let command
+  let spawnEnv
+  let cwd
+
+  if (ISOLATION === 'docker') {
+    await docker(['rm', '-f', name])
+    const keys = Object.keys(env)
+    command = [
+      'docker', 'run', '--rm', '-it', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
+      '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work',
+      '-e', 'HOME=/home/dev', ...keys.flatMap((key) => ['-e', key]),
+      '--entrypoint', 'bash', imageOf(project), '--rcfile', '/home/dev/.deplay-bashrc', '-i',
+    ]
+    spawnEnv = dockerEnv(env)
+    cwd = process.cwd()
+  } else {
+    command = ['bash', '--rcfile', join(home, '.deplay-bashrc'), '-i']
+    spawnEnv = { ...dockerEnv(env), HOME: home, BASH_SILENCE_DEPRECATION_WARNING: '1' }
+    cwd = dir
+  }
+
+  const child = spawn('python3', [BRIDGE, String(size.cols), String(size.rows), '--', ...command], {
+    cwd,
+    env: spawnEnv,
+    stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+  })
+  child.on('error', (error) => { say(`Could not start the shell: ${error.message}`); end(1) })
+
+  const started = Date.now()
+  const session = { project, ownerId: ticket.ownerId, ws, child, lastInput: Date.now(), ended: false, timers: [] }
+  sessions.set(project.id, session)
+  sessionByOwner.set(ticket.ownerId, project.id)
+  await writeFile(lockOf(project), String(process.pid))
+  log(`shell open: ${project.name} (${sessions.size} active)`)
+
+  let warned = false
+  function end(code, reason) {
+    if (session.ended) return
+    session.ended = true
+    session.timers.forEach(clearInterval)
+    sessions.delete(project.id)
+    if (sessionByOwner.get(ticket.ownerId) === project.id) sessionByOwner.delete(ticket.ownerId)
+    child.kill('SIGKILL')
+    if (ISOLATION === 'docker') docker(['rm', '-f', name]).catch(() => {})
+    unlink(lockOf(project)).catch(() => {})
+    if (reason) say(reason)
+    send(ws, { t: 'exit', code })
+    if (ws.readyState === ws.OPEN) ws.close(1000, 'session ended')
+    log(`shell closed: ${project.name} after ${Math.round((Date.now() - started) / 1000)}s`)
+  }
+  session.end = end
+
+  child.stdout.on('data', (chunk) => {
+    if (ws.readyState !== ws.OPEN) return
+    ws.send(chunk, { binary: true })
+    // Le navigateur ne suit pas : on suspend la lecture plutôt que d'accumuler en mémoire
+    if (ws.bufferedAmount > 1024 * 1024) {
+      child.stdout.pause()
+      const wait = setInterval(() => {
+        if (ws.readyState !== ws.OPEN || ws.bufferedAmount < 256 * 1024) { clearInterval(wait); child.stdout.resume() }
+        else if (ws.bufferedAmount > 32 * 1024 * 1024) { clearInterval(wait); end(1, 'The connection is too slow: session closed.') }
+      }, 100)
+    }
+  })
+  child.stderr.on('data', () => {})
+  child.on('exit', (code) => end(code ?? 0))
+
+  session.timers.push(setInterval(() => {
+    const idle = Date.now() - session.lastInput
+    if (idle > IDLE_MS) end(1, 'Closed after being idle too long.')
+    else if (idle > IDLE_MS - 60_000 && !warned) { warned = true; say('This session closes in about a minute if nothing is typed.') }
+    if (Date.now() - started > MAX_MS) end(1, 'Maximum session length reached.')
+    utimes(lockOf(project), new Date(), new Date()).catch(() => {})
+  }, 15_000))
+  session.timers.push(setInterval(async () => {
+    if ((await directoryBytes(dir, home)) > MAX_BYTES) end(1, `Storage limit reached (${Math.round(MAX_BYTES / 1024 / 1024)} MB for the workspace and home): session closed. Delete files, then reopen.`)
+  }, 30_000))
+
+  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000) })
+  return session
+}
+
+// Billet à usage unique : vérifié, marqué utilisé, puis son éventuel jeton GitHub est effacé
+async function consumeTicket(raw) {
+  if (typeof raw !== 'string' || !/^[0-9a-f]{64}$/.test(raw)) return null
+  const tokenHash = sha256(raw)
+  const claimed = await prisma.shellTicket.updateMany({
+    where: { tokenHash, usedAt: null, expiresAt: { gt: new Date() } },
+    data: { usedAt: new Date() },
+  })
+  if (claimed.count !== 1) return null
+  const ticket = await prisma.shellTicket.findUnique({ where: { tokenHash } })
+  if (ticket?.cloneToken) await prisma.shellTicket.update({ where: { id: ticket.id }, data: { cloneToken: null } })
+  return ticket
+}
+
+async function resetWorkspace(ws, project) {
+  const dir = workspaceOf(project)
+  if (sessions.has(project.id)) throw new Error('A shell is open on this project: close it first.')
+  if (ISOLATION === 'docker') {
+    // Les fichiers créés dans le conteneur peuvent appartenir à un autre utilisateur de l'hôte : on les supprime depuis un conteneur
+    await docker(['run', '--rm', ...sandboxArgs({ name: `${CONTAINER_PREFIX}reset-${project.id}`, memory: '256m', cpus: '1', pids: '128' }),
+      '-v', `${dir}:/work`, '--entrypoint', 'find', imageOf(project), '/work', '-mindepth', '1', '-delete'], {}, 120_000)
+  }
+  await rm(dir, { recursive: true, force: true })
+  send(ws, { t: 'reset', ok: true })
+}
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
+
+wss.on('connection', (ws) => {
+  let session = null
+  let authenticating = false
+  const authTimer = setTimeout(() => ws.close(4401, 'authentication timeout'), 8000)
+
+  ws.on('message', async (data, isBinary) => {
+    if (isBinary) return
+    let message
+    try { message = JSON.parse(data.toString()) } catch { return }
+
+    if (session) {
+      if (message.t === 'i' && typeof message.d === 'string') {
+        session.lastInput = Date.now()
+        if (session.child.stdin.writable) session.child.stdin.write(message.d)
+      } else if (message.t === 'r') {
+        const cols = Math.max(10, Math.min(Number(message.c) || 80, 500))
+        const rows = Math.max(4, Math.min(Number(message.r) || 24, 200))
+        const control = session.child.stdio[3]
+        if (control?.writable) control.write(`${cols} ${rows}\n`)
+      }
+      return
+    }
+
+    if (message.t !== 'auth' || authenticating) return
+    authenticating = true
+    clearTimeout(authTimer)
+    try {
+      const ticket = await consumeTicket(message.ticket)
+      if (!ticket) { ws.close(4401, 'invalid or expired ticket'); return }
+      // Le billet ne suffit pas : le projet doit exister et appartenir encore à ce compte
+      const project = await prisma.project.findUnique({ where: { id: ticket.projectId } })
+      if (!project || project.ownerId !== ticket.ownerId) { ws.close(4404, 'project not found'); return }
+
+      if (message.mode === 'reset') {
+        await resetWorkspace(ws, project)
+        ws.close(1000, 'reset')
+        return
+      }
+      if (sessions.has(project.id) || sessionByOwner.has(ticket.ownerId)) {
+        send(ws, { t: 'msg', text: 'A shell is already open for this account. Close the other tab first.' })
+        ws.close(4409, 'already open')
+        return
+      }
+      if (sessions.size >= MAX_SESSIONS) {
+        send(ws, { t: 'msg', text: 'The server has too many open shells right now. Try again in a few minutes.' })
+        ws.close(4429, 'busy')
+        return
+      }
+      const size = {
+        cols: Math.max(10, Math.min(Number(message.cols) || 80, 500)),
+        rows: Math.max(4, Math.min(Number(message.rows) || 24, 200)),
+      }
+      // On réserve la place avant les opérations lentes (copie, clone)
+      sessionByOwner.set(ticket.ownerId, project.id)
+      try {
+        session = await openSession(ws, project, ticket, size)
+      } catch (error) {
+        sessionByOwner.delete(ticket.ownerId)
+        throw error
+      }
+    } catch (error) {
+      log(`shell error: ${error.message}`)
+      send(ws, { t: 'msg', text: `Could not open the shell: ${error.message}` })
+      ws.close(4500, 'error')
+    }
+  })
+
+  ws.on('close', () => {
+    clearTimeout(authTimer)
+    if (session) session.end(0)
+  })
+  ws.on('error', () => {})
+})
+
+const server = createServer((req, res) => {
+  if (req.url === '/healthz') {
+    res.writeHead(200, { 'Content-Type': 'text/plain' }).end('ok')
+    return
+  }
+  res.writeHead(404).end()
+})
+
+server.on('upgrade', (req, socket, head) => {
+  const origin = req.headers.origin
+  if (!origin || !ALLOWED_ORIGINS.includes(origin)) {
+    socket.write('HTTP/1.1 403 Forbidden\r\n\r\n')
+    socket.destroy()
+    return
+  }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
+})
+
+// Au démarrage : plus aucune session n'est ouverte, on retire les verrous et conteneurs restés d'un arrêt brutal
+async function cleanupLeftovers() {
+  for (const entry of await readdir(WORKSPACES_DIR).catch(() => [])) {
+    if (entry.endsWith('.session')) await unlink(join(WORKSPACES_DIR, entry)).catch(() => {})
+    if (entry.endsWith('.seeding')) await rm(join(WORKSPACES_DIR, entry), { recursive: true, force: true }).catch(() => {})
+  }
+  if (ISOLATION !== 'docker') return
+  const listing = await docker(['ps', '-a', '--format', '{{.Names}}', '--filter', `name=${CONTAINER_PREFIX}`])
+  for (const name of listing.out.split('\n').filter(Boolean)) await docker(['rm', '-f', name])
+}
+
+async function shutdown() {
+  for (const session of [...sessions.values()]) session.end(0, 'The server is restarting.')
+  server.close()
+  await prisma.$disconnect()
+  process.exit(0)
+}
+process.on('SIGTERM', shutdown)
+process.on('SIGINT', shutdown)
+
+await mkdir(HOMES_DIR, { recursive: true })
+await cleanupLeftovers()
+server.listen(PORT, HOST, () => {
+  log(`Shell server on ${HOST}:${PORT} · isolation: ${ISOLATION} · workspaces: ${WORKSPACES_DIR}`)
+  log(`Limits: ${MAX_SESSIONS} sessions, ${SHELL_MEMORY} RAM, ${SHELL_CPUS} CPU, idle ${IDLE_MS / 60000} min, max ${MAX_MS / 60000} min`)
+})
