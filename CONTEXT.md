@@ -122,6 +122,17 @@ Limite d'upload : **200 Mo** (constante dans la route et dans le formulaire).
 
 **Isolation** (`BUILD_ISOLATION`) : `docker` par défaut (clone, install et build dans un conteneur, sans secret) ; `none` uniquement en local.
 
+## 6 bis. Le shell des projets (`worker/shell-gateway.mjs`)
+
+Terminal dans la plateforme (`pages/shell/[id].vue`, xterm.js). Processus séparé (`npm run shell`, `deplay-shell.service`, port 3200, nginx `/shell-ws`).
+
+- Billet : `POST /api/projects/:id/shell` (session Clerk uniquement, propriétaire) crée une ligne `ShellTicket` (condensat SHA-256, 60 s, usage unique, jeton GitHub éventuel pour le premier clone). Le navigateur ouvre le WebSocket et envoie `{t:'auth', ticket}` ; le serveur consomme le billet, revérifie le propriétaire et l'origine (`SHELL_ALLOWED_ORIGINS`).
+- Protocole : texte JSON. Client → serveur : `auth`, `{t:'i',d}` (saisie), `{t:'r',c,r}` (taille). Serveur → client : binaire = sortie du terminal ; `msg`, `ready`, `exit`, `reset`.
+- Terminal : `worker/pty-bridge.py` (pseudo-terminal Python, sans dépendance native) lance `docker run -it` (podman) ; mêmes réglages de sécurité que les builds, `/work` = dossier de travail du projet (`storage/workspaces/<id>`), `/home/dev` = dossier personnel du compte (`storage/workspaces/.home/<compte>`).
+- Dossier de travail permanent : projet uploadé = copie des sources ; projet Git = clone à la première ouverture. `POST /api/projects/:id/workspace/apply` (uploadés) remplace les sources par le dossier de travail puis redéploie ; `GET .../workspace` donne l'état ; la réinitialisation passe par le serveur de shell (`mode:'reset'`) car les fichiers peuvent appartenir à un autre utilisateur de l'hôte.
+- Limites : 1 session par compte, 4 en tout, 15 min sans frappe, 2 h au plus, 2 Go (travail + personnel), coupure automatique. Verrou `storage/workspaces/<id>.session` pendant une session.
+- Non testé en local : le chemin Docker/podman réel (pas de démon sur le poste de développement). Testé avec un faux `docker` et en `SHELL_ISOLATION=none` (développement seulement, refusé en production).
+
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.

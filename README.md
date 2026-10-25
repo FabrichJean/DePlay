@@ -12,6 +12,7 @@ It is built and run by one person, for personal use and a few independent develo
 - **Environment variables:** stored per project, injected at build and at runtime.
 - **Logs and usage:** build logs, runtime logs, storage and traffic, per account.
 - **Command line:** `deplay-cli` deploys a local folder from a terminal (see [cli/](cli/README.md)).
+- **Shell:** a terminal in the platform, in an isolated container with the project's permanent workspace (npm, pip, git). Only the project's owner can open it, from a signed-in session.
 
 Limits (storage, services per account, build and service resources) live in [config/limits.json](config/limits.json) and are listed on the public site.
 
@@ -21,6 +22,9 @@ Limits (storage, services per account, build and service resources) live in [con
 Browser / CLI ──► Nuxt app (pages, API)  ──► SQLite (Prisma)
                          │
                          └─ storage/projects/<name>   uploaded files
+
+Shell server (separate process) ◄── browser (WebSocket, one-time ticket from the app)
+   └─ one container per session: project workspace in /work, account home in /home/dev
 
 Worker (separate process) ──► reads queued deployments from the database
    ├─ prepares the code (copy or git clone)
@@ -77,7 +81,7 @@ pages/ components/ layouts/   dashboard (Nuxt)
 server/api/                   HTTP routes
 server/middleware/            landing (dev only), CLI token authentication
 server/utils/                 database, storage, limits, mappers
-worker/                       build and publish worker
+worker/                       build and publish worker, shell server (shell-gateway.mjs)
 prisma/                       schema and migrations
 config/                       limits, runtimes, reserved names
 public/landing-hero-concept/  public site
