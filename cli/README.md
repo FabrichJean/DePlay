@@ -43,7 +43,7 @@ Start your server in the shell (it must listen on `0.0.0.0`, on port 3000, 3001,
   `share 3000` creates the link, `links` lists them, `stop 3000` (or `stop all`) closes them, Enter goes back to the shell.
 - **From another terminal:** `deplay share my-project 3000`, `deplay share my-project --list`, `deplay share my-project --stop all`.
 
-A link works while the shell stays open (2 hours at most), visitors first see a warning page, and there are at most 3 links per session.
+Add `nowarn` (`share 3000 nowarn`) or `--no-warning` (`deplay share my-project 3000 --no-warning`) to skip the warning page for that link. A link works while the shell stays open (2 hours at most), visitors first see a warning page by default, and there are at most 3 links per session.
 
 ## 2. Deploy a folder
 
