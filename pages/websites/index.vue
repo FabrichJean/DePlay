@@ -61,7 +61,6 @@ const visibleProjects = computed(() => {
         <p class="subtitle">Static sites published from your repositories or uploaded files.</p>
       </div>
 
-      <NuxtLink to="/new/website" class="btn btn-primary">New website</NuxtLink>
     </header>
 
     <div class="toolbar">

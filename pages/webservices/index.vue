@@ -62,7 +62,6 @@ const visibleProjects = computed(() => {
         <p class="subtitle">Long-running processes on a port, each with its own public address · {{ projects.length }} / {{ limitsConfig.maxWebServicesPerUser }} used</p>
       </div>
 
-      <NuxtLink v-if="projects.length < limitsConfig.maxWebServicesPerUser" to="/new/website?type=webservice" class="btn btn-primary">New web service</NuxtLink>
     </header>
 
     <div class="toolbar">
