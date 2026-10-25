@@ -51,6 +51,8 @@ export function toProject(row: ProjectRow, activity?: ProjectActivity): Project 
     branch: row.source === 'upload' ? '' : activity?.lastBranch || row.branch,
     updatedAt: lastActivity.toISOString(),
     updatedLabel: relativeLabel(lastActivity),
+    sizeBytes: row.sourceBytes,
+    fileCount: row.fileCount,
     stats: {
       deployments: activity?.deployments ?? 0,
       visits: formatCount(activity?.visits ?? 0),

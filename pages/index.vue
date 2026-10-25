@@ -163,13 +163,13 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
           <NuxtLink
             v-for="project in projects.slice(0, 8)"
             :key="project.id"
-            :to="project.type === 'shell' ? `/shell/${project.id}` : `/projects/${project.id}`"
+            :to="project.type === 'shell' ? `/shell/${project.id}` : project.type === 'bucket' ? `/buckets/${project.id}` : `/projects/${project.id}`"
             class="row"
             role="row"
           >
             <span class="sdot" :class="`is-${project.status}`" :title="project.status" />
             <span class="name">{{ project.name }}</span>
-            <span class="kind mono">{{ project.type === 'webservice' ? 'service' : project.type === 'shell' ? 'shell' : 'site' }}</span>
+            <span class="kind mono">{{ project.type === 'webservice' ? 'service' : project.type === 'shell' ? 'shell' : project.type === 'bucket' ? 'bucket' : 'site' }}</span>
             <span class="url mono">{{ project.url ? project.url.replace(/^https?:\/\//, '') : '—' }}</span>
             <span class="when mono">{{ project.updatedLabel }}</span>
           </NuxtLink>
