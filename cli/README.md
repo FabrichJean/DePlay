@@ -43,6 +43,12 @@ They live as long as the shell session does: closing the last tab ends everythin
 
 ### Public links from the CLI
 
+Name and duration are yours to choose: `share 3000 name=my-demo ttl=60` gives `https://my-demo.fabrich.site` for one hour.
+Before creating anything, the CLI checks that the name is valid, free and not reserved or already served by another site,
+that port 3000 is shareable and that your server answers on it, then asks you to confirm (`-y` skips the question).
+Without a name you get a random address (`sh-…`). From another terminal: `deplay share my-project 3000 --name my-demo --ttl 60`.
+
+
 Start your server in the shell (it must listen on `0.0.0.0`, on port 3000, 3001, 4000, 4200, 4321, 5000, 5173, 8000, 8080 or 8888), then:
 
 - **In the shell itself:** press `Ctrl+]` (or type `~c` at the start of a line, like ssh) to get a `deplay>` prompt, even while your server is running in the foreground:
