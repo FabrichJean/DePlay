@@ -103,13 +103,6 @@ const attentionTotal = computed(() => failedDeployments.value.length + stoppedSe
         <p class="label">{{ today }}</p>
         <h1>{{ greeting }}<template v-if="firstName">, <span class="name">{{ firstName }}</span></template></h1>
       </div>
-      <div class="head-actions">
-        <NuxtLink to="/new/website?type=webservice" class="btn">New web service</NuxtLink>
-        <NuxtLink to="/new/website" class="btn btn-primary">
-          <AppIcon name="plus" :size="14" />
-          New website
-        </NuxtLink>
-      </div>
     </header>
 
     <!-- État du compte en une ligne : chaque bloc mène à sa page -->
@@ -244,12 +237,6 @@ h2 {
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-
-.head-actions {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
 }
 
 .muted {
