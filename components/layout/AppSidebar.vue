@@ -17,6 +17,7 @@ const navigation: NavItem[] = [
     children: [
       { label: 'Websites', to: '/websites', icon: 'globe' },
       { label: 'Web services', to: '/webservices', icon: 'server' },
+      { label: 'Shells', to: '/shells', icon: 'terminal' },
     ],
   },
   { label: 'Deployments', icon: 'box', to: '/deployments' },
