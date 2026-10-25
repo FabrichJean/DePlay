@@ -29,10 +29,12 @@ const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceI
 })
 
 // Liens publics d'aperçu d'un serveur lancé dans le shell (créés et fermés par le serveur de shell, via le WebSocket)
-interface PreviewLink { slug: string, port: number, url: string, createdAt: number }
+interface PreviewLink { slug: string, port: number, url: string, createdAt: number, warning: boolean }
 const previewPorts = ref<number[]>([])
 const links = ref<PreviewLink[]>([])
 const sharePort = ref(3000)
+const skipWarning = ref(false)
+const canSkipWarning = ref(true)
 const shareError = ref('')
 const copiedLink = ref('')
 
@@ -150,12 +152,13 @@ async function connectTab(tabId: number) {
       rt.term.write(new Uint8Array(event.data as ArrayBuffer))
       return
     }
-    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean, previewPorts?: number[], links?: PreviewLink[] }
+    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean, previewPorts?: number[], links?: PreviewLink[], canSkipWarning?: boolean }
     if (message.t === 'msg') rt.term.writeln(`\x1b[2m${message.text}\x1b[0m`)
     else if (message.t === 'ready') {
       setState(tab, 'ready')
       limits.value = { idle: message.idleMinutes ?? 0, max: message.maxMinutes ?? 0 }
       previewPorts.value = message.previewPorts ?? []
+      canSkipWarning.value = message.canSkipWarning !== false
       links.value = message.links ?? []
       if (previewPorts.value.length && !previewPorts.value.includes(sharePort.value)) sharePort.value = previewPorts.value[0]
       if (activeId.value === tabId) rt.term.focus()
@@ -256,7 +259,7 @@ function sendControl(message: Record<string, unknown>) {
 
 function createLink() {
   shareError.value = ''
-  sendControl({ t: 'share', port: sharePort.value })
+  sendControl({ t: 'share', port: sharePort.value, warning: !(skipWarning.value && canSkipWarning.value) })
 }
 
 async function copyLink(link: PreviewLink) {
@@ -557,6 +560,10 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
           </p>
         </div>
         <form class="share-form" @submit.prevent="createLink">
+          <label v-if="canSkipWarning" class="share-skip" title="Visitors will see your page straight away, without being warned that it is an unreviewed development server">
+            <input v-model="skipWarning" type="checkbox">
+            <span>No warning page</span>
+          </label>
           <select v-model="sharePort" aria-label="Port to share">
             <option v-for="port in previewPorts" :key="port" :value="port">Port {{ port }}</option>
           </select>
@@ -571,6 +578,7 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
         <li v-for="link in links" :key="link.slug">
           <span class="link-port">:{{ link.port }}</span>
           <a :href="link.url" target="_blank" rel="noopener noreferrer" class="link-url">{{ link.url }}</a>
+          <span v-if="!link.warning" class="link-flag">no warning</span>
           <button type="button" class="btn btn-small" @click="copyLink(link)">{{ copiedLink === link.slug ? 'Copied' : 'Copy' }}</button>
           <button type="button" class="btn btn-small" @click="sendControl({ t: 'unshare', slug: link.slug })">Stop</button>
         </li>
@@ -1014,6 +1022,29 @@ h2 {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
+}
+
+.share-skip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.share-skip input {
+  accent-color: var(--primary);
+}
+
+.link-flag {
+  padding: 2px 8px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--warn);
+  white-space: nowrap;
 }
 
 .share-form select {
