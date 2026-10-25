@@ -456,6 +456,7 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
             Deploy a folder
           </button>
           <button
+            v-if="project?.type !== 'shell'"
             type="button"
             class="btn btn-primary deploy"
             :disabled="!!busy || !isSignedIn || (project?.source === 'upload' && !workspace?.exists)"
@@ -565,7 +566,10 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
             {{ formatSize(workspace.bytes) }} on disk · kept between sessions, with your node_modules and git history.
           </template>
           <template v-else>Created the first time you open the shell.</template>
-          <template v-if="project?.source === 'git'"> Deployed from Git: commit and push from the shell, then redeploy the project.</template>
+          <template v-if="project?.type === 'shell'">
+            {{ project?.source === 'git' ? ' Cloned from GitHub: commit and push from the shell.' : ' This shell has no deployment: use “Deploy a folder” to put one of its apps online.' }}
+          </template>
+          <template v-else-if="project?.source === 'git'"> Deployed from Git: commit and push from the shell, then redeploy the project.</template>
           <template v-else-if="workspace?.modified"> Changes not yet applied to the project.</template>
           <template v-else> Changes only go live when you apply them to the project.</template>
         </p>
