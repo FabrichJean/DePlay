@@ -108,8 +108,10 @@ model ShellTicket {
   tokenHash  String    @unique
   projectId  String
   ownerId    String
-  /// Jeton GitHub pour cloner un projet Git à la première ouverture ; effacé dès qu'il est lu
+  /// Jeton GitHub pour cloner un projet Git à la première ouverture, ou pour pousser pendant la session ; effacé de la base dès qu'il est lu
   cloneToken String?
+  /// Le jeton est mis à disposition dans le shell (git push), à la demande de l'utilisateur
+  gitPush    Boolean   @default(false)
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
