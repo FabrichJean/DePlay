@@ -49,6 +49,8 @@ const MAX_MS = Number(process.env.SHELL_MAX_MINUTES ?? 120) * 60 * 1000
 const MAX_SESSIONS = Number(process.env.SHELL_MAX_SESSIONS ?? 4)
 // Un shell peut remplir le disque (node_modules, téléchargements) : au-delà de cette taille (dossier de travail + dossier personnel), la session est coupée
 const MAX_BYTES = Number(process.env.SHELL_MAX_MB ?? 2048) * 1024 * 1024
+// Un seul fichier ne peut pas dépasser cette taille (ulimit fsize du conteneur)
+const MAX_FILE_BYTES = Number(process.env.SHELL_MAX_FILE_MB ?? 1024) * 1024 * 1024
 const SEED_TIMEOUT_MS = 10 * 60 * 1000
 
 const SANDBOX_UID = process.getuid && process.getuid() !== 0 ? process.getuid() : 10001
@@ -199,6 +201,7 @@ async function writeRcfile(home, project) {
     "printf '\\033[2mNo inbound ports are exposed. Closing the tab ends the session.\\033[0m\\n'",
   ]
   // Chaque onglet a son propre environnement : l'accès GitHub est annoncé seulement dans ceux qui l'ont
+  lines.push("[ -n \"$DEPLAY_ENV_LOADED\" ] && printf '\\033[2mThe project environment variables are loaded in this tab (secrets: run only code you trust).\\033[0m\\n'")
   lines.push("[ -n \"$GIT_CONFIG_COUNT\" ] && printf '\\033[2mGitHub access is on in this tab: git push works with your GitHub account.\\033[0m\\n'")
   if (project.source === 'git') {
     lines.push(`git config --global user.email >/dev/null 2>&1 || printf '\\033[2mBefore committing, set your identity: git config --global user.name "Your Name" && git config --global user.email "you@example.com"\\033[0m\\n'`)
@@ -254,13 +257,14 @@ async function startSession(project, ticket, say) {
 
     if (ISOLATION === 'docker') {
       await docker(['rm', '-f', name])
-      const env = { ...(RUNTIMES[project.runtime]?.env ?? {}), ...projectEnvironment(project.envVars) }
+      // Seules les variables du runtime vivent dans le conteneur ; celles du projet (secrets) sont chargées par onglet, sur demande
+      const env = { ...(RUNTIMES[project.runtime]?.env ?? {}) }
       // Le conteneur ne fait qu'attendre : chaque onglet y lance son propre bash. La boucle de bash (PID 1) récupère les processus orphelins.
       const started = await docker([
         'run', '-d', '--rm', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
         '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work',
         '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
-        '--stop-timeout', '2', '--entrypoint', 'bash', imageOf(project), '-c', 'trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done',
+        '--ulimit', `fsize=${MAX_FILE_BYTES}:${MAX_FILE_BYTES}`, '--stop-timeout', '2', '--entrypoint', 'bash', imageOf(project), '-c', 'trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done',
       ], env, 120_000)
       if (started.code !== 0) throw new Error(`could not start the container: ${started.err.trim().split('\n').slice(-1)[0]}`)
     }
@@ -283,9 +287,13 @@ async function startSession(project, ticket, say) {
     if (Date.now() - started > MAX_MS) endSession(session, 'Maximum session length reached.')
     utimes(lockOf(project), new Date(), new Date()).catch(() => {})
   }, 15_000))
+  let measuring = false
   session.timers.push(setInterval(async () => {
-    if ((await directoryBytes(dir, home)) > MAX_BYTES) endSession(session, `Storage limit reached (${Math.round(MAX_BYTES / 1024 / 1024)} MB for the workspace and home): session closed. Delete files, then reopen.`)
-  }, 30_000))
+    if (measuring) return
+    measuring = true
+    const size = await directoryBytes(dir, home).finally(() => { measuring = false })
+    if (size > MAX_BYTES) endSession(session, `Storage limit reached (${Math.round(MAX_BYTES / 1024 / 1024)} MB for the workspace and home): session closed. Delete files, then reopen.`)
+  }, 10_000))
   return session
 }
 
@@ -316,7 +324,10 @@ function addTab(session, ws, ticket, size) {
   if (session.ended) throw refusal(4409, 'The session just ended. Open the shell again.')
   if (session.tabs.size >= MAX_TABS) throw refusal(4430, `A session has at most ${MAX_TABS} tabs.`)
   const { project } = session
-  const env = { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' }
+  const env = {}
+  // À la demande de l'utilisateur seulement : les variables d'environnement du projet (elles contiennent des secrets)
+  if (ticket.projectEnv) Object.assign(env, projectEnvironment(project.envVars), { DEPLAY_ENV_LOADED: '1' })
+  Object.assign(env, { TERM: 'xterm-256color', COLORTERM: 'truecolor', LANG: 'C.UTF-8' })
   // À la demande de l'utilisateur seulement : son jeton GitHub vit dans l'environnement de cet onglet (rien n'est écrit sur disque)
   if (ticket.gitPush && ticket.cloneToken) Object.assign(env, gitAuthEnv(ticket.cloneToken))
 
@@ -332,7 +343,7 @@ function addTab(session, ws, ticket, size) {
     cwd = process.cwd()
   } else {
     command = ['bash', '--rcfile', join(session.home, '.deplay-bashrc'), '-i']
-    spawnEnv = { ...dockerEnv(projectEnvironment(project.envVars)), ...dockerEnv(env), HOME: session.home, BASH_SILENCE_DEPRECATION_WARNING: '1' }
+    spawnEnv = { ...dockerEnv(env), HOME: session.home, BASH_SILENCE_DEPRECATION_WARNING: '1' }
     cwd = session.dir
   }
 
@@ -433,7 +444,59 @@ async function resetWorkspace(ws, project) {
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 
-wss.on('connection', (ws) => {
+// ───────────── limites par adresse IP ─────────────
+// nginx est le seul à parler à ce serveur (127.0.0.1) : l'adresse du visiteur vient de X-Real-IP
+const IP_CONNECTIONS_PER_MINUTE = Number(process.env.SHELL_IP_RATE ?? 30)
+const IP_MAX_OPEN = Number(process.env.SHELL_IP_OPEN ?? 15)
+const IP_MAX_FAILURES = 10
+const IP_BAN_MS = 5 * 60 * 1000
+const ipState = new Map() // ip -> { hits: number[], open: number, failures: number[], bannedUntil: number }
+
+function ipOf(req) {
+  const forwarded = req.headers['x-real-ip']
+  const direct = req.socket.remoteAddress ?? ''
+  const fromProxy = direct === '127.0.0.1' || direct === '::1' || direct === '::ffff:127.0.0.1'
+  return String(fromProxy && typeof forwarded === 'string' && forwarded ? forwarded : direct).slice(0, 64)
+}
+
+function stateOf(ip) {
+  let state = ipState.get(ip)
+  if (!state) { state = { hits: [], open: 0, failures: [], bannedUntil: 0 }; ipState.set(ip, state) }
+  return state
+}
+
+// Faux billets répétés : l'adresse est bloquée quelques minutes
+function recordFailure(ip) {
+  const state = stateOf(ip)
+  const now = Date.now()
+  state.failures = state.failures.filter((time) => now - time < 60_000)
+  state.failures.push(now)
+  if (state.failures.length >= IP_MAX_FAILURES) {
+    state.bannedUntil = now + IP_BAN_MS
+    log(`audit: ${ip} blocked for ${IP_BAN_MS / 60000} min after repeated invalid tickets`)
+  }
+}
+
+function admit(ip) {
+  const state = stateOf(ip)
+  const now = Date.now()
+  if (state.bannedUntil > now) return false
+  state.hits = state.hits.filter((time) => now - time < 60_000)
+  if (state.hits.length >= IP_CONNECTIONS_PER_MINUTE || state.open >= IP_MAX_OPEN) return false
+  state.hits.push(now)
+  state.open++
+  return true
+}
+
+setInterval(() => {
+  const now = Date.now()
+  for (const [ip, state] of ipState) {
+    if (state.open === 0 && state.bannedUntil < now && state.hits.every((time) => now - time > 60_000)) ipState.delete(ip)
+  }
+}, 5 * 60_000).unref()
+
+wss.on('connection', (ws, req) => {
+  const ip = ipOf(req)
   let tab = null
   let authenticating = false
   const authTimer = setTimeout(() => ws.close(4401, 'authentication timeout'), 8000)
@@ -461,12 +524,13 @@ wss.on('connection', (ws) => {
     clearTimeout(authTimer)
     try {
       const ticket = await consumeTicket(message.ticket)
-      if (!ticket) { ws.close(4401, 'invalid or expired ticket'); return }
+      if (!ticket) { recordFailure(ip); log(`audit: refused ticket from ${ip}`); ws.close(4401, 'invalid or expired ticket'); return }
       // Le billet ne suffit pas : le projet doit exister et appartenir encore à ce compte
       const project = await prisma.project.findUnique({ where: { id: ticket.projectId } })
       if (!project || project.ownerId !== ticket.ownerId) { ws.close(4404, 'project not found'); return }
 
       if (message.mode === 'reset') {
+        log(`audit: workspace reset project=${project.name} owner=${ticket.ownerId} ip=${ip}`)
         await resetWorkspace(ws, project)
         ws.close(1000, 'reset')
         return
@@ -482,6 +546,7 @@ wss.on('connection', (ws) => {
         return
       }
       tab = addTab(session, ws, ticket, size)
+      log(`audit: tab opened project=${project.name} owner=${ticket.ownerId} ip=${ip} tabs=${session.tabs.size} gitPush=${Boolean(ticket.gitPush && ticket.cloneToken)} projectEnv=${Boolean(ticket.projectEnv)}`)
     } catch (error) {
       if (error.closeCode) {
         send(ws, { t: 'msg', text: error.text })
@@ -516,6 +581,13 @@ server.on('upgrade', (req, socket, head) => {
     socket.destroy()
     return
   }
+  const ip = ipOf(req)
+  if (!admit(ip)) {
+    socket.write('HTTP/1.1 429 Too Many Requests\r\nRetry-After: 60\r\n\r\n')
+    socket.destroy()
+    return
+  }
+  socket.once('close', () => { stateOf(ip).open = Math.max(0, stateOf(ip).open - 1) })
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req))
 })
 
@@ -540,7 +612,15 @@ async function shutdown() {
 process.on('SIGTERM', shutdown)
 process.on('SIGINT', shutdown)
 
+// Un billet jamais utilisé ne doit pas garder un jeton GitHub en base
+async function sweepTickets() {
+  await prisma.shellTicket.updateMany({ where: { cloneToken: { not: null }, expiresAt: { lt: new Date() } }, data: { cloneToken: null } }).catch(() => {})
+  await prisma.shellTicket.deleteMany({ where: { expiresAt: { lt: new Date(Date.now() - 60 * 60 * 1000) } } }).catch(() => {})
+}
+setInterval(sweepTickets, 5 * 60_000).unref()
+
 await mkdir(HOMES_DIR, { recursive: true })
+await sweepTickets()
 await cleanupLeftovers()
 server.listen(PORT, HOST, () => {
   log(`Shell server on ${HOST}:${PORT} · isolation: ${ISOLATION} · workspaces: ${WORKSPACES_DIR}`)
