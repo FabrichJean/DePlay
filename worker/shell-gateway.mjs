@@ -57,6 +57,8 @@ const MAX_FILE_BYTES = Number(process.env.SHELL_MAX_FILE_MB ?? 1024) * 1024 * 10
 const PREVIEW_HTTP_PORT = Number(process.env.SHELL_PREVIEW_PORT ?? 3300)
 const PREVIEW_DOMAIN = process.env.SHELL_PREVIEW_DOMAIN ?? 'fabrich.site'
 const PREVIEW_PORTS = (process.env.SHELL_PREVIEW_PORTS ?? '3000,3001,4000,4200,4321,5000,5173,8000,8080,8888').split(',').map((value) => Number(value.trim())).filter((port) => port > 1023 && port < 65536)
+// SHELL_PREVIEW_ALLOW_NO_WARNING=0 : la page d'avertissement est toujours affichée, personne ne peut la désactiver
+const ALLOW_NO_WARNING = process.env.SHELL_PREVIEW_ALLOW_NO_WARNING !== '0'
 const MAX_LINKS_PER_SESSION = Number(process.env.SHELL_MAX_LINKS ?? 3)
 const PREVIEW_HOST_RANGE = { min: 20000, max: 20990 }
 const SEED_TIMEOUT_MS = 10 * 60 * 1000
@@ -394,7 +396,7 @@ function addTab(session, ws, ticket, size) {
   child.stderr.on('data', () => {})
   child.on('exit', (code) => closeTab(tab, code ?? 0))
 
-  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size, previewPorts: PREVIEW_PORTS, links: preview.list(session).map(preview.publicView) })
+  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size, previewPorts: PREVIEW_PORTS, canSkipWarning: ALLOW_NO_WARNING, links: preview.list(session).map(preview.publicView) })
   return tab
 }
 
@@ -473,15 +475,16 @@ function broadcastLinks(session) {
 }
 
 // Crée un lien pour un port de la session : renvoie { link } ou { error }
-function createPreviewLink(session, port, ip) {
+function createPreviewLink(session, port, ip, warning = true) {
+  if (!warning && !ALLOW_NO_WARNING) return { error: 'Links without the warning page are turned off on this server.' }
   if (!PREVIEW_PORTS.includes(port)) return { error: `Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.` }
   if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return { error: `At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.` }
   if (preview.list(session).some((link) => link.port === port)) return { error: `Port ${port} is already shared.` }
   // En mode « none » (développement), le serveur de l'utilisateur écoute directement sur la machine
   const hostPort = ISOLATION === 'docker' ? session.hostPorts.get(port) : port
   if (!hostPort) return { error: 'Public links are not available for this session.' }
-  const link = preview.create(session, port, hostPort)
-  log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug}`)
+  const link = preview.create(session, port, hostPort, { warning })
+  log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug} warning=${warning ? 'on' : 'OFF'}`)
   return { link }
 }
 
@@ -498,8 +501,8 @@ function stopPreviewLinks(session, selector) {
   return count
 }
 
-function shareLink(tab, port, ip) {
-  const result = createPreviewLink(tab.session, port, ip)
+function shareLink(tab, port, ip, warning) {
+  const result = createPreviewLink(tab.session, port, ip, warning)
   if (result.error) send(tab.ws, { t: 'share-error', text: result.error })
   else broadcastLinks(tab.session)
 }
@@ -576,7 +579,7 @@ wss.on('connection', (ws, req) => {
         const control = tab.child.stdio[3]
         if (control?.writable) control.write(`${cols} ${rows}\n`)
       } else if (message.t === 'share') {
-        shareLink(tab, Number(message.port), ip)
+        shareLink(tab, Number(message.port), ip, message.warning !== false)
       } else if (message.t === 'unshare' && typeof message.slug === 'string') {
         if (stopPreviewLinks(tab.session, message.slug)) broadcastLinks(tab.session)
       }
@@ -609,7 +612,7 @@ wss.on('connection', (ws, req) => {
         }
         let created = null
         if (message.op === 'create') {
-          const result = createPreviewLink(session, Number(message.port), ip)
+          const result = createPreviewLink(session, Number(message.port), ip, message.warning !== false)
           if (result.error) { finish({ t: 'share-error', text: result.error }); return }
           created = result.link.slug
         } else if (message.op === 'stop') {
