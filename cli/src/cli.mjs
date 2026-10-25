@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util'
 import { ApiError, createClient } from './api.mjs'
 import { DEFAULT_API, clearConfig, loadConfig, saveConfig } from './config.mjs'
 import { deploy } from './deploy.mjs'
-import { shell } from './shell.mjs'
+import { share, shell } from './shell.mjs'
 import { ask, c, formatBytes, interactive, log, ok } from './ui.mjs'
 
 const HELP = `
@@ -13,6 +13,7 @@ const HELP = `
     deplay login --token <token>   Save a token created in Settings → CLI tokens
     deplay deploy [folder]         Deploy a folder (default: current folder)
     deplay shell [project]         Open a terminal on a project's workspace (token with shell access)
+    deplay share [project] <port>  Public link for a server running in your shell (--list, --stop <port|all>)
     deplay whoami                  Show the account linked to the token
     deplay logout                  Forget the saved token
 
@@ -43,6 +44,8 @@ const OPTIONS = {
   'install-command': { type: 'string' },
   'output-dir': { type: 'string' },
   new: { type: 'boolean' },
+  list: { type: 'boolean' },
+  stop: { type: 'string' },
   'no-wait': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
   help: { type: 'boolean', short: 'h' },
@@ -85,6 +88,8 @@ export async function main(argv) {
       return whoami(config)
     case 'deploy':
       return deploy(rest[0], flags, config)
+    case 'share':
+      return share(rest, flags, config)
     case 'shell':
       process.exitCode = await shell(rest[0], flags, config)
       return
