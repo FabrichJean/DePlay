@@ -27,6 +27,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(project, userId)
+  if (project.type === 'bucket') {
+    throw createError({ statusCode: 400, statusMessage: 'A bucket has no shell. Manage its files from the Buckets page.' })
+  }
 
   const recent = await prisma.shellTicket.count({ where: { ownerId: userId, createdAt: { gt: new Date(Date.now() - 60 * 1000) } } })
   if (recent >= MAX_TICKETS_PER_MINUTE) {

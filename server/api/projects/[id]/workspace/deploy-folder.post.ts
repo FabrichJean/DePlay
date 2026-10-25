@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(source, userId)
+  if (source.type === 'bucket') throw createError({ statusCode: 400, statusMessage: 'A bucket has no workspace.' })
   if (!(await workspaceExists(source.id))) {
     throw createError({ statusCode: 404, statusMessage: 'There is no workspace for this project yet. Open the shell first.' })
   }
