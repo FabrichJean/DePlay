@@ -100,3 +100,17 @@ model ApiToken {
 
   @@index([userId])
 }
+
+// Billet d'ouverture du shell d'un projet : l'application le crée (session Clerk), le serveur de shell le consomme.
+// Seul le condensat SHA-256 du billet est stocké ; il vaut une minute et ne sert qu'une fois.
+model ShellTicket {
+  id         String    @id @default(cuid())
+  tokenHash  String    @unique
+  projectId  String
+  ownerId    String
+  /// Jeton GitHub pour cloner un projet Git à la première ouverture ; effacé dès qu'il est lu
+  cloneToken String?
+  expiresAt  DateTime
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+}
