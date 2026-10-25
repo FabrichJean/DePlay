@@ -13,7 +13,7 @@ const HELP = `
     deplay login --token <token>   Save a token created in Settings → CLI tokens
     deplay deploy [folder]         Deploy a folder (default: current folder)
     deplay shell [project]         Open a terminal on a project's workspace (token with shell access)
-    deplay share [project] <port>  Public link for a server running in your shell (--list, --stop <port|all>, --no-warning)
+    deplay share [project] <port>  Public link for a server running in your shell (--name, --ttl, --no-warning, --list, --stop)
     deplay whoami                  Show the account linked to the token
     deplay logout                  Forget the saved token
 
@@ -46,6 +46,7 @@ const OPTIONS = {
   new: { type: 'boolean' },
   list: { type: 'boolean' },
   'no-warning': { type: 'boolean' },
+  ttl: { type: 'string' },
   stop: { type: 'string' },
   'no-wait': { type: 'boolean' },
   yes: { type: 'boolean', short: 'y' },
