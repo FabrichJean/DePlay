@@ -14,11 +14,12 @@ function shellUrl(event: Parameters<typeof getRequestURL>[0]): string {
 }
 
 // Ouvre une session de shell : renvoie un billet à usage unique que le navigateur présente au serveur de shell.
-// Réservé à la session Clerk (un jeton CLI n'ouvre jamais de shell) et au propriétaire du projet.
+// Réservé au propriétaire du projet, depuis sa session Clerk ou un jeton CLI qui a l'accès au shell.
+// Un jeton CLI n'obtient jamais le jeton GitHub ni les variables du projet dans le shell : ces accès sont réservés au navigateur.
 // Corps facultatif { projectEnv: true } : charge les variables d'environnement du projet dans l'onglet (elles contiennent des secrets : désactivé par défaut).
 // Corps facultatif { gitPush: true } (projets Git) : le jeton GitHub de l'utilisateur est alors disponible dans le shell, pour cette session seulement.
 export default defineEventHandler(async (event) => {
-  const { userId } = requireSessionUser(event)
+  const { userId, viaToken } = requireShellUser(event)
 
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
@@ -33,7 +34,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const body = await readBody<{ gitPush?: boolean, projectEnv?: boolean }>(event).catch(() => null)
-  const wantsPush = project.source === 'git' && body?.gitPush === true
+  const wantsPush = project.source === 'git' && body?.gitPush === true && !viaToken
 
   // Projet Git : le jeton GitHub sert à cloner à la première ouverture, et à pousser si l'utilisateur l'a demandé
   let githubAccess: string | null = null
@@ -59,7 +60,8 @@ export default defineEventHandler(async (event) => {
       ownerId: userId,
       cloneToken: githubAccess,
       gitPush,
-      projectEnv: body?.projectEnv === true && project.type !== 'shell',
+      projectEnv: body?.projectEnv === true && project.type !== 'shell' && !viaToken,
+      viaToken,
       expiresAt: new Date(Date.now() + TICKET_TTL_MS),
     },
   })
