@@ -27,6 +27,10 @@ export default defineNuxtConfig({
   // Côté serveur uniquement. Surchargé par NUXT_PROJECTS_STORAGE_DIR (voir .env)
   runtimeConfig: {
     projectsStorageDir: './storage/projects',
+    // Dossiers de travail du shell (un par projet) ; surchargé par NUXT_SHELL_WORKSPACES_DIR
+    shellWorkspacesDir: '',
+    // Adresse WebSocket du serveur de shell vue du navigateur ; vide = déduite de la requête. NUXT_SHELL_PUBLIC_URL
+    shellPublicUrl: '',
   },
 
   app: {
