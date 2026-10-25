@@ -2,6 +2,7 @@
   "node": {
     "label": "Node.js",
     "image": "docker.io/library/node:22-slim",
+    "shellImage": "localhost/deplay-shell:node22",
     "installCommand": "npm install",
     "startCommand": "node server.js",
     "startPlaceholder": "node server.js"
@@ -9,6 +10,7 @@
   "python": {
     "label": "Python",
     "image": "localhost/deplay-python:3.12-ffmpeg",
+    "shellImage": "localhost/deplay-shell:python3.12",
     "installCommand": "pip install -r requirements.txt",
     "startCommand": "python -m uvicorn main:app --host 0.0.0.0 --port $PORT",
     "startPlaceholder": "python -m uvicorn main:app --host 0.0.0.0 --port $PORT",
