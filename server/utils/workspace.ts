@@ -1,5 +1,5 @@
 import { dirname, join, resolve } from 'node:path'
-import { stat } from 'node:fs/promises'
+import { rm, stat, writeFile } from 'node:fs/promises'
 
 // Dossiers de travail du shell : un dossier par projet, conservé entre les sessions.
 // Le serveur de shell (worker/shell-gateway.mjs) les crée et les remplit ; l'application les lit.
@@ -28,4 +28,26 @@ export async function workspaceInUse(projectId: string): Promise<boolean> {
 export async function workspaceExists(projectId: string): Promise<boolean> {
   const info = await stat(workspaceDir(projectId)).catch(() => null)
   return Boolean(info?.isDirectory())
+}
+
+// Marqueur posé par l'application pendant qu'elle lit ou réécrit le dossier de travail (appliquer, récupérer) :
+// le serveur de shell refuse d'ouvrir une session tant qu'il existe, pour qu'un shell ne puisse pas modifier le dossier en même temps.
+const MARKER_MAX_AGE_MS = 10 * 60 * 1000
+
+export async function withExclusiveWorkspace<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+  const marker = join(workspacesRoot(), `${projectId}.sync-lock`)
+  const existing = await stat(marker).catch(() => null)
+  if (existing && Date.now() - existing.mtimeMs < MARKER_MAX_AGE_MS) {
+    throw createError({ statusCode: 409, statusMessage: 'The workspace is being synchronised. Try again in a moment.' })
+  }
+  await writeFile(marker, String(process.pid))
+  try {
+    // Le marqueur est posé avant cette vérification, le serveur de shell pose son verrou avant la sienne : l'un des deux voit l'autre
+    if (await workspaceInUse(projectId)) {
+      throw createError({ statusCode: 409, statusMessage: 'Close the shell before changing the workspace.' })
+    }
+    return await work()
+  } finally {
+    await rm(marker, { force: true })
+  }
 }
