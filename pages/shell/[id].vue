@@ -29,12 +29,33 @@ const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceI
 })
 
 // Liens publics d'aperçu d'un serveur lancé dans le shell (créés et fermés par le serveur de shell, via le WebSocket)
-interface PreviewLink { slug: string, port: number, url: string, createdAt: number, warning: boolean }
+interface PreviewLink { slug: string, port: number, url: string, createdAt: number, warning: boolean, expiresAt: number | null }
+interface LinkCheck {
+  port: number
+  name: string
+  portOk: boolean
+  portError: string | null
+  nameOk: boolean
+  nameError: string | null
+  url: string | null
+  probe: { listening: boolean, status?: number, error?: string }
+  ttlOk: boolean
+  full: boolean
+  alreadyShared: boolean
+}
 const previewPorts = ref<number[]>([])
 const links = ref<PreviewLink[]>([])
 const sharePort = ref(3000)
 const skipWarning = ref(false)
 const canSkipWarning = ref(true)
+const linkName = ref('')
+const linkTtl = ref<'session' | number>('session')
+const linkTtls = ref<number[]>([])
+const previewDomain = ref('fabrich.site')
+// Vérification avant création : nom libre, port partageable, serveur qui répond (demandée au serveur de shell, avec un petit délai de frappe)
+const check = ref<LinkCheck | null>(null)
+const checking = ref(false)
+let checkTimer: ReturnType<typeof setTimeout> | undefined
 const shareError = ref('')
 const copiedLink = ref('')
 
@@ -152,13 +173,15 @@ async function connectTab(tabId: number) {
       rt.term.write(new Uint8Array(event.data as ArrayBuffer))
       return
     }
-    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean, previewPorts?: number[], links?: PreviewLink[], canSkipWarning?: boolean }
+    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number, session?: boolean, previewPorts?: number[], links?: PreviewLink[], canSkipWarning?: boolean, linkTtls?: number[], previewDomain?: string } & Partial<LinkCheck>
     if (message.t === 'msg') rt.term.writeln(`\x1b[2m${message.text}\x1b[0m`)
     else if (message.t === 'ready') {
       setState(tab, 'ready')
       limits.value = { idle: message.idleMinutes ?? 0, max: message.maxMinutes ?? 0 }
       previewPorts.value = message.previewPorts ?? []
       canSkipWarning.value = message.canSkipWarning !== false
+      linkTtls.value = message.linkTtls ?? []
+      previewDomain.value = message.previewDomain ?? 'fabrich.site'
       links.value = message.links ?? []
       if (previewPorts.value.length && !previewPorts.value.includes(sharePort.value)) sharePort.value = previewPorts.value[0]
       if (activeId.value === tabId) rt.term.focus()
@@ -166,6 +189,13 @@ async function connectTab(tabId: number) {
     } else if (message.t === 'links') {
       links.value = message.links ?? []
       shareError.value = ''
+    } else if (message.t === 'check-result') {
+      // Une réponse en retard (le formulaire a changé entre-temps) est ignorée
+      const answer = message as unknown as LinkCheck
+      if (answer.port === sharePort.value && answer.name === linkName.value.trim().toLowerCase()) {
+        check.value = answer
+        checking.value = false
+      }
     } else if (message.t === 'share-error') {
       shareError.value = message.text ?? 'Could not create the link.'
     } else if (message.t === 'exit') {
@@ -257,9 +287,48 @@ function sendControl(message: Record<string, unknown>) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
 }
 
+function linkRequest() {
+  return {
+    port: sharePort.value,
+    name: linkName.value.trim().toLowerCase(),
+    ttl: linkTtl.value,
+    warning: !(skipWarning.value && canSkipWarning.value),
+  }
+}
+
+function runCheck() {
+  checking.value = true
+  sendControl({ t: 'check', ...linkRequest() })
+}
+
+// Chaque changement du formulaire relance la vérification
+watch([sharePort, linkName, linkTtl], () => {
+  check.value = null
+  clearTimeout(checkTimer)
+  checkTimer = setTimeout(runCheck, 350)
+})
+watch(() => activeTab.value?.state, (state) => {
+  if (state === 'ready' && previewPorts.value.length) setTimeout(runCheck, 300)
+})
+
+const finalUrl = computed(() => check.value?.url ?? (linkName.value.trim() ? `https://${linkName.value.trim().toLowerCase()}.${previewDomain.value}` : `https://sh-<random>.${previewDomain.value}`))
+const canCreate = computed(() => Boolean(check.value && check.value.portOk && check.value.nameOk && check.value.ttlOk && !check.value.full && !check.value.alreadyShared))
+
 function createLink() {
+  if (!canCreate.value) return
   shareError.value = ''
-  sendControl({ t: 'share', port: sharePort.value, warning: !(skipWarning.value && canSkipWarning.value) })
+  sendControl({ t: 'share', ...linkRequest() })
+  linkName.value = ''
+}
+
+function ttlLabel(minutes: number): string {
+  return minutes < 60 ? `${minutes} minutes` : minutes === 60 ? '1 hour' : `${minutes / 60} hours`
+}
+
+function expiresIn(link: PreviewLink): string {
+  if (!link.expiresAt) return 'until the shell closes'
+  const minutes = Math.max(1, Math.round((link.expiresAt - Date.now()) / 60000))
+  return `${minutes} min left`
 }
 
 async function copyLink(link: PreviewLink) {
@@ -556,29 +625,70 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
           <h2>Public links</h2>
           <p>
             Put a server started in this shell online at a temporary https address. Your server must listen on <code>0.0.0.0</code> (not only localhost)
-            on one of: {{ previewPorts.join(', ') }}. A link works while this shell stays open ({{ limits?.max }} min at most) and visitors first see a warning page.
+            on one of: {{ previewPorts.join(', ') }}. A link works while this shell stays open ({{ limits?.max }} min at most) and visitors first see a warning page (unless you turn it off for that link).
           </p>
         </div>
-        <form class="share-form" @submit.prevent="createLink">
-          <label v-if="canSkipWarning" class="share-skip" title="Visitors will see your page straight away, without being warned that it is an unreviewed development server">
-            <input v-model="skipWarning" type="checkbox">
-            <span>No warning page</span>
-          </label>
-          <select v-model="sharePort" aria-label="Port to share">
-            <option v-for="port in previewPorts" :key="port" :value="port">Port {{ port }}</option>
-          </select>
-          <button type="submit" class="btn btn-small btn-primary" :disabled="activeTab?.state !== 'ready'">
-            <AppIcon name="link" :size="13" />
-            Create public link
-          </button>
-        </form>
       </div>
+      <form class="share-form" @submit.prevent="createLink">
+        <div class="share-fields">
+          <label class="field-inline">
+            <span>Port</span>
+            <select v-model="sharePort" aria-label="Port to share">
+              <option v-for="port in previewPorts" :key="port" :value="port">{{ port }}</option>
+            </select>
+          </label>
+          <label class="field-inline grow">
+            <span>Address</span>
+            <span class="name-input">
+              <span class="affix">https://</span>
+              <input v-model="linkName" type="text" maxlength="40" placeholder="my-demo (or leave empty for a random address)" autocomplete="off" spellcheck="false" aria-label="Link name">
+              <span class="affix">.{{ previewDomain }}</span>
+            </span>
+          </label>
+          <label class="field-inline">
+            <span>Lasts</span>
+            <select v-model="linkTtl" aria-label="Link duration">
+              <option value="session">Until the shell closes</option>
+              <option v-for="minutes in linkTtls" :key="minutes" :value="minutes">{{ ttlLabel(minutes) }}</option>
+            </select>
+          </label>
+        </div>
+        <label v-if="canSkipWarning" class="share-skip" title="Visitors will see your page straight away, without being warned that it is an unreviewed development server">
+          <input v-model="skipWarning" type="checkbox">
+          <span>No warning page for visitors</span>
+        </label>
+
+        <ul class="checks" aria-live="polite">
+          <li v-if="checking && !check" class="is-wait">Checking…</li>
+          <template v-if="check">
+            <li :class="check.nameOk ? 'is-ok' : 'is-bad'">{{ check.nameOk ? (check.name ? `${check.url} is available` : 'A random address will be used') : check.nameError }}</li>
+            <li v-if="!check.portOk" class="is-bad">{{ check.portError }}</li>
+            <li v-else-if="check.alreadyShared" class="is-bad">Port {{ check.port }} is already shared. Stop its link first.</li>
+            <li v-else-if="check.full" class="is-bad">The session already has its maximum number of links. Stop one first.</li>
+            <li v-else-if="check.probe.listening" class="is-ok">Your server answers on port {{ check.port }} (HTTP {{ check.probe.status }})</li>
+            <li v-else class="is-warn">Nothing answers on port {{ check.port }} yet. Start your server on 0.0.0.0:{{ check.port }}: the link will show an error until then.</li>
+          </template>
+        </ul>
+
+        <div class="share-confirm">
+          <p class="share-summary">
+            <strong>{{ finalUrl }}</strong>
+            · {{ linkTtl === 'session' ? 'lasts while the shell is open' : `lasts ${ttlLabel(Number(linkTtl))}` }}
+            · warning page {{ skipWarning && canSkipWarning ? 'off' : 'on' }}
+          </p>
+          <button type="submit" class="btn btn-small btn-primary" :disabled="!canCreate || activeTab?.state !== 'ready'">
+            <AppIcon name="link" :size="13" />
+            {{ check && !check.probe.listening ? 'Create anyway' : 'Create public link' }}
+          </button>
+        </div>
+      </form>
       <p v-if="shareError" class="warn">{{ shareError }}</p>
       <ul v-if="links.length" class="link-list">
         <li v-for="link in links" :key="link.slug">
           <span class="link-port">:{{ link.port }}</span>
           <a :href="link.url" target="_blank" rel="noopener noreferrer" class="link-url">{{ link.url }}</a>
           <span v-if="!link.warning" class="link-flag">no warning</span>
+          <span class="link-expiry">{{ expiresIn(link) }}</span>
           <button type="button" class="btn btn-small" @click="copyLink(link)">{{ copiedLink === link.slug ? 'Copied' : 'Copy' }}</button>
           <button type="button" class="btn btn-small" @click="sendControl({ t: 'unshare', slug: link.slug })">Stop</button>
         </li>
@@ -1019,9 +1129,130 @@ h2 {
 
 .share-form {
   display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.share-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.field-inline {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.field-inline.grow {
+  flex: 1;
+  min-width: 260px;
+}
+
+.name-input {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  height: 34px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.name-input input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 4px;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.affix {
+  padding: 0 8px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.checks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.checks li::before {
+  display: inline-block;
+  width: 18px;
+}
+
+.checks .is-ok {
+  color: var(--ok);
+}
+
+.checks .is-ok::before {
+  content: '✓';
+}
+
+.checks .is-bad {
+  color: #f87171;
+}
+
+.checks .is-bad::before {
+  content: '✕';
+}
+
+.checks .is-warn {
+  color: var(--warn);
+}
+
+.checks .is-warn::before {
+  content: '!';
+}
+
+.checks .is-wait {
+  color: var(--muted);
+}
+
+.share-confirm {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.share-summary {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.share-summary strong {
+  font-family: var(--mono);
+  font-weight: 500;
+  color: var(--text);
+}
+
+.link-expiry {
+  font-size: 11.5px;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .share-skip {
