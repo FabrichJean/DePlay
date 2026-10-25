@@ -77,6 +77,10 @@ window.DEPLAY_I18N = {
     'why.title': 'Publishing shouldn’t feel like a second job.',
     'why.text': 'You didn’t start a project to configure servers, certificates and nginx. Give Deplay your code and get a public address.',
     'why.cta': 'Create an account',
+    'film.tag': 'The film',
+    'film.title': 'Two minutes to see the whole idea.',
+    'film.text': 'The thesis, the flow, the console and the command line, in one film.',
+    'film.note': 'The interface and terminal shown are simplified illustrations.',
     'why.card': 'How Deplay keeps it simple',
     'why.l1': 'Import a GitHub repository or upload a folder.',
     'why.l2': 'Every build runs in an isolated container.',
@@ -268,6 +272,10 @@ window.DEPLAY_I18N = {
     'why.title': 'Publier ne devrait pas être un second métier.',
     'why.text': 'Vous n’avez pas lancé un projet pour configurer des serveurs, des certificats et nginx. Donnez votre code à Deplay et obtenez une adresse publique.',
     'why.cta': 'Créer un compte',
+    'film.tag': 'Le film',
+    'film.title': 'Deux minutes pour voir toute l’idée.',
+    'film.text': 'La thèse, le flux, la console et la ligne de commande, en un seul film.',
+    'film.note': 'L’interface et le terminal montrés sont des illustrations simplifiées.',
     'why.card': 'Comment Deplay simplifie tout',
     'why.l1': 'Importez un dépôt GitHub ou déposez un dossier.',
     'why.l2': 'Chaque build tourne dans un conteneur isolé.',
@@ -393,6 +401,24 @@ window.DEPLAY_I18N = {
   function getLang() {
     try { return localStorage.getItem(KEY) || 'en' } catch (e) { return 'en' }
   }
+  // Le film existe en français et en anglais : on change la source, en gardant la position si la lecture a commencé
+  function swapFilm(lang) {
+    var video = document.getElementById('film-video')
+    if (!video || video.getAttribute('data-lang') === lang) return
+    var at = video.currentTime
+    var playing = !video.paused
+    video.setAttribute('data-lang', lang)
+    video.poster = 'film/poster-' + lang + '.jpg'
+    video.src = 'film/deplay-film-' + lang + '.mp4'
+    if (at > 0) {
+      video.addEventListener('loadedmetadata', function restore() {
+        video.removeEventListener('loadedmetadata', restore)
+        video.currentTime = at
+        if (playing) video.play().catch(function () {})
+      })
+    }
+    video.load()
+  }
   function apply(lang) {
     var dict = window.DEPLAY_I18N[lang] || window.DEPLAY_I18N.en
     document.documentElement.lang = lang
@@ -409,6 +435,7 @@ window.DEPLAY_I18N = {
     })
     var flag = document.getElementById('langFlag')
     if (flag) flag.textContent = FLAGS[lang] || FLAGS.en
+    swapFilm(lang)
   }
   function setLang(lang) {
     try { localStorage.setItem(KEY, lang) } catch (e) {}
