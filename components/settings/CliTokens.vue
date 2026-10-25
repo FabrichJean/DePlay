@@ -5,11 +5,13 @@ interface CliToken {
   prefix: string
   createdAt: string
   lastUsedAt: string | null
+  allowShell: boolean
 }
 
 const { data: tokens, refresh } = await useFetch<CliToken[]>('/api/tokens', { key: 'cli-tokens', default: () => [] })
 
 const name = ref('')
+const allowShell = ref(false)
 const creating = ref(false)
 const error = ref('')
 // Jeton en clair, affiché une seule fois juste après sa création
@@ -24,9 +26,10 @@ async function createToken() {
   creating.value = true
   error.value = ''
   try {
-    const result = await $fetch<CliToken & { token: string }>('/api/tokens', { method: 'POST', body: { name: name.value } })
+    const result = await $fetch<CliToken & { token: string }>('/api/tokens', { method: 'POST', body: { name: name.value, allowShell: allowShell.value } })
     created.value = { name: result.name, token: result.token }
     name.value = ''
+    allowShell.value = false
     await refresh()
   } catch (err) {
     error.value = (err as { data?: { statusMessage?: string } }).data?.statusMessage || 'Could not create the token.'
@@ -85,13 +88,17 @@ function formatDate(value: string | null): string {
         {{ creating ? 'Creating…' : 'Create token' }}
       </button>
     </form>
+    <label class="shell-opt">
+      <input v-model="allowShell" type="checkbox">
+      <span>Allow this token to open project shells (<code>deplay shell</code>). It then lets whoever holds it run code in your workspaces.</span>
+    </label>
     <p v-if="error" class="error">{{ error }}</p>
 
     <ul v-if="tokens?.length" class="list">
       <li v-for="token in tokens" :key="token.id">
         <div class="meta">
           <p class="name">{{ token.name }}</p>
-          <p class="muted"><code>{{ token.prefix }}…</code> · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}</p>
+          <p class="muted"><code>{{ token.prefix }}…</code>{{ token.allowShell ? ' · shell access' : '' }} · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}</p>
         </div>
         <button type="button" class="btn small danger" @click="revoke(token.id)" @blur="confirmingId = ''">
           {{ confirmingId === token.id ? 'Confirm revoke' : 'Revoke' }}
@@ -248,5 +255,20 @@ code {
   .create {
     flex-direction: column;
   }
+}
+.shell-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.shell-opt input {
+  margin-top: 3px;
+  accent-color: var(--primary);
 }
 </style>
