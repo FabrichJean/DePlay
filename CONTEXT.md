@@ -134,6 +134,15 @@ Terminal dans la plateforme (`pages/shell/[id].vue`, xterm.js). Processus sépar
 - Limites : 1 session (un projet) par compte, 4 en tout, 15 min sans frappe, 2 h au plus, 2 Go (travail + personnel), coupure automatique. Verrou `storage/workspaces/<id>.session` pendant une session.
 - Non testé en local : le chemin Docker/podman réel (pas de démon sur le poste de développement). Testé avec un faux `docker` et en `SHELL_ISOLATION=none` (développement seulement, refusé en production).
 
+## 6 ter. Les buckets (`server/utils/bucket.ts`, `server/api/buckets/`, `pages/buckets/[id].vue`)
+
+Projet de type `bucket` : stockage de fichiers avec explorateur. Fichiers dans `storage/buckets/<id du projet>/` (`NUXT_BUCKETS_DIR`), jamais exécutés ni déployés. Détails et sécurité : `deploy/README.md` (section « Buckets »).
+
+- API (session Clerk ou jeton CLI, propriétaire) : `POST /api/buckets`, `GET [id]/info|list|search|file|zip|shares`, `PUT [id]/file?path=` (envoi en flux, fichier temporaire dans `.uploads/` puis renommage atomique, quota vérifié sous verrou par bucket), `POST [id]/ops` (mkdir, rename, move, copy, delete), `POST [id]/shares`, `DELETE [id]/shares/:id`. Lien public : `GET /s/:jeton` (`server/routes/s/[token].get.ts`, table `BucketShare`).
+- Comptabilité : `Project.sourceBytes` et `fileCount` tenus à jour à chaque modification (donc dans le quota du compte via `storageUsed`), recomptés depuis le disque au plus toutes les 10 minutes (`reconcileUsage`).
+- nginx : `proxy_cache off` est indispensable (aaPanel active `proxy_cache` pour tout nginx : sans cela Range et If-None-Match sont retirés des requêtes et les lecteurs vidéo, les reprises et les 304 cassent).
+- Tests : suite d'API de 109 contrôles et suite d'interface de 50 contrôles (Playwright, session Clerk de développement par jeton de connexion), scripts non versionnés ; à refaire en cas de gros changement.
+
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.
