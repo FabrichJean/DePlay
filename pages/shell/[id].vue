@@ -331,6 +331,79 @@ async function pull() {
   }
 }
 
+// « Deploy a folder » : un dossier du dossier de travail (un serveur lancé dans le shell, par exemple) devient un nouveau web service
+interface FolderOption {
+  path: string
+  runtime: 'node' | 'python'
+  suggestedName: string
+  startCommand: string
+  installCommand: string
+  buildCommand: string
+}
+const folderDialog = ref(false)
+const folderLoading = ref(false)
+const folderSubmitting = ref(false)
+const folderError = ref('')
+const folderOptions = ref<FolderOption[]>([])
+const folderForm = reactive({ path: '', name: '', runtime: 'node', startCommand: '', installCommand: '', buildCommand: '', copyEnv: true })
+
+function chooseFolder(path: string) {
+  const option = folderOptions.value.find((item) => item.path === path)
+  if (!option) return
+  folderForm.path = option.path
+  folderForm.name = option.suggestedName
+  folderForm.runtime = option.runtime
+  folderForm.startCommand = option.startCommand
+  folderForm.installCommand = option.installCommand
+  folderForm.buildCommand = option.buildCommand
+}
+
+async function openFolderDialog() {
+  folderDialog.value = true
+  folderError.value = ''
+  folderLoading.value = true
+  try {
+    const result = await $fetch<{ folders: FolderOption[] }>(`/api/projects/${id}/workspace/folders`)
+    folderOptions.value = result.folders
+    if (result.folders.length) chooseFolder(result.folders[0].path)
+    else folderError.value = 'No application folder found in the workspace (a folder with a package.json, a requirements.txt or a main.py).'
+  } catch (error) {
+    folderError.value = errorMessage(error, 'Could not read the workspace.')
+  } finally {
+    folderLoading.value = false
+  }
+}
+
+async function deployFolder() {
+  folderError.value = ''
+  folderSubmitting.value = true
+  const request = () => $fetch<{ id: string }>(`/api/projects/${id}/workspace/deploy-folder`, {
+    method: 'POST',
+    body: { folder: folderForm.path, name: folderForm.name, runtime: folderForm.runtime, startCommand: folderForm.startCommand, installCommand: folderForm.installCommand, buildCommand: folderForm.buildCommand, copyEnv: folderForm.copyEnv },
+  })
+  try {
+    let created: { id: string }
+    try {
+      created = await request()
+    } catch (error) {
+      // Les fichiers ne sont lus que shell fermé : on ne ferme les onglets qu'une fois le reste validé par le serveur
+      if ((error as { statusCode?: number }).statusCode !== 409 || !/Close the shell/.test(errorMessage(error, ''))) throw error
+      closeAllTabs()
+      created = await afterClosingShell(request) as { id: string }
+    }
+    await refreshNuxtData(['projects'])
+    await navigateTo(`/projects/${created.id}`)
+  } catch (error) {
+    folderError.value = errorMessage(error, 'Could not deploy this folder.')
+  } finally {
+    folderSubmitting.value = false
+  }
+}
+
+watch(confirming, (value) => {
+  if (value) nextTick(() => workspaceEl.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
+})
+
 function formatSize(bytes: number | null): string {
   if (bytes == null) return '—'
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
@@ -377,15 +450,21 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
       <div class="title-row">
         <h1>Shell</h1>
         <span class="state" :class="statusClass"><span class="dot" />{{ statusLabel }}</span>
-        <button
-          type="button"
-          class="btn btn-primary deploy"
-          :disabled="!!busy || !isSignedIn || (project?.source === 'upload' && !workspace?.exists)"
-          @click="startDeploy"
-        >
-          <AppIcon name="rocket" :size="14" />
-          {{ busy === 'apply' || busy === 'redeploy' ? 'Deploying…' : 'Deploy' }}
-        </button>
+        <div class="title-actions">
+          <button type="button" class="btn deploy" :disabled="!!busy || !isSignedIn || !workspace?.exists" @click="openFolderDialog">
+            <AppIcon name="folder" :size="14" />
+            Deploy a folder
+          </button>
+          <button
+            type="button"
+            class="btn btn-primary deploy"
+            :disabled="!!busy || !isSignedIn || (project?.source === 'upload' && !workspace?.exists)"
+            @click="startDeploy"
+          >
+            <AppIcon name="rocket" :size="14" />
+            {{ busy === 'apply' || busy === 'redeploy' ? 'Deploying…' : 'Deploy' }}
+          </button>
+        </div>
       </div>
       <p class="sub">
         A terminal on this project’s workspace, in an isolated container. Install packages, run builds, use git. Tabs share the same container, so a server started in one is visible from the others.
@@ -427,6 +506,54 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
         </button>
       </div>
     </section>
+
+    <div v-if="folderDialog" class="modal" @click.self="!folderSubmitting && (folderDialog = false)">
+      <form class="dialog" @submit.prevent="deployFolder">
+        <h2>Deploy a folder as a web service</h2>
+        <p class="hint">
+          Sends the folder’s files (without node_modules and .git) as a new project, then builds and starts it.
+          Your server must listen on the port in the <code>PORT</code> environment variable.
+        </p>
+        <p v-if="folderLoading" class="hint">Looking for applications in the workspace…</p>
+        <template v-else-if="folderOptions.length">
+          <label class="field">
+            <span>Folder</span>
+            <select :value="folderForm.path" @change="chooseFolder(($event.target as HTMLSelectElement).value)">
+              <option v-for="option in folderOptions" :key="option.path" :value="option.path">{{ option.path === '.' ? '/ (workspace root)' : option.path }} · {{ option.runtime }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Project name</span>
+            <input v-model="folderForm.name" type="text" autocomplete="off" spellcheck="false" maxlength="40">
+          </label>
+          <label class="field">
+            <span>Start command</span>
+            <input v-model="folderForm.startCommand" type="text" autocomplete="off" spellcheck="false">
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Install command</span>
+              <input v-model="folderForm.installCommand" type="text" autocomplete="off" spellcheck="false">
+            </label>
+            <label class="field">
+              <span>Build command <em>(optional)</em></span>
+              <input v-model="folderForm.buildCommand" type="text" autocomplete="off" spellcheck="false">
+            </label>
+          </div>
+          <label class="check">
+            <input v-model="folderForm.copyEnv" type="checkbox">
+            <span>Copy this project’s environment variables</span>
+          </label>
+        </template>
+        <p v-if="folderError" class="warn">{{ folderError }}</p>
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-small" :disabled="folderSubmitting" @click="folderDialog = false">Cancel</button>
+          <button type="submit" class="btn btn-small btn-primary" :disabled="folderSubmitting || folderLoading || !folderOptions.length">
+            {{ folderSubmitting ? 'Deploying…' : 'Deploy' }}
+          </button>
+        </div>
+      </form>
+    </div>
 
     <p v-if="notice" class="notice">{{ notice }}</p>
 
@@ -569,8 +696,13 @@ h2 {
   color: var(--muted);
 }
 
-.deploy {
+.title-actions {
+  display: flex;
+  gap: 8px;
   margin-left: auto;
+}
+
+.deploy {
   height: 34px;
   padding: 0 14px;
 }
@@ -762,6 +894,82 @@ h2 {
 
 .warn {
   color: var(--warn);
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.65);
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.hint {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.hint code,
+.dialog input {
+  font-family: var(--mono);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--soft);
+}
+
+.field em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.field input,
+.field select {
+  height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--paper, #0d0d10);
+  font-size: 13px;
+  color: var(--text);
+}
+
+.field-row {
+  display: flex;
+  gap: 12px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.dialog-actions .btn {
+  height: 34px;
+  padding: 0 14px;
 }
 
 .git-access {

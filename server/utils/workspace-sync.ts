@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import { copyFile, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import type { StoredFile } from './project-storage'
 
 export const MAX_WORKSPACE_FILES = 5000
 // Toujours exclus : dépendances, historique git et fichiers de liaison de la CLI
@@ -154,4 +155,17 @@ async function removeSymlinks(root: string, rootSkipped: Set<string>) {
     }
   }
   await walk(root, '')
+}
+
+// Lit les fichiers d'un dossier de sources (même sélection que listSources), avec la limite d'envoi d'un projet
+export async function readSourceFiles(root: string, rootSkipped: Set<string>): Promise<{ files: StoredFile[], totalBytes: number }> {
+  const { files: listed } = await listSources(root, rootSkipped)
+  const files: StoredFile[] = []
+  let totalBytes = 0
+  for (const file of listed) {
+    totalBytes += file.size
+    if (totalBytes > MAX_UPLOAD_BYTES) throw createError({ statusCode: 413, statusMessage: 'The folder is larger than 200 MB without node_modules and .git' })
+    files.push({ path: file.path, data: await readFile(join(root, file.path)) })
+  }
+  return { files, totalBytes }
 }
