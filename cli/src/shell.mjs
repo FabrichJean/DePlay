@@ -2,7 +2,7 @@ import { StringDecoder } from 'node:string_decoder'
 import WebSocket from 'ws'
 import { ApiError, createClient } from './api.mjs'
 import { readLink } from './config.mjs'
-import { c, interactive, log } from './ui.mjs'
+import { c, confirm, interactive, log } from './ui.mjs'
 
 const CLOSE_REASONS = {
   4401: 'The connection ticket was refused or expired. Run the command again.',
@@ -11,6 +11,25 @@ const CLOSE_REASONS = {
   4429: 'The server has too many open shells right now. Try again in a few minutes.',
   4430: 'A session has at most 6 tabs.',
   4500: 'The shell could not be started.',
+}
+
+// Résultat de la vérification d'un lien, avant sa création : lignes à afficher et présence d'un blocage
+export function describeCheck(result, request) {
+  const lines = []
+  let blocked = false
+  const add = (good, text) => lines.push(`${good === true ? c.green('✔') : good === false ? c.red('✖') : c.yellow('!')} ${text}`)
+  if (!result.portOk) { add(false, result.portError); blocked = true }
+  if (!result.nameOk) { add(false, result.nameError); blocked = true }
+  else add(true, result.name ? `${result.url} is available` : 'A random address will be used')
+  if (!result.ttlOk) { add(false, 'Duration must be 15, 30, 60 or 120 minutes (or leave it out).'); blocked = true }
+  if (result.alreadyShared) { add(false, `Port ${result.port} is already shared. Stop its link first.`); blocked = true }
+  else if (result.full) { add(false, 'The session already has its maximum number of links. Stop one first.'); blocked = true }
+  if (result.portOk && !blocked) {
+    if (result.probe?.listening) add(true, `Your server answers on port ${result.port} (HTTP ${result.probe.status})`)
+    else add(null, `Nothing answers on port ${result.port} yet. Start your server on 0.0.0.0:${result.port}; the link shows an error until then.`)
+  }
+  const summary = `${result.url ?? 'a random address'} · ${request.ttl ? `lasts ${request.ttl} min` : 'lasts while the shell is open'} · warning page ${request.warning === false ? 'off' : 'on'}`
+  return { lines, blocked, summary }
 }
 
 // Une sortie de conteneur n'est pas de confiance : on retire l'écriture dans le presse-papiers (OSC 52) avant d'afficher.
@@ -89,6 +108,8 @@ export async function shell(target, flags, config) {
     let atLineStart = true
     let tilde = false
     let awaiting = null
+    let checking = null // demande en cours de vérification
+    let confirming = null // demande vérifiée, en attente du « oui » de l'utilisateur
 
     const send = (message) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(message)) }
     const size = () => ({ cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 })
@@ -98,6 +119,8 @@ export async function shell(target, flags, config) {
     function leaveCommands() {
       mode = 'pass'
       line = ''
+      checking = null
+      confirming = null
       clearTimeout(awaiting)
       awaiting = null
       process.stdout.write(`${c.dim('(back to the shell)')}\r\n`)
@@ -107,6 +130,8 @@ export async function shell(target, flags, config) {
       mode = 'command'
       line = ''
       tilde = false
+      checking = null
+      confirming = null
       clearTimeout(awaiting)
       awaiting = null
       process.stdout.write(`\r\n  ${c.dim('deplay commands: share <port> · links · stop <port|all> · help · Enter to go back')}`)
@@ -119,8 +144,17 @@ export async function shell(target, flags, config) {
       if (!command || ['q', 'quit', 'exit'].includes(command)) return leaveCommands()
       if (['share', 'link'].includes(command)) {
         const port = Number(argument)
-        if (!Number.isInteger(port)) { say(`Usage: share <port> [nowarn]${previewPorts.length ? `  (${previewPorts.join(', ')})` : ''}`); return prompt() }
-        send({ t: 'share', port, warning: !/^(nowarn|no-warning)$/.test(options[0] ?? '') })
+        if (!Number.isInteger(port)) { say(`Usage: share <port> [name=my-demo] [ttl=60] [nowarn]${previewPorts.length ? `  (${previewPorts.join(', ')})` : ''}`); return prompt() }
+        const request = { port, name: '', ttl: null, warning: true }
+        for (const option of options) {
+          if (/^(nowarn|no-warning)$/.test(option)) request.warning = false
+          else if (option.startsWith('name=')) request.name = option.slice(5).toLowerCase()
+          else if (option.startsWith('ttl=')) request.ttl = Number(option.slice(4)) || null
+          else { say(`Unknown option "${option}". Options: name=<name> ttl=<minutes> nowarn`); return prompt() }
+        }
+        // Vérification avant création : nom libre, port partageable, serveur qui répond ; la création attend la confirmation
+        checking = request
+        send({ t: 'check', ...request })
       } else if (['stop', 'unshare'].includes(command)) {
         if (!argument) { say('Usage: stop <port|all>'); return prompt() }
         send({ t: 'unshare', slug: argument })
@@ -128,7 +162,8 @@ export async function shell(target, flags, config) {
         say(links.length ? links.map(show).join('\r\n  ') : 'No public link.')
         return prompt()
       } else if (['help', '?', 'h'].includes(command)) {
-        say(`share <port> [nowarn]   create a public link for a server listening on 0.0.0.0:<port>${previewPorts.length ? ` (${previewPorts.join(', ')})` : ''}; nowarn skips the visitor warning page`)
+        say(`share <port> [name=my-demo] [ttl=60] [nowarn]`)
+        say(`                 checks the name and your server first, then asks to confirm. Ports: ${previewPorts.join(', ') || '—'}; ttl in minutes; nowarn skips the visitor warning page`)
         say('links          list the public links of this session')
         say('stop <port>    stop a link (or "all")')
         return prompt()
@@ -137,9 +172,27 @@ export async function shell(target, flags, config) {
         return prompt()
       }
       // Réponse du serveur : affichée par le gestionnaire de messages, qui referme ensuite les commandes
-      awaiting = setTimeout(leaveCommands, 4000)
+      awaiting = setTimeout(() => { checking = null; leaveCommands() }, 4000)
     }
     function onCommandKey(text) {
+      if (confirming) {
+        const request = confirming
+        for (const char of text) {
+          if (char === 'y' || char === 'Y' || char === '\r' || char === '\n') {
+            confirming = null
+            process.stdout.write('yes\r\n')
+            send({ t: 'share', ...request })
+            awaiting = setTimeout(leaveCommands, 4000)
+            return
+          }
+          if (char === 'n' || char === 'N' || char === '\x03' || char === '\x1b') {
+            confirming = null
+            process.stdout.write('no\r\n')
+            return prompt()
+          }
+        }
+        return
+      }
       for (const char of text) {
         if (char === '\r' || char === '\n') return runCommand(line)
         if (char === '\x03' || char === '\x1b' || char === '\x1d') return leaveCommands()
@@ -211,6 +264,19 @@ export async function shell(target, flags, config) {
           else if (gone.length) say(`${c.green('✔')} Stopped ${gone.map((link) => `:${link.port}`).join(', ')}.`)
           return leaveCommands()
         }
+      } else if (message.t === 'check-result') {
+        if (mode === 'command' && checking) {
+          const request = checking
+          checking = null
+          clearTimeout(awaiting)
+          awaiting = null
+          const { lines, blocked, summary } = describeCheck(message, request)
+          for (const text of lines) say(text)
+          if (blocked) return prompt()
+          say(c.dim(summary))
+          confirming = request
+          process.stdout.write(`  Create it? ${c.dim('[Y/n]')} `)
+        }
       } else if (message.t === 'share-error') {
         if (mode === 'command') {
           say(`${c.yellow('!')} ${String(message.text).replace(/[\x00-\x1f\x7f]/g, '')}`)
@@ -245,30 +311,17 @@ export async function shell(target, flags, config) {
   return code
 }
 
-// « deplay share » : gère les liens publics d'une session de shell déjà ouverte (depuis un autre terminal)
-//   deplay share [project] <port> [--no-warning]   crée un lien (sans page d'avertissement avec --no-warning)
-//   deplay share [project] --list          liste les liens
-//   deplay share [project] --stop <port|all>   ferme des liens
-export async function share(args, flags, config) {
-  if (!config.token) throw new Error('Not logged in. Run `deplay login --token <token>` first.')
-
-  const port = args.find((arg) => /^\d+$/.test(arg))
-  const target = args.find((arg) => arg !== port)
-  const op = flags.list ? 'list' : flags.stop ? 'stop' : 'create'
-  if (op === 'create' && !port) throw new Error('Usage: deplay share [project] <port>   (or --list, or --stop <port|all>)')
-
-  const client = createClient(config)
-  const project = await resolveProject(client, target)
-  const access = await client.openShell(project.id)
-
-  const answer = await new Promise((resolve, reject) => {
+// Une requête sur les liens d'une session ouverte : billet à usage unique, puis une connexion qui répond et se ferme
+async function linksCall(client, projectId, payload) {
+  const access = await client.openShell(projectId)
+  return await new Promise((resolve, reject) => {
     const ws = new WebSocket(access.url)
     let result = null
-    ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, mode: 'links', op, port: Number(port), selector: flags.stop, warning: !flags['no-warning'] })))
+    ws.on('open', () => ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, mode: 'links', ...payload })))
     ws.on('message', (data, isBinary) => {
       if (isBinary) return
       const message = JSON.parse(data.toString())
-      if (message.t === 'links' || message.t === 'share-error') result = message
+      if (message.t === 'links' || message.t === 'share-error' || message.t === 'check-result') result = message
     })
     ws.on('unexpected-response', (_request, response) => reject(new Error(response.statusCode === 429 ? 'Too many connections from this address. Try again in a minute.' : `The shell server answered HTTP ${response.statusCode}.`)))
     ws.on('error', (error) => reject(new Error(`Cannot reach the shell server (${error.code || error.message})`)))
@@ -277,7 +330,48 @@ export async function share(args, flags, config) {
       else resolve(result ?? { t: 'share-error', text: 'No answer from the shell server.' })
     })
   })
+}
 
+// « deplay share » : gère les liens publics d'une session de shell déjà ouverte (depuis un autre terminal)
+//   deplay share [project] <port> [--name my-demo] [--ttl 60] [--no-warning] [-y]
+//       vérifie le nom et le serveur, puis demande confirmation (sauf avec -y ou sans terminal), puis crée le lien
+//   deplay share [project] --list
+//   deplay share [project] --stop <port|nom|all>
+export async function share(args, flags, config) {
+  if (!config.token) throw new Error('Not logged in. Run `deplay login --token <token>` first.')
+
+  const port = args.find((arg) => /^\d+$/.test(arg))
+  const target = args.find((arg) => arg !== port)
+  const op = flags.list ? 'list' : flags.stop ? 'stop' : 'create'
+  if (op === 'create' && !port) throw new Error('Usage: deplay share [project] <port> [--name my-demo] [--ttl 60] [--no-warning]   (or --list, or --stop <port|name|all>)')
+
+  const client = createClient(config)
+  const project = await resolveProject(client, target)
+  const request = {
+    port: Number(port),
+    name: String(flags.name ?? '').toLowerCase(),
+    ttl: flags.ttl ? Number(flags.ttl) : null,
+    warning: !flags['no-warning'],
+  }
+  if (flags.ttl && !Number.isFinite(request.ttl)) throw new Error('--ttl must be a number of minutes (15, 30, 60 or 120).')
+
+  if (op === 'create') {
+    // Vérification avant création
+    const checked = await linksCall(client, project.id, { op: 'check', ...request })
+    if (checked.t === 'share-error') throw new Error(checked.text)
+    const { lines, blocked, summary } = describeCheck(checked, request)
+    log()
+    for (const line of lines) log(line)
+    if (blocked) { log(); throw new Error('Fix the points above, then run the command again.') }
+    log(c.dim(summary))
+    if (interactive && !flags.yes && !(await confirm('Create this link?', true))) {
+      log(c.dim('Cancelled.'))
+      log()
+      return
+    }
+  }
+
+  const answer = await linksCall(client, project.id, { op, ...request, selector: flags.stop })
   if (answer.t === 'share-error') throw new Error(answer.text)
   const links = answer.links ?? []
   log()
@@ -285,7 +379,7 @@ export async function share(args, flags, config) {
   else if (op === 'create') {
     const created = links.find((link) => link.slug === answer.created)
     log(`${c.green('✔')} Public link for port ${created?.port ?? port}: ${c.cyan(created?.url ?? '')}`)
-    log(c.dim(created?.warning === false ? 'Visitors see your page directly (no warning page). The link lasts while your shell stays open.' : 'Visitors first see a warning page. The link lasts while your shell stays open.'))
+    log(c.dim(`${created?.warning === false ? 'Visitors see your page directly (no warning page).' : 'Visitors first see a warning page.'} ${created?.expiresAt ? `The link lasts ${request.ttl} minutes.` : 'The link lasts while your shell stays open.'}`))
   } else if (!links.length) log('No public link. Create one with `deplay share <port>`.')
   else for (const link of links) log(`${c.cyan(link.url)} ${c.dim(`(port ${link.port})`)}`)
   log()
