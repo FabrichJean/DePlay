@@ -472,18 +472,36 @@ function broadcastLinks(session) {
   broadcast(session, { t: 'links', links: preview.list(session).map(preview.publicView) })
 }
 
-function shareLink(tab, port, ip) {
-  const { session } = tab
-  const fail = (text) => send(tab.ws, { t: 'share-error', text })
-  if (!PREVIEW_PORTS.includes(port)) return fail(`Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.`)
-  if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return fail(`At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.`)
-  if (preview.list(session).some((link) => link.port === port)) return fail(`Port ${port} is already shared.`)
+// Crée un lien pour un port de la session : renvoie { link } ou { error }
+function createPreviewLink(session, port, ip) {
+  if (!PREVIEW_PORTS.includes(port)) return { error: `Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.` }
+  if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return { error: `At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.` }
+  if (preview.list(session).some((link) => link.port === port)) return { error: `Port ${port} is already shared.` }
   // En mode « none » (développement), le serveur de l'utilisateur écoute directement sur la machine
   const hostPort = ISOLATION === 'docker' ? session.hostPorts.get(port) : port
-  if (!hostPort) return fail('Public links are not available for this session.')
+  if (!hostPort) return { error: 'Public links are not available for this session.' }
   const link = preview.create(session, port, hostPort)
   log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug}`)
-  broadcastLinks(session)
+  return { link }
+}
+
+// Ferme des liens : par code, par port, ou tous (« all »). Renvoie le nombre de liens fermés.
+function stopPreviewLinks(session, selector) {
+  let count = 0
+  for (const link of preview.list(session)) {
+    if (selector === 'all' || selector === link.slug || String(selector) === String(link.port)) {
+      preview.remove(link.slug)
+      log(`audit: link closed project=${session.project.name} owner=${session.ownerId} slug=${link.slug}`)
+      count++
+    }
+  }
+  return count
+}
+
+function shareLink(tab, port, ip) {
+  const result = createPreviewLink(tab.session, port, ip)
+  if (result.error) send(tab.ws, { t: 'share-error', text: result.error })
+  else broadcastLinks(tab.session)
 }
 
 // ───────────── limites par adresse IP ─────────────
@@ -560,12 +578,7 @@ wss.on('connection', (ws, req) => {
       } else if (message.t === 'share') {
         shareLink(tab, Number(message.port), ip)
       } else if (message.t === 'unshare' && typeof message.slug === 'string') {
-        const link = preview.links.get(message.slug)
-        if (link?.session === tab.session) {
-          preview.remove(link.slug)
-          log(`audit: link closed project=${tab.session.project.name} owner=${tab.session.ownerId} slug=${link.slug}`)
-          broadcastLinks(tab.session)
-        }
+        if (stopPreviewLinks(tab.session, message.slug)) broadcastLinks(tab.session)
       }
       return
     }
@@ -584,6 +597,29 @@ wss.on('connection', (ws, req) => {
         log(`audit: workspace reset project=${project.name} owner=${ticket.ownerId} ip=${ip}`)
         await resetWorkspace(ws, project)
         ws.close(1000, 'reset')
+        return
+      }
+      // Commande « deplay share » : gère les liens d'une session déjà ouverte, sans ouvrir de terminal
+      if (message.mode === 'links') {
+        const session = sessions.get(project.id)
+        const finish = (answer) => { send(ws, answer); ws.close(1000, 'done') }
+        if (!session || session.ownerId !== ticket.ownerId) {
+          finish({ t: 'share-error', text: 'No shell is open on this project. Run `deplay shell` first, start your server there, then share it.' })
+          return
+        }
+        let created = null
+        if (message.op === 'create') {
+          const result = createPreviewLink(session, Number(message.port), ip)
+          if (result.error) { finish({ t: 'share-error', text: result.error }); return }
+          created = result.link.slug
+        } else if (message.op === 'stop') {
+          if (!stopPreviewLinks(session, typeof message.selector === 'string' || typeof message.selector === 'number' ? message.selector : '')) {
+            finish({ t: 'share-error', text: 'No such link.' })
+            return
+          }
+        }
+        if (message.op === 'create' || message.op === 'stop') broadcastLinks(session)
+        finish({ t: 'links', links: preview.list(session).map(preview.publicView), created })
         return
       }
       const size = {
