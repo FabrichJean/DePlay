@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     bytes,
     inUse: await workspaceInUse(project.id),
     source: project.source,
-    canApply: project.source === 'upload',
+    canApply: project.source === 'upload' && project.type !== 'shell',
     projectChanged,
     modified,
   }
