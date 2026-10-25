@@ -31,6 +31,8 @@ export default defineNuxtConfig({
     shellWorkspacesDir: '',
     // Adresse WebSocket du serveur de shell vue du navigateur ; vide = déduite de la requête. NUXT_SHELL_PUBLIC_URL
     shellPublicUrl: '',
+    // Fichiers des buckets (un dossier par bucket) ; vide = à côté de storage/projects. NUXT_BUCKETS_DIR
+    bucketsDir: '',
   },
 
   app: {

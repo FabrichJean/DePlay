@@ -10,7 +10,7 @@ interface BuildLine {
 }
 
 interface LogsResponse {
-  project: { id: string, name: string, type: 'website' | 'webservice' | 'shell' }
+  project: { id: string, name: string, type: 'website' | 'webservice' | 'shell' | 'bucket' }
   build: { deploymentId: string, status: string, createdAt: string, lines: BuildLine[] } | null
   runtime: { available: boolean, state: string, lines: string[] } | null
 }

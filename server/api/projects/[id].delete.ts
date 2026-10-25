@@ -19,6 +19,7 @@ export default defineEventHandler(async (event) => {
   await prisma.project.delete({ where: { id: row.id } })
   await removeProjectFiles(row.name)
   await removeWorkspace(row.id)
+  if (row.type === 'bucket') await removeBucket(row.id)
 
   setResponseStatus(event, 204)
   return null
