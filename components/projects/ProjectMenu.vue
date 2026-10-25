@@ -151,6 +151,11 @@ onBeforeUnmount(() => {
           Manage
         </NuxtLink>
 
+        <NuxtLink :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
+          <AppIcon name="terminal" :size="15" />
+          Shell
+        </NuxtLink>
+
         <button type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
           <AppIcon name="refresh" :size="15" />
           {{ redeploying ? 'Starting…' : 'Redeploy' }}

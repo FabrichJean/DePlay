@@ -1,0 +1,498 @@
+<script setup lang="ts">
+import type { Project } from '~/types/project'
+
+// Shell d'un projet : un terminal dans un conteneur jetable, avec le dossier de travail permanent du projet.
+// Le navigateur demande un billet à l'application, puis parle directement au serveur de shell (WebSocket).
+const route = useRoute()
+const id = String(route.params.id)
+const { isLoaded, isSignedIn } = useAuth()
+
+const { data: project } = await useFetch<Project>(`/api/projects/${id}`, { key: `project:${id}` })
+if (!project.value) {
+  throw createError({ statusCode: 404, statusMessage: 'Project not found', fatal: true })
+}
+useHead({ title: () => `Shell · ${project.value?.name ?? 'Project'} · Deplay` })
+
+interface WorkspaceInfo {
+  exists: boolean
+  bytes: number | null
+  inUse: boolean
+  source: string
+  canApply: boolean
+}
+const { data: workspace, refresh: refreshWorkspace } = await useFetch<WorkspaceInfo>(`/api/projects/${id}/workspace`, {
+  key: `workspace:${id}`,
+  server: false,
+  lazy: true,
+})
+
+type State = 'idle' | 'connecting' | 'ready' | 'closed'
+const state = ref<State>('idle')
+const closedReason = ref('')
+const notice = ref('')
+const limits = ref<{ idle: number, max: number } | null>(null)
+const busy = ref<'' | 'apply' | 'reset'>('')
+const confirming = ref<'' | 'apply' | 'reset'>('')
+
+const terminalEl = ref<HTMLElement | null>(null)
+let term: import('@xterm/xterm').Terminal | null = null
+let fit: import('@xterm/addon-fit').FitAddon | null = null
+let socket: WebSocket | null = null
+let observer: ResizeObserver | null = null
+
+function errorMessage(error: unknown, fallback: string): string {
+  return (error as { data?: { statusMessage?: string } }).data?.statusMessage ?? fallback
+}
+
+async function ticket() {
+  return await $fetch<{ ticket: string, url: string, source: string }>(`/api/projects/${id}/shell`, { method: 'POST' })
+}
+
+const CLOSE_REASONS: Record<number, string> = {
+  4401: 'The connection ticket was refused or expired. Open the shell again.',
+  4404: 'This project is no longer available.',
+  4409: 'A shell is already open for your account, probably in another tab.',
+  4429: 'The server has too many open shells right now. Try again in a few minutes.',
+  4500: 'The shell could not be started.',
+}
+
+function disconnect() {
+  if (socket) {
+    socket.onclose = null
+    socket.close()
+    socket = null
+  }
+}
+
+async function connect() {
+  if (!term || state.value === 'connecting') return
+  disconnect()
+  closedReason.value = ''
+  notice.value = ''
+  state.value = 'connecting'
+  term.reset()
+
+  let access: Awaited<ReturnType<typeof ticket>>
+  try {
+    access = await ticket()
+  } catch (error) {
+    state.value = 'closed'
+    closedReason.value = errorMessage(error, 'Could not open the shell.')
+    return
+  }
+
+  const ws = new WebSocket(access.url)
+  ws.binaryType = 'arraybuffer'
+  socket = ws
+  ws.onopen = () => {
+    ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, cols: term?.cols ?? 80, rows: term?.rows ?? 24 }))
+  }
+  ws.onmessage = (event) => {
+    if (typeof event.data !== 'string') {
+      term?.write(new Uint8Array(event.data as ArrayBuffer))
+      return
+    }
+    const message = JSON.parse(event.data) as { t: string, text?: string, idleMinutes?: number, maxMinutes?: number }
+    if (message.t === 'msg') term?.writeln(`\x1b[2m${message.text}\x1b[0m`)
+    else if (message.t === 'ready') {
+      state.value = 'ready'
+      limits.value = { idle: message.idleMinutes ?? 0, max: message.maxMinutes ?? 0 }
+      term?.focus()
+      refreshWorkspace()
+    }
+  }
+  ws.onclose = (event) => {
+    if (socket !== ws) return
+    socket = null
+    state.value = 'closed'
+    closedReason.value = CLOSE_REASONS[event.code] ?? ''
+    refreshWorkspace()
+  }
+  ws.onerror = () => {
+    if (state.value === 'connecting') closedReason.value = 'Could not reach the shell server.'
+  }
+}
+
+// Ouvre une connexion à usage ponctuel (réinitialisation du dossier de travail)
+async function oneShot(mode: 'reset'): Promise<boolean> {
+  const access = await ticket()
+  return await new Promise((resolve) => {
+    const ws = new WebSocket(access.url)
+    let ok = false
+    ws.onopen = () => ws.send(JSON.stringify({ t: 'auth', ticket: access.ticket, mode }))
+    ws.onmessage = (event) => {
+      if (typeof event.data === 'string' && JSON.parse(event.data).t === mode) ok = true
+    }
+    ws.onclose = () => resolve(ok)
+    ws.onerror = () => resolve(false)
+  })
+}
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+async function reset() {
+  confirming.value = ''
+  busy.value = 'reset'
+  notice.value = ''
+  disconnect()
+  state.value = 'idle'
+  term?.reset()
+  try {
+    const ok = await oneShot('reset')
+    notice.value = ok ? 'Workspace reset. Open the shell to start from the project again.' : 'Could not reset the workspace.'
+  } catch (error) {
+    notice.value = errorMessage(error, 'Could not reset the workspace.')
+  } finally {
+    busy.value = ''
+    await refreshWorkspace()
+  }
+}
+
+async function apply() {
+  confirming.value = ''
+  busy.value = 'apply'
+  notice.value = ''
+  disconnect()
+  state.value = 'idle'
+  try {
+    // Le serveur de shell retire son verrou un instant après la fermeture de la connexion
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await $fetch(`/api/projects/${id}/workspace/apply`, { method: 'POST' })
+        break
+      } catch (error) {
+        if ((error as { statusCode?: number }).statusCode === 409 && attempt < 4 && /Close the shell/.test(errorMessage(error, ''))) {
+          await wait(800)
+          continue
+        }
+        throw error
+      }
+    }
+    await refreshNuxtData([`project:${id}`, `project-deployment:${id}`, 'projects'])
+    await navigateTo(`/projects/${id}`)
+  } catch (error) {
+    notice.value = errorMessage(error, 'Could not apply the workspace.')
+  } finally {
+    busy.value = ''
+  }
+}
+
+function formatSize(bytes: number | null): string {
+  if (bytes == null) return '—'
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  if (bytes < 1024 * 1024 * 1024) return `${Math.round(bytes / (1024 * 1024))} MB`
+  return `${(bytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
+}
+
+onMounted(async () => {
+  if (!terminalEl.value) return
+  await import('@xterm/xterm/css/xterm.css')
+  const [{ Terminal }, { FitAddon }] = await Promise.all([import('@xterm/xterm'), import('@xterm/addon-fit')])
+  term = new Terminal({
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace",
+    fontSize: 14,
+    lineHeight: 1.25,
+    cursorBlink: true,
+    scrollback: 5000,
+    theme: { background: '#08080a', foreground: '#e6e6e9', cursor: '#3b82f6', selectionBackground: 'rgba(59,130,246,0.35)' },
+  })
+  fit = new FitAddon()
+  term.loadAddon(fit)
+  term.open(terminalEl.value)
+  fit.fit()
+
+  term.onData((data) => {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'i', d: data }))
+  })
+  term.onResize(({ cols, rows }) => {
+    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ t: 'r', c: cols, r: rows }))
+  })
+  observer = new ResizeObserver(() => fit?.fit())
+  observer.observe(terminalEl.value)
+
+  if (isSignedIn.value) await connect()
+})
+
+watch(isSignedIn, (signedIn) => {
+  if (signedIn && term && state.value === 'idle') connect()
+})
+
+onBeforeUnmount(() => {
+  disconnect()
+  observer?.disconnect()
+  term?.dispose()
+})
+
+const statusLabel = computed(() => ({ idle: 'Not connected', connecting: 'Connecting…', ready: 'Connected', closed: 'Closed' })[state.value])
+</script>
+
+<template>
+  <div class="page">
+    <header class="head">
+      <NuxtLink :to="`/projects/${id}`" class="back">
+        <AppIcon name="arrowLeft" :size="14" />
+        {{ project?.name }}
+      </NuxtLink>
+      <div class="title-row">
+        <h1>Shell</h1>
+        <span class="state" :class="`is-${state}`"><span class="dot" />{{ statusLabel }}</span>
+      </div>
+      <p class="sub">
+        A terminal on this project’s workspace, in an isolated container. Install packages, run builds, use git.
+        <template v-if="limits">Closes after {{ limits.idle }} min without typing, or {{ limits.max }} min in total.</template>
+      </p>
+    </header>
+
+    <p v-if="isLoaded && !isSignedIn" class="notice">Sign in to open a shell.</p>
+
+    <section class="terminal-wrap">
+      <div ref="terminalEl" class="terminal" />
+      <div v-if="state === 'closed' || state === 'idle'" class="overlay">
+        <p v-if="closedReason">{{ closedReason }}</p>
+        <p v-else-if="state === 'closed'">The session ended.</p>
+        <button type="button" class="btn btn-primary" :disabled="!!busy || !isSignedIn" @click="connect">
+          <AppIcon name="terminal" :size="14" />
+          {{ state === 'closed' ? 'Open a new shell' : 'Open shell' }}
+        </button>
+      </div>
+    </section>
+
+    <p v-if="notice" class="notice">{{ notice }}</p>
+
+    <section class="workspace">
+      <div class="ws-info">
+        <h2>Workspace</h2>
+        <p>
+          <template v-if="workspace?.exists">
+            {{ formatSize(workspace.bytes) }} on disk · kept between sessions, with your node_modules and git history.
+          </template>
+          <template v-else>Created the first time you open the shell.</template>
+          <template v-if="project?.source === 'git'"> Deployed from Git: commit and push from the shell, then redeploy.</template>
+          <template v-else> Changes only go live when you apply them to the project.</template>
+        </p>
+      </div>
+
+      <div class="ws-actions">
+        <template v-if="confirming === 'apply'">
+          <span class="confirm-text">Ends the shell, replaces the project’s files with the workspace (without node_modules and .git) and redeploys.</span>
+          <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
+          <button type="button" class="btn btn-small btn-primary" @click="apply">Apply and redeploy</button>
+        </template>
+        <template v-else-if="confirming === 'reset'">
+          <span class="confirm-text">Deletes the whole workspace and starts again from the project. This cannot be undone.</span>
+          <button type="button" class="btn btn-small" @click="confirming = ''">Cancel</button>
+          <button type="button" class="btn btn-small btn-danger" @click="reset">Reset workspace</button>
+        </template>
+        <template v-else>
+          <button
+            v-if="workspace?.canApply"
+            type="button"
+            class="btn btn-small"
+            :disabled="!!busy || !workspace?.exists"
+            @click="confirming = 'apply'"
+          >
+            <AppIcon name="refresh" :size="13" />
+            {{ busy === 'apply' ? 'Applying…' : 'Apply to project' }}
+          </button>
+          <button type="button" class="btn btn-small" :disabled="!!busy || !workspace?.exists" @click="confirming = 'reset'">
+            <AppIcon name="trash" :size="13" />
+            {{ busy === 'reset' ? 'Resetting…' : 'Reset workspace' }}
+          </button>
+        </template>
+      </div>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 1280px;
+  margin: 0 auto;
+  width: 100%;
+}
+
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.back:hover {
+  color: var(--text);
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sub {
+  margin-top: 6px;
+  max-width: 720px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 11px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--subtle);
+}
+
+.state.is-ready {
+  color: var(--ok);
+  border-color: rgba(34, 199, 138, 0.4);
+}
+
+.state.is-ready .dot {
+  background: var(--ok);
+}
+
+.state.is-connecting {
+  color: var(--warn);
+  border-color: rgba(245, 158, 11, 0.4);
+}
+
+.state.is-connecting .dot {
+  background: var(--warn);
+}
+
+.terminal-wrap {
+  position: relative;
+  height: clamp(420px, calc(100vh - 330px), 820px);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: #08080a;
+  overflow: hidden;
+}
+
+.terminal {
+  position: absolute;
+  inset: 0;
+  padding: 12px 0 8px 14px;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--soft);
+  background: rgba(8, 8, 10, 0.72);
+}
+
+.overlay .btn {
+  height: 38px;
+  padding: 0 16px;
+}
+
+.notice {
+  padding: 10px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 13px;
+  color: var(--soft);
+}
+
+.workspace {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+}
+
+.ws-info p {
+  margin-top: 4px;
+  max-width: 640px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+.ws-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.ws-actions .btn {
+  height: 34px;
+  padding: 0 13px;
+  font-size: 13px;
+}
+
+.confirm-text {
+  max-width: 380px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--soft);
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-danger {
+  color: #f87171;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+}
+
+@media (max-width: 760px) {
+  .workspace {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .ws-actions {
+    justify-content: flex-start;
+  }
+}
+</style>

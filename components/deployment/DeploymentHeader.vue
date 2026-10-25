@@ -25,6 +25,10 @@ defineProps<{
           Visit
           <AppIcon name="externalLink" :size="13" />
         </a>
+        <NuxtLink v-if="project" :to="`/shell/${project.id}`" class="btn">
+          <AppIcon name="terminal" :size="13" />
+          Shell
+        </NuxtLink>
         <ProjectMenu v-if="project" :project="project" :show-manage="false" />
         <button v-else class="icon-btn" type="button" aria-label="More actions">
           <AppIcon name="more" :size="16" />
