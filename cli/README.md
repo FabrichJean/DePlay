@@ -35,6 +35,12 @@ It opens the same isolated container as the Shell page: run it twice to get two 
 The project's environment variables and your GitHub access are only available from the web page, never from the CLI.
 Output from the container is filtered (clipboard-writing escape sequences are removed).
 
+### Background processes
+
+In any shell, `dpl start -n web npm start` runs a command detached from the terminal (it keeps running if you close that tab),
+`dpl ps` lists them, `dpl logs web -f` follows the output, `dpl stop web` (or `dpl stop all`) stops them, `dpl restart web` runs one again. `dpl help` has the details.
+They live as long as the shell session does: closing the last tab ends everything.
+
 ### Public links from the CLI
 
 Start your server in the shell (it must listen on `0.0.0.0`, on port 3000, 3001, 4000, 4200, 4321, 5000, 5173, 8000, 8080 or 8888), then:
