@@ -7,12 +7,12 @@ defineProps<{
 </script>
 
 <template>
-  <NuxtLink :to="`/projects/${project.id}`" class="row">
+  <NuxtLink :to="project.type === 'shell' ? `/shell/${project.id}` : `/projects/${project.id}`" class="row">
     <span class="sdot" :class="`is-${project.status}`" :title="project.status" />
 
     <div class="identity">
       <p class="name">{{ project.name }}</p>
-      <p class="url mono">{{ project.url ? project.url.replace(/^https?:\/\//, '') : 'Not deployed yet' }}</p>
+      <p class="url mono">{{ project.type === 'shell' ? 'Shell workspace' : project.url ? project.url.replace(/^https?:\/\//, '') : 'Not deployed yet' }}</p>
     </div>
 
     <ProjectStatusBadge :status="project.status" />
