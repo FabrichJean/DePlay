@@ -112,6 +112,8 @@ model ShellTicket {
   cloneToken String?
   /// Le jeton est mis à disposition dans le shell (git push), à la demande de l'utilisateur
   gitPush    Boolean   @default(false)
+  /// Les variables d'environnement du projet sont chargées dans cet onglet, à la demande de l'utilisateur
+  projectEnv Boolean   @default(false)
   expiresAt  DateTime
   usedAt     DateTime?
   createdAt  DateTime  @default(now())
