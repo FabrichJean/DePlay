@@ -17,6 +17,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { WebSocketServer } from 'ws'
+import { createPreview } from './shell-preview.mjs'
 
 const run = promisify(execFile)
 
@@ -51,6 +52,13 @@ const MAX_SESSIONS = Number(process.env.SHELL_MAX_SESSIONS ?? 4)
 const MAX_BYTES = Number(process.env.SHELL_MAX_MB ?? 2048) * 1024 * 1024
 // Un seul fichier ne peut pas dépasser cette taille (ulimit fsize du conteneur)
 const MAX_FILE_BYTES = Number(process.env.SHELL_MAX_FILE_MB ?? 1024) * 1024 * 1024
+// Liens publics : les ports ci-dessous sont publiés par le conteneur sur 127.0.0.1 (plage de ports propre à chaque session),
+// le serveur d'aperçu (shell-preview.mjs) les expose en https://sh-<code>.<domaine>. SHELL_PREVIEW_PORTS vide : fonction désactivée.
+const PREVIEW_HTTP_PORT = Number(process.env.SHELL_PREVIEW_PORT ?? 3300)
+const PREVIEW_DOMAIN = process.env.SHELL_PREVIEW_DOMAIN ?? 'fabrich.site'
+const PREVIEW_PORTS = (process.env.SHELL_PREVIEW_PORTS ?? '3000,3001,4000,4200,4321,5000,5173,8000,8080,8888').split(',').map((value) => Number(value.trim())).filter((port) => port > 1023 && port < 65536)
+const MAX_LINKS_PER_SESSION = Number(process.env.SHELL_MAX_LINKS ?? 3)
+const PREVIEW_HOST_RANGE = { min: 20000, max: 20990 }
 const SEED_TIMEOUT_MS = 10 * 60 * 1000
 
 const SANDBOX_UID = process.getuid && process.getuid() !== 0 ? process.getuid() : 10001
@@ -243,6 +251,7 @@ async function startSession(project, ticket, say) {
   const dir = workspaceOf(project)
   const home = homeOf(ticket.ownerId)
   const name = containerOf(project)
+  let hostPorts = new Map() // port du conteneur -> port sur 127.0.0.1
 
   // Le verrou est posé avant de regarder si l'application travaille sur le dossier (elle fait l'inverse) : l'un des deux voit l'autre
   await mkdir(WORKSPACES_DIR, { recursive: true })
@@ -260,12 +269,21 @@ async function startSession(project, ticket, say) {
       // Seules les variables du runtime vivent dans le conteneur ; celles du projet (secrets) sont chargées par onglet, sur demande
       const env = { ...(RUNTIMES[project.runtime]?.env ?? {}) }
       // Le conteneur ne fait qu'attendre : chaque onglet y lance son propre bash. La boucle de bash (PID 1) récupère les processus orphelins.
-      const started = await docker([
-        'run', '-d', '--rm', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
-        '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work',
-        '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
-        '--ulimit', `fsize=${MAX_FILE_BYTES}:${MAX_FILE_BYTES}`, '--stop-timeout', '2', '--entrypoint', 'bash', imageOf(project), '-c', 'trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done',
-      ], env, 120_000)
+      // Ports publiés sur 127.0.0.1 seulement : jamais joignables d'Internet sans passer par un lien public
+      let started
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const base = PREVIEW_PORTS.length ? PREVIEW_HOST_RANGE.min + Math.floor(Math.random() * (PREVIEW_HOST_RANGE.max - PREVIEW_HOST_RANGE.min - PREVIEW_PORTS.length)) : 0
+        const publish = PREVIEW_PORTS.flatMap((port, index) => ['-p', `127.0.0.1:${base + index}:${port}`])
+        started = await docker([
+          'run', '-d', '--rm', ...sandboxArgs({ name, memory: SHELL_MEMORY, cpus: SHELL_CPUS, pids: SHELL_PIDS }),
+          '-v', `${dir}:/work`, '-v', `${home}:/home/dev`, '-w', '/work', ...publish,
+          '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
+          '--ulimit', `fsize=${MAX_FILE_BYTES}:${MAX_FILE_BYTES}`, '--stop-timeout', '2', '--entrypoint', 'bash', imageOf(project), '-c', 'trap "exit 0" TERM; while :; do sleep 3600 & wait $!; done',
+        ], env, 120_000)
+        if (started.code === 0) { hostPorts = new Map(PREVIEW_PORTS.map((port, index) => [port, base + index])); break }
+        if (!/address already in use|bind|port is already allocated/i.test(started.err)) break
+        await docker(['rm', '-f', name])
+      }
       if (started.code !== 0) throw new Error(`could not start the container: ${started.err.trim().split('\n').slice(-1)[0]}`)
     }
   } catch (error) {
@@ -274,7 +292,7 @@ async function startSession(project, ticket, say) {
   }
 
   const started = Date.now()
-  const session = { project, ownerId: ticket.ownerId, dir, home, name, tabs: new Set(), lastInput: Date.now(), started, ended: false, timers: [] }
+  const session = { project, ownerId: ticket.ownerId, dir, home, name, hostPorts, tabs: new Set(), lastInput: Date.now(), started, ended: false, timers: [] }
   sessions.set(project.id, session)
   sessionByOwner.set(ticket.ownerId, project.id)
   log(`shell open: ${project.name} (${sessions.size} active)`)
@@ -376,7 +394,7 @@ function addTab(session, ws, ticket, size) {
   child.stderr.on('data', () => {})
   child.on('exit', (code) => closeTab(tab, code ?? 0))
 
-  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size })
+  send(ws, { t: 'ready', idleMinutes: Math.round(IDLE_MS / 60000), maxMinutes: Math.round(MAX_MS / 60000), tabs: session.tabs.size, previewPorts: PREVIEW_PORTS, links: preview.list(session).map(preview.publicView) })
   return tab
 }
 
@@ -410,6 +428,8 @@ function endSession(session, reason) {
     if (tab.ws.readyState === tab.ws.OPEN) tab.ws.close(1000, 'session ended')
   }
   session.tabs.clear()
+  if (preview.list(session).length) log(`audit: links closed project=${project.name} owner=${session.ownerId} count=${preview.list(session).length}`)
+  preview.removeAll(session)
   if (ISOLATION === 'docker') docker(['rm', '-f', session.name]).catch(() => {})
   unlink(lockOf(project)).catch(() => {})
   log(`shell closed: ${project.name} after ${Math.round((Date.now() - session.started) / 1000)}s`)
@@ -443,6 +463,28 @@ async function resetWorkspace(ws, project) {
 }
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
+
+// ───────────── liens publics ─────────────
+// Les requêtes reçues par un lien comptent comme de l'activité (le délai d'inactivité ne coupe pas une démonstration), la durée maximale reste la limite
+const preview = createPreview({ domain: PREVIEW_DOMAIN, log, onActivity: (session) => { session.lastInput = Date.now() } })
+
+function broadcastLinks(session) {
+  broadcast(session, { t: 'links', links: preview.list(session).map(preview.publicView) })
+}
+
+function shareLink(tab, port, ip) {
+  const { session } = tab
+  const fail = (text) => send(tab.ws, { t: 'share-error', text })
+  if (!PREVIEW_PORTS.includes(port)) return fail(`Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.`)
+  if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return fail(`At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.`)
+  if (preview.list(session).some((link) => link.port === port)) return fail(`Port ${port} is already shared.`)
+  // En mode « none » (développement), le serveur de l'utilisateur écoute directement sur la machine
+  const hostPort = ISOLATION === 'docker' ? session.hostPorts.get(port) : port
+  if (!hostPort) return fail('Public links are not available for this session.')
+  const link = preview.create(session, port, hostPort)
+  log(`audit: link created project=${session.project.name} owner=${session.ownerId} ip=${ip} port=${port} slug=${link.slug}`)
+  broadcastLinks(session)
+}
 
 // ───────────── limites par adresse IP ─────────────
 // nginx est le seul à parler à ce serveur (127.0.0.1) : l'adresse du visiteur vient de X-Real-IP
@@ -515,6 +557,15 @@ wss.on('connection', (ws, req) => {
         const rows = Math.max(4, Math.min(Number(message.r) || 24, 200))
         const control = tab.child.stdio[3]
         if (control?.writable) control.write(`${cols} ${rows}\n`)
+      } else if (message.t === 'share') {
+        shareLink(tab, Number(message.port), ip)
+      } else if (message.t === 'unshare' && typeof message.slug === 'string') {
+        const link = preview.links.get(message.slug)
+        if (link?.session === tab.session) {
+          preview.remove(link.slug)
+          log(`audit: link closed project=${tab.session.project.name} owner=${tab.session.ownerId} slug=${link.slug}`)
+          broadcastLinks(tab.session)
+        }
       }
       return
     }
@@ -608,6 +659,7 @@ async function cleanupLeftovers() {
 async function shutdown() {
   for (const session of [...sessions.values()]) endSession(session, 'The server is restarting.')
   server.close()
+  preview.server.close()
   await prisma.$disconnect()
   process.exit(0)
 }
@@ -624,6 +676,7 @@ setInterval(sweepTickets, 5 * 60_000).unref()
 await mkdir(HOMES_DIR, { recursive: true })
 await sweepTickets()
 await cleanupLeftovers()
+preview.server.listen(PREVIEW_HTTP_PORT, HOST, () => log(`Preview proxy on ${HOST}:${PREVIEW_HTTP_PORT} · domain: ${PREVIEW_DOMAIN} · ports: ${PREVIEW_PORTS.join(',') || 'none'}`))
 server.listen(PORT, HOST, () => {
   log(`Shell server on ${HOST}:${PORT} · isolation: ${ISOLATION} · workspaces: ${WORKSPACES_DIR}`)
   log(`Limits: ${MAX_SESSIONS} sessions, ${SHELL_MEMORY} RAM, ${SHELL_CPUS} CPU, idle ${IDLE_MS / 60000} min, max ${MAX_MS / 60000} min`)
