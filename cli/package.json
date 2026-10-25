@@ -1,7 +1,7 @@
 {
   "name": "deplay-cli",
-  "version": "0.1.1",
-  "description": "Deploy a local website to Deplay from your terminal.",
+  "version": "0.2.0",
+  "description": "Deploy a local website to Deplay and open a shell on your projects, from your terminal.",
   "type": "module",
   "bin": {
     "deplay": "bin/deplay.mjs"
@@ -23,6 +23,7 @@
   ],
   "homepage": "https://deplay.fabrich.site",
   "dependencies": {
-    "fflate": "^0.8.2"
+    "fflate": "^0.8.2",
+    "ws": "^8.22.0"
   }
 }
