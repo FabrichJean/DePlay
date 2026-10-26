@@ -8,7 +8,9 @@ interface NavItem {
   children?: { label: string, to: string, icon: IconName }[]
 }
 
-const navigation: NavItem[] = [
+const { data: platform } = usePlatform()
+
+const baseNavigation: NavItem[] = [
   { label: 'Overview', icon: 'grid', to: '/' },
   {
     label: 'Projects',
@@ -25,6 +27,8 @@ const navigation: NavItem[] = [
   { label: 'Logs', icon: 'file', to: '/logs' },
   { label: 'Usage', icon: 'activity', to: '/usage' },
 ]
+// L'administration n'apparaît que pour un administrateur (le serveur le vérifie à chaque requête, ce lien n'est qu'une commodité)
+const navigation = computed<NavItem[]>(() => (platform.value?.admin ? [...baseNavigation, { label: 'Administration', icon: 'shield', to: '/admin' }] : baseNavigation))
 
 const route = useRoute()
 const isActive = (to: string) => (to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(`${to}/`))

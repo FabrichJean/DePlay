@@ -88,6 +88,10 @@ onBeforeUnmount(stopPolling)
 
 <template>
   <div v-if="details" class="project-page">
+    <p v-if="project?.status === 'suspended'" class="suspended-note" role="alert">
+      <AppIcon name="lock" :size="15" />
+      <span>This project is suspended by the administration{{ project.suspendedReason ? `: ${project.suspendedReason}` : '.' }} It is offline and cannot be changed.</span>
+    </p>
     <DeploymentDetails :deployment="details" :project="project" compact />
   </div>
 
@@ -113,6 +117,18 @@ onBeforeUnmount(stopPolling)
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.suspended-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  border-radius: var(--radius);
+  background: rgba(248, 113, 113, 0.07);
+  color: var(--danger);
+  font-size: 13px;
 }
 
 .actions-bar {
