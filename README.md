@@ -15,6 +15,8 @@ It is built and run by one person, for personal use and a few independent develo
 - **Shell:** a terminal in the platform, in an isolated container with the project's permanent workspace (npm, pip, git), several tabs per session, background processes (`dpl`), git push on request, public links with a chosen name and duration, and Deploy a folder. Also from a terminal with `deplay shell` and `deplay share` (token with shell access). Only the project's owner can open it.
 - **Buckets:** file storage with a file manager (upload files and folders, preview, rename, move, copy, zip download, public links). The content counts in the account's storage limit and is never executed.
 
+- **Administration:** a console for the platform owner (`/admin`): users (suspend, limits, sign out, delete), projects (suspend, rebuild, restart, transfer, delete), the build queue, containers, shells and public links, buckets, tokens, storage leftovers, an audit log with a hash chain, live security checks, system health, announcements and maintenance pauses. Administrators are listed in `.env`, never in the application.
+
 Limits (storage, services per account, build and service resources) live in [config/limits.json](config/limits.json) and are listed on the public site.
 
 ## How it fits together
@@ -78,9 +80,10 @@ Other commands: `npm run build`, `npm run db:seed`, `npm run db:claim -- <clerk_
 ## Repository layout
 
 ```
-pages/ components/ layouts/   dashboard (Nuxt)
+pages/ components/ layouts/   dashboard (Nuxt); pages/admin/ is the administration
 server/api/                   HTTP routes
-server/middleware/            landing (dev only), CLI token authentication
+server/middleware/            landing (dev only), CLI token authentication, CSRF
+server/api/admin/             administration routes (404 for everyone but administrators)
 server/utils/                 database, storage, limits, mappers
 worker/                       build and publish worker, shell server (shell-gateway.mjs)
 prisma/                       schema and migrations
