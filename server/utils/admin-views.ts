@@ -47,15 +47,27 @@ export function auditView(row: AuditLog) {
   }
 }
 
+// Chiffres Clerk gardés 30 secondes : la vue d'ensemble se relit toutes les 15 s, Clerk n'a pas besoin d'être interrogé à chaque fois
+let countCache: { at: number, value: number | null } | null = null
+let signupsCache: { at: number, value: Awaited<ReturnType<typeof listUsers>>['users'] } | null = null
+const MEMO_MS = 30_000
+
 export async function getClerkCount(event: H3Event): Promise<number | null> {
-  try { return await clerkClient(event).users.getCount() } catch { return null }
+  if (countCache && Date.now() - countCache.at < MEMO_MS) return countCache.value
+  let value: number | null = null
+  try { value = await clerkClient(event).users.getCount() } catch { value = countCache?.value ?? null }
+  countCache = { at: Date.now(), value }
+  return value
 }
 
 export async function getRecentSignups(event: H3Event, limit: number) {
+  if (signupsCache && Date.now() - signupsCache.at < MEMO_MS) return signupsCache.value
+  let users: Awaited<ReturnType<typeof listUsers>>['users'] = []
   try {
-    const { users } = await listUsers(event, { limit, offset: 0, orderBy: '-created_at' })
-    return users
+    users = (await listUsers(event, { limit, offset: 0, orderBy: '-created_at' })).users
   } catch {
-    return []
+    users = signupsCache?.value ?? []
   }
+  signupsCache = { at: Date.now(), value: users }
+  return users
 }
