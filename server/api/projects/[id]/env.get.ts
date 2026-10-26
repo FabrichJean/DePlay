@@ -8,5 +8,5 @@ export default defineEventHandler(async (event) => {
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   assertOwner(project, userId)
 
-  return { variables: JSON.parse(project.envVars || '[]') as EnvVariable[] }
+  return { variables: readProjectEnv(project.envVars) as EnvVariable[] }
 })

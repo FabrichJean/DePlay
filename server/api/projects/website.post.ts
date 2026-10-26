@@ -108,7 +108,7 @@ export default defineEventHandler(async (event) => {
         ownerId: userId,
         fileCount: isUpload ? fileCount : 0,
         sourceBytes: isUpload ? totalBytes : 0,
-        envVars: JSON.stringify(envVariables),
+        envVars: sealProjectEnv(envVariables),
         type: isService ? 'webservice' : 'website',
         startCommand: isService ? body.startCommand!.trim() : '',
         runtime: isService && isRuntime(body.runtime) ? body.runtime : 'node',
