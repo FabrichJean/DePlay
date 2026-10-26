@@ -194,7 +194,25 @@ async function signOut() {
 }
 
 .sidebar > .spacer {
-  flex: 1 0 12px;
+  flex: 0 0 12px;
+}
+
+/* Le menu défile seul, sans barre visible : l'en-tête et le bas de la barre restent en place */
+.sidebar > .nav {
+  flex: 1 1 auto;
+  min-height: 132px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+.sidebar > .nav > * {
+  flex-shrink: 0;
+}
+
+.nav::-webkit-scrollbar {
+  display: none;
 }
 
 
