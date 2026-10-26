@@ -1,294 +1,278 @@
 <script setup lang="ts">
-// Carte « nouveautés » de la barre latérale : pile de cartes, la plus récente devant, que l'on ferme une à une
+import type { IconName } from '~/constants/icons'
+
+// Nouveautés dans la barre latérale : une carte compacte, on passe de l'une à l'autre avec les points, on ferme celle qu'on a lue
 interface NewsItem {
   id: string
   title: string
+  text: string
   date: string
-  to: string
+  icon: IconName
+  /** Lien interne, externe, ou ouverture de la palette de commandes */
+  to?: string
   external?: boolean
-  preview: 'ui' | 'build' | 'cli'
+  action?: 'palette'
 }
 
 const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
+const MAX = 5
+const FRESH_DAYS = 7
 
-// Du plus récent au plus ancien
+// Du plus récent au plus ancien ; chaque entrée décrit quelque chose qui existe vraiment
 const NEWS: NewsItem[] = [
-  { id: '2026-10-24-console', title: 'New console and command palette', date: '2026-10-24', to: '/usage', preview: 'ui' },
-  { id: '2026-10-11-builds', title: 'Builds now get 2 GB and 2 vCPU', date: '2026-10-11', to: `${siteBase}/docs#deploy`, external: true, preview: 'build' },
-  { id: '2026-10-07-cli', title: 'Deploy from your terminal with deplay-cli', date: '2026-10-07', to: `${siteBase}/docs#cli`, external: true, preview: 'cli' },
+  { id: '2026-10-26-domains', title: 'Custom domains with free HTTPS', text: 'Serve a project on your own domain. The certificate is issued and renewed for you.', date: '2026-10-26', icon: 'globe', to: `${siteBase}/docs#more`, external: true },
+  { id: '2026-10-26-deploy-tools', title: 'Auto-deploy, rollback and scheduled tasks', text: 'Deploy on every push, go back to an earlier version in one click, run cron jobs on web services.', date: '2026-10-26', icon: 'rocket', to: `${siteBase}/docs#more`, external: true },
+  { id: '2026-10-26-alerts', title: 'Alerts when something breaks', text: 'Get an e-mail, a Slack or Discord message when a build fails or a site goes down.', date: '2026-10-26', icon: 'bell', to: '/settings?tab=notifications' },
+  { id: '2026-10-24-console', title: 'New console and command palette', text: 'Press ⌘K to jump to any page or project.', date: '2026-10-24', icon: 'search', action: 'palette' },
+  { id: '2026-10-07-cli', title: 'Deploy from your terminal', text: 'One command from any folder: npx deplay-cli deploy.', date: '2026-10-07', icon: 'terminal', to: `${siteBase}/docs#cli`, external: true },
 ]
 
+const { open: openPalette } = useCommandPalette()
+
 const dismissed = useCookie<string[]>('deplay-news-dismissed', { default: () => [], maxAge: 60 * 60 * 24 * 365 })
-const visible = computed(() => NEWS.filter((item) => !dismissed.value.includes(item.id)).slice(0, 3))
-const front = computed(() => visible.value[0])
+const visible = computed(() => NEWS.filter((item) => !dismissed.value.includes(item.id)).slice(0, MAX))
+
+const position = ref(0)
+const current = computed(() => visible.value[Math.min(position.value, visible.value.length - 1)])
 
 function dismiss() {
-  if (front.value) dismissed.value = [...dismissed.value, front.value.id]
+  if (!current.value) return
+  dismissed.value = [...dismissed.value, current.value.id]
+  position.value = Math.min(position.value, Math.max(0, visible.value.length - 1))
+}
+
+function next() {
+  position.value = (position.value + 1) % visible.value.length
 }
 
 function formatDate(value: string): string {
-  return new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
+  return new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 }
+
+// « New » pendant une semaine : le calcul se fait une fois montée, pour ne pas différer entre serveur et navigateur
+const now = ref(0)
+onMounted(() => { now.value = Date.now() })
+const fresh = computed(() => !!current.value && now.value > 0 && now.value - new Date(`${current.value.date}T12:00:00`).getTime() < FRESH_DAYS * 86_400_000)
 </script>
 
 <template>
-  <div v-if="front" class="news" :style="{ '--n': visible.length }">
-    <span v-if="visible.length > 2" class="layer l2" aria-hidden="true" />
-    <span v-if="visible.length > 1" class="layer l1" aria-hidden="true" />
-
-    <article class="ncard">
-      <NuxtLink :to="front.to" :external="front.external" class="body">
-        <div class="preview" :class="`p-${front.preview}`" aria-hidden="true">
-          <template v-if="front.preview === 'cli'">
-            <div class="mini"><i /><i /><i /></div>
-            <div class="line"><b>$</b> npx deplay-cli deploy</div>
-            <div class="line mut">› Packing 12 files</div>
-            <div class="line ok">✔ Live at my-site.fabrich.site</div>
-          </template>
-          <template v-else-if="front.preview === 'build'">
-            <div class="big">2<small>GB</small> <span>·</span> 2<small>vCPU</small></div>
-            <div class="bar"><i /></div>
-            <div class="line mut">per build, isolated container</div>
-          </template>
-          <template v-else>
-            <div class="pal"><span>Search or jump to…</span><kbd>⌘K</kbd></div>
-            <div class="pal-row on">Overview</div>
-            <div class="pal-row">Websites</div>
-            <div class="pal-row">New website</div>
-          </template>
-        </div>
-        <div class="text">
-          <p class="title">{{ front.title }}</p>
-          <p class="date">{{ formatDate(front.date) }}</p>
-        </div>
-      </NuxtLink>
-      <button type="button" class="close" aria-label="Dismiss" @click="dismiss">
-        <AppIcon name="x" :size="18" />
+  <aside v-if="current" class="news" aria-label="What's new">
+    <header class="top">
+      <span class="kicker">What's new</span>
+      <div v-if="visible.length > 1" class="dots" role="group" aria-label="News">
+        <button v-for="(item, index) in visible" :key="item.id" type="button" class="dot" :class="{ on: item.id === current.id }" :aria-label="`${index + 1} of ${visible.length}: ${item.title}`" :aria-current="item.id === current.id" @click="position = index" />
+      </div>
+      <button type="button" class="close" aria-label="Dismiss" title="Dismiss" @click="dismiss">
+        <AppIcon name="x" :size="14" />
       </button>
-    </article>
-  </div>
+    </header>
+
+    <component
+      :is="current.action ? 'button' : 'NuxtLink'"
+      v-bind="current.action ? { type: 'button' } : { to: current.to, external: current.external }"
+      class="item"
+      @click="current.action === 'palette' ? openPalette() : undefined"
+    >
+      <span class="chip"><AppIcon :name="current.icon" :size="16" /></span>
+      <span class="txt">
+        <span class="meta"><b v-if="fresh">New</b>{{ formatDate(current.date) }}</span>
+        <strong class="title">{{ current.title }}</strong>
+        <span class="desc">{{ current.text }}</span>
+      </span>
+    </component>
+
+    <button v-if="visible.length > 1" type="button" class="more" @click="next">
+      Next <span class="mono">{{ visible.findIndex((item) => item.id === current?.id) + 1 }}/{{ visible.length }}</span>
+      <AppIcon name="arrowRight" :size="12" />
+    </button>
+  </aside>
 </template>
 
 <style scoped>
 .news {
   position: relative;
-  padding-top: 12px;
-}
-
-.layer {
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 40px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #0b0b0e;
-}
-
-.l1 {
-  top: 6px;
-  left: 8px;
-  right: 8px;
-  opacity: 0.9;
-}
-
-.l2 {
-  top: 0;
-  left: 16px;
-  right: 16px;
-  background: #09090b;
-  opacity: 0.8;
-}
-
-.ncard {
-  position: relative;
-  border: 1px solid var(--border-strong);
-  border-radius: 14px;
-  background: #0d0d10;
-  overflow: hidden;
-  box-shadow: 0 -10px 24px -14px rgba(0, 0, 0, 0.9);
-}
-
-.body {
-  display: block;
-}
-
-.preview {
-  height: 104px;
-  padding: 12px 14px;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 5px;
+  gap: 8px;
+  padding: 11px 12px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
   background:
-    radial-gradient(90% 120% at 50% 0%, rgba(59, 130, 246, 0.16), transparent 70%),
-    #060608;
-  border-bottom: 1px solid var(--border);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
+    radial-gradient(120% 90% at 0% 0%, rgba(59, 130, 246, 0.13), transparent 62%),
+    #0b0b0e;
 }
 
-.mini {
-  display: flex;
-  gap: 4px;
-  margin-bottom: 3px;
-}
-
-.mini i {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #2a2a30;
-}
-
-.mini i:nth-child(1) { background: #ff5f57; }
-.mini i:nth-child(2) { background: #febc2e; }
-.mini i:nth-child(3) { background: #28c840; }
-
-.line {
-  color: var(--text);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.line b {
-  color: var(--subtle);
-  font-weight: 400;
-}
-
-.line.mut {
-  color: var(--muted);
-}
-
-.line.ok {
-  color: var(--ok);
-}
-
-.big {
-  font-family: var(--font-sans);
-  font-size: 30px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1;
-}
-
-.big small {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--muted);
-  margin: 0 2px 0 3px;
-  letter-spacing: 0;
-}
-
-.big span {
-  color: var(--subtle);
-  margin: 0 4px;
-}
-
-.bar {
-  height: 3px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.bar i {
-  display: block;
-  width: 70%;
-  height: 100%;
-  background: linear-gradient(90deg, var(--primary), #22d3ee);
-}
-
-.pal {
+.top {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  border: 1px solid var(--border-strong);
-  border-radius: 6px;
-  color: var(--muted);
-  font-family: var(--font-sans);
+  gap: 8px;
 }
 
-.pal kbd {
+.kicker {
+  flex: 1;
   font-family: var(--font-mono);
-  font-size: 9px;
-  color: var(--subtle);
-}
-
-.pal-row {
-  padding: 3px 8px;
-  border-radius: 4px;
-  color: var(--muted);
-  font-family: var(--font-sans);
-}
-
-.pal-row.on {
-  background: rgba(255, 255, 255, 0.07);
-  color: var(--text);
-}
-
-.text {
-  padding: 12px 52px 14px 16px;
-}
-
-.title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.date {
-  margin-top: 2px;
-  font-size: 13px;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-/* Écran peu haut : l'illustration rétrécit, puis disparaît ; la pile de cartes reste visible */
-@media (max-height: 880px) {
-  .preview {
-    height: 70px;
-    padding: 8px 14px;
-    gap: 3px;
-  }
-
-  .preview .mini,
-  .preview .line:nth-child(n + 3),
-  .preview .pal-row:nth-child(n + 3),
-  .preview .bar {
-    display: none;
-  }
-
-  .big {
-    font-size: 24px;
-  }
+.dots {
+  display: flex;
+  gap: 4px;
 }
 
-@media (max-height: 800px) {
-  .preview {
-    display: none;
-  }
+.dot {
+  width: 6px;
+  height: 6px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--border-strong);
+  cursor: pointer;
+  transition: background 0.15s, width 0.15s;
+}
+
+.dot:hover {
+  background: var(--subtle);
+}
+
+.dot.on {
+  width: 14px;
+  border-radius: 3px;
+  background: var(--primary);
 }
 
 .close {
-  position: absolute;
-  right: 12px;
-  bottom: 14px;
   display: grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  color: var(--muted);
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--subtle);
+  cursor: pointer;
   transition: color 0.15s, background 0.15s;
 }
 
 .close:hover {
   color: var(--text);
   background: rgba(255, 255, 255, 0.07);
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  margin: 0 -8px;
+  width: calc(100% + 16px);
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s;
+}
+
+.item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.chip {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--primary-border);
+  border-radius: 8px;
+  background: var(--primary-soft);
+  color: var(--primary);
+}
+
+.txt {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--subtle);
+}
+
+.meta b {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--primary);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.title {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+
+.desc {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-end;
+  gap: 6px;
+  padding: 2px 4px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--text);
+}
+
+.more .mono {
+  font-family: var(--font-mono);
+  color: var(--subtle);
+}
+
+/* Écran peu haut : on ne garde que le titre */
+@media (max-height: 820px) {
+  .desc {
+    display: none;
+  }
+}
+
+@media (max-height: 700px) {
+  .more {
+    display: none;
+  }
 }
 </style>
