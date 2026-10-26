@@ -50,7 +50,7 @@ const tone = (percent: number) => (percent >= 90 ? 'danger' : percent >= 80 ? 'w
           <h3>Folders</h3>
           <dl class="adm-kv" style="grid-template-columns: 1fr">
             <div v-for="folder in data.folders" :key="folder.key" class="row">
-              <dt>{{ folderLabels[folder.key] ?? folder.key }} <span class="adm-mono adm-muted">{{ folder.path }}</span></dt>
+              <dt>{{ folderLabels[folder.key] ?? folder.key }}<br><span class="adm-mono adm-muted path">{{ folder.path }}</span></dt>
               <dd>{{ adminBytes(folder.bytes) }}</dd>
             </div>
           </dl>
@@ -111,6 +111,10 @@ const tone = (percent: number) => (percent >= 90 ? 'danger' : percent >= 80 ? 'w
 .row dt {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.path {
+  font-size: 11px;
 }
 
 .row dd {

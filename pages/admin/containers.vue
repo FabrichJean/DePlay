@@ -5,7 +5,7 @@ const { data, refresh, pending, error } = await useFetch<any>('/api/admin/contai
 const { run, busy } = useAdminAction()
 
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { timer = setInterval(() => refresh(), 10_000) })
+onMounted(() => { timer = setInterval(() => refresh(), 15_000) })
 onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 
 const kind = ref('all')
