@@ -21,6 +21,17 @@ interface Limits {
   /** Ressources de chaque web service (conteneur) */
   webServiceMemory: string
   webServiceCpus: string
+  /** Versions précédentes d'un site gardées pour le retour arrière (copie du dossier publié) */
+  releasesKept: number
+  /** Versions précédentes d'un web service gardées pour le retour arrière (dossier de build complet, avec ses dépendances) */
+  serviceReleasesKept: number
+  /** Tâches planifiées par web service */
+  maxCronJobsPerService: number
+  /** Écart minimal entre deux exécutions d'une tâche, en minutes */
+  cronMinIntervalMinutes: number
+  /** Domaines personnalisés par projet et par compte */
+  maxCustomDomainsPerProject: number
+  maxCustomDomainsPerAccount: number
 }
 
 // config/limits.json : lu par l'application et par le worker, source unique
