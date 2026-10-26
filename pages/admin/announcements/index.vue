@@ -28,7 +28,7 @@ const percent = (part: number, total: number) => (total ? `${Math.round((part / 
     <header class="adm-head">
       <div>
         <h2>Announcements</h2>
-        <p class="adm-sub">A window shown once to every signed-in user: a text, a link and any number of images, GIFs or videos. You see who saw it, when, and whether they closed it or followed the link.</p>
+        <p class="adm-sub">A window shown once to every signed-in user (or only to new accounts, for a welcome message): a text, a link and any number of images, GIFs or videos. You see who saw it, when, and whether they closed it or followed the link.</p>
       </div>
       <button type="button" class="btn btn-primary btn-small" :disabled="creating" @click="creating = true">New announcement</button>
     </header>
@@ -49,7 +49,7 @@ const percent = (part: number, total: number) => (total ? `${Math.round((part / 
         <tbody>
           <tr v-for="item in data?.items ?? []" :key="item.id">
             <td><div class="adm-cell"><NuxtLink :to="`/admin/announcements/${item.id}`" class="main adm-link">{{ item.title }}</NuxtLink><span v-if="item.body" class="meta">{{ item.body.slice(0, 90) }}{{ item.body.length > 90 ? '…' : '' }}</span></div></td>
-            <td><div class="adm-cell"><span><AdminPill :tone="tone(item.phase)" :label="label(item.phase)" /></span><span v-if="item.startsAt && item.phase === 'scheduled'" class="meta">from {{ adminDate(item.startsAt) }}</span><span v-else-if="item.endsAt" class="meta">until {{ adminDate(item.endsAt) }}</span></div></td>
+            <td><div class="adm-cell"><span><AdminPill :tone="tone(item.phase)" :label="label(item.phase)" /> <AdminPill v-if="item.audience === 'new'" tone="info" :label="`New users · ${item.newUserDays} d`" /></span><span v-if="item.startsAt && item.phase === 'scheduled'" class="meta">from {{ adminDate(item.startsAt) }}</span><span v-else-if="item.endsAt" class="meta">until {{ adminDate(item.endsAt) }}</span></div></td>
             <td class="nowrap">{{ item.media.length || '—' }}</td>
             <td class="nowrap">{{ item.stats.viewers }}</td>
             <td class="nowrap">{{ item.stats.clicked }} <span class="adm-muted">{{ item.link || item.linkUrl ? percent(item.stats.clicked, item.stats.viewers) : '' }}</span></td>

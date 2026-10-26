@@ -418,6 +418,9 @@ model Announcement {
   /// Fenêtre d'affichage facultative : l'annonce n'est montrée qu'entre ces deux dates
   startsAt    DateTime?
   endsAt      DateTime?
+  /// « everyone » ou « new » : seulement les comptes créés depuis `newUserDays` jours (annonce de bienvenue)
+  audience    String    @default("everyone")
+  newUserDays Int       @default(14)
   createdBy   String    @default("")
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
