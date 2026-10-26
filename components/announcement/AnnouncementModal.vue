@@ -73,12 +73,12 @@ onBeforeUnmount(() => {
 <template>
   <Teleport to="body">
     <div class="backdrop" @pointerdown.self="close('backdrop')">
-      <div ref="dialog" class="modal" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
+      <div ref="dialog" class="modal" :class="{ wide: announcement.media.length > 0 }" role="dialog" aria-modal="true" :aria-labelledby="titleId" tabindex="-1">
         <button type="button" class="x" aria-label="Close" @click="close('button')"><AppIcon name="x" :size="16" /></button>
 
         <div v-if="slides.length" class="stage" @pointerdown="onPointerDown" @pointerup="onPointerUp">
           <template v-for="(item, position) in slides" :key="item.id">
-            <img v-if="item.kind === 'image'" v-show="position === index" :src="item.url" :alt="item.alt" class="media" draggable="false">
+            <img v-if="item.kind === 'image'" v-show="position === index" :src="item.url" :alt="item.alt" class="media" draggable="false" loading="lazy" decoding="async">
             <video v-else-if="position === index" :key="`v-${item.id}`" :src="item.url" class="media" controls playsinline muted loop autoplay preload="metadata" :aria-label="item.alt || 'Video'" />
           </template>
           <template v-if="slides.length > 1">
@@ -131,6 +131,11 @@ onBeforeUnmount(() => {
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   outline: none;
   animation: rise 0.22s ease-out;
+}
+
+/* Avec des images : plus large, pour que les captures restent lisibles */
+.modal.wide {
+  width: min(760px, 100%);
 }
 
 .x {

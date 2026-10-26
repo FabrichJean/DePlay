@@ -7,8 +7,11 @@ mêmes mesures que les changements de scène. Les bruitages (impacts, tics, souf
 instants que la page déclare dans out/sfx.json (python3 render.py sfx).
 
   python3 music.py        écrit out/music.wav
+  FILM=short LANG_VIDEO=fr python3 music.py    bande-son du film court vertical (out/music-short-<lang>.wav), plus discrète
+                                                pour laisser la place à la voix : sections, durée et bruitages viennent du calendrier de la voix
 """
 import json
+import os
 import wave
 from pathlib import Path
 
@@ -18,9 +21,14 @@ SR = 44100
 BPM = 120
 BEAT = 60 / BPM
 BAR = BEAT * 4
-BARS = 70
-DUR = BARS * BAR
+BARS = 82
+SHORT = os.environ.get("FILM") == "short"
+LANG = os.environ.get("LANG_VIDEO", "fr")
 OUT = Path(__file__).resolve().parent / "out"
+if SHORT:
+    # durée = celle de la voix (voice.py écrit out/short-timing-<lang>.js : « window.SHORT = {...} »)
+    BARS = int(np.ceil(json.loads((OUT / f"short-timing-{LANG}.js").read_text().split("=", 1)[1])["total"] / BAR)) + 1
+DUR = BARS * BAR
 rng = np.random.default_rng(7)
 N = int((DUR + 3) * SR)
 
@@ -153,16 +161,32 @@ SECTIONS = [
     (24, 30, 0.95, 1, 16, 1.0, 0.7, 16),
     (30, 36, 0.9, 1, 16, 0.9, 0.8, 16),   # le shell
     (36, 40, 0.8, 0, 8, 0.7, 1.0, 8),      # les buckets : un peu plus aéré
-    (40, 48, 0.95, 1, 16, 0.9, 0.8, 16),
-    (48, 51, 0.0, 0, 0, 0.5, 1.3, 8),
-    (51, 57, 1.0, 1, 16, 1.1, 0.7, 16),
-    (57, 63, 0.6, 0, 8, 0.5, 1.1, 8),
-    (63, 66, 1.0, 1, 16, 1.0, 0.8, 16),
-    (66, 70, 0.0, 0, 0, 0.0, 1.4, 8),
+    (40, 44, 0.9, 1, 16, 0.9, 0.9, 16),    # le domaine
+    (44, 48, 0.95, 1, 16, 1.0, 0.8, 16),   # le push et le retour arrière
+    (48, 52, 0.85, 0, 8, 0.8, 1.0, 8),     # la surveillance : un peu plus posé
+    (52, 60, 0.95, 1, 16, 0.9, 0.8, 16),   # les arguments
+    (60, 63, 0.0, 0, 0, 0.5, 1.3, 8),
+    (63, 69, 1.0, 1, 16, 1.1, 0.7, 16),
+    (69, 75, 0.6, 0, 8, 0.5, 1.1, 8),
+    (75, 78, 1.0, 1, 16, 1.0, 0.8, 16),
+    (78, 82, 0.0, 0, 0, 0.0, 1.4, 8),
 ]
-RISERS = [(4, 6), (23, 24), (29, 30), (35, 36), (47, 48), (49.2, 51), (61, 63), (64.7, 65.75)]
-ROLLS = [5, 47, 62]  # mesures de roulement de claps avant une chute
-IMPACTS = [6, 10, 24, 30, 36, 40, 51, 63, 66]
+RISERS = [(4, 6), (23, 24), (29, 30), (35, 36), (39, 40), (43, 44), (47, 48), (51, 52), (59, 60), (61.2, 63), (73, 75), (76.7, 77.75)]
+ROLLS = [5, 59, 74]  # mesures de roulement de claps avant une chute
+IMPACTS = [6, 10, 24, 30, 36, 40, 44, 48, 52, 63, 75, 78]
+if SHORT:
+    # une section par scène : le kick entre à la 3e mesure (après l'accroche), les nappes tiennent tout le film, la fin retombe
+    last = BARS
+    SECTIONS = [
+        (0, 2, 0.0, 0, 0, 0.0, 1.0, 0),
+        (2, 4, 0.7, 0, 8, 0.6, 1.0, 8),
+        (4, last - 5, 0.8, 1, 8, 0.8, 0.9, 8),
+        (last - 5, last - 1, 0.5, 0, 8, 0.6, 1.0, 8),
+        (last - 1, last + 1, 0.0, 0, 0, 0.0, 1.2, 0),
+    ]
+    RISERS = [(3, 4)]
+    ROLLS = []
+    IMPACTS = [4, last - 5]
 
 
 def section(bar):
@@ -267,7 +291,7 @@ wetR = reverb(padR * 0.6 + arpR * 0.5)
 
 # bruitages calés sur l'image
 sfx_bus = np.zeros(N)
-events_path = OUT / "sfx.json"
+events_path = OUT / (f"sfx-short-{LANG}.json" if SHORT else "sfx.json")
 events = json.loads(events_path.read_text()) if events_path.exists() else []
 HIT, TICK = sfx_hit(), sfx_tick()
 whoosh_cache = [sfx_whoosh(), sfx_whoosh(0.7)]
@@ -283,6 +307,9 @@ for e in events:
 
 left = drums * 1.0 + bass * 0.9 + padL * 0.55 + arpL * 0.5 + wetL * 0.7 + fx * 0.6 + sfx_bus
 right = drums * 1.0 + bass * 0.9 + padR * 0.55 + arpR * 0.5 + wetR * 0.7 + fx * 0.6 + sfx_bus
+if SHORT:  # sous la voix : batterie et arpège plus discrets (le mixage final ajoute un ducking sous la voix)
+    left = drums * 0.55 + bass * 0.7 + padL * 0.6 + arpL * 0.3 + wetL * 0.7 + fx * 0.4 + sfx_bus * 0.8
+    right = drums * 0.55 + bass * 0.7 + padR * 0.6 + arpR * 0.3 + wetR * 0.7 + fx * 0.4 + sfx_bus * 0.8
 
 mix = np.stack([left, right], axis=1)[: int(DUR * SR)]
 # fondus : entrée courte, sortie sur les 1,4 dernières secondes (comme l'image)
@@ -294,7 +321,7 @@ peak = np.abs(mix).max()
 mix = np.tanh(mix / peak * 1.25) / np.tanh(1.25) * 0.89
 pcm = (np.clip(mix, -1, 1) * 32767).astype(np.int16)
 OUT.mkdir(exist_ok=True)
-with wave.open(str(OUT / "music.wav"), "wb") as w:
+with wave.open(str(OUT / (f"music-short-{LANG}.wav" if SHORT else "music.wav")), "wb") as w:
     w.setnchannels(2)
     w.setsampwidth(2)
     w.setframerate(SR)

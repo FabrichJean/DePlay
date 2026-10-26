@@ -1,0 +1,46 @@
+{
+  "fr": {
+    "voice": "fr_FR-siwis-medium",
+    "length_scale": 0.95,
+    "segments": [
+      { "scene": "hook",   "show": "Ton site est codé. Mais il n'est toujours pas en ligne ?",
+        "say": "Ton site est codé. Mais il n'est toujours pas en ligne ?" },
+      { "scene": "deploy", "show": "Avec Deplay, tu importes ton dépôt GitHub, ou tu lances une seule commande depuis ton dossier.",
+        "say": "Avec Deploï, tu importes ton dépôt Guite-heub, ou tu lances une seule commande depuis ton dossier." },
+      { "scene": "live",   "show": "Le build démarre en direct, dans un conteneur isolé. Et ton site est en ligne, en HTTPS.",
+        "say": "Le bilde démarre en direct, dans un conteneur isolé. Et ton site est en ligne, en H T T P S." },
+      { "scene": "domain", "show": "Tu veux ton propre domaine ? Ajoute-le, prouve-le avec un enregistrement DNS, et le certificat HTTPS est gratuit et se renouvelle tout seul.",
+        "say": "Tu veux ton propre domaine ? Ajoute-le, prouve-le avec un enregistrement D N S, et le certificat H T T P S est gratuit, et se renouvelle tout seul." },
+      { "scene": "auto",   "show": "Chaque push déploie automatiquement. Un souci ? Retour arrière en un clic, sans rebuild.",
+        "say": "Chaque pouche déploie automatiquement. Un souci ? Retour arrière en un clic, sans ribilde." },
+      { "scene": "watch",  "show": "Et si ton site tombe, tu es prévenu par e-mail, Slack ou Discord.",
+        "say": "Et si ton site tombe, tu es prévenu par imèl, Slak ou Discorde." },
+      { "scene": "extras", "show": "Il y a aussi un terminal dans le navigateur, et des buckets pour tes fichiers.",
+        "say": "Il y a aussi un terminal dans le navigateur, et des beuquettes pour tes fichiers." },
+      { "scene": "cta",    "show": "Deplay. Publie sans DevOps. Lien dans la bio.",
+        "say": "Deploï. Publie sans Dévopse. Lien dans la bio." }
+    ]
+  },
+  "en": {
+    "voice": "en_US-lessac-medium",
+    "length_scale": 0.95,
+    "segments": [
+      { "scene": "hook",   "show": "Your site is built. But it's still not online?",
+        "say": "Your site is built. But it's still not online?" },
+      { "scene": "deploy", "show": "With Deplay, you import your GitHub repository, or run a single command from your folder.",
+        "say": "With Deploy, you import your GitHub repository, or run a single command from your folder." },
+      { "scene": "live",   "show": "The build streams live, in an isolated container. And your site is online, over HTTPS.",
+        "say": "The build streams live, in an isolated container. And your site is online, over H T T P S." },
+      { "scene": "domain", "show": "Want your own domain? Add it, prove it with a DNS record, and the HTTPS certificate is free and renews itself.",
+        "say": "Want your own domain? Add it, prove it with a D N S record, and the H T T P S certificate is free, and renews itself." },
+      { "scene": "auto",   "show": "Every push deploys automatically. Something wrong? Roll back in one click, no rebuild.",
+        "say": "Every push deploys automatically. Something wrong? Roll back in one click, no rebuild." },
+      { "scene": "watch",  "show": "And if your site goes down, you get an e-mail, a Slack or a Discord message.",
+        "say": "And if your site goes down, you get an email, a Slack or a Discord message." },
+      { "scene": "extras", "show": "There's also a terminal in your browser, and buckets for your files.",
+        "say": "There's also a terminal in your browser, and buckets for your files." },
+      { "scene": "cta",    "show": "Deplay. Ship without DevOps. Link in bio.",
+        "say": "Deploy. Ship without DevOps. Link in bio." }
+    ]
+  }
+}

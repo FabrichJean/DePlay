@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Deplay · film court (vertical)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="fonts/local.css">
+<link rel="stylesheet" href="video.css">
+<link rel="stylesheet" href="short.css">
+</head>
+<body class="short">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="dg" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/>
+    </linearGradient>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div id="cam"></div>
+  <div id="hud" data-theme="dark"><div class="hud-top"><div class="hud-brand"></div><div class="hud-label" id="hudLabel"></div><div class="hud-time" id="hudTime"></div></div><div class="hud-bar"><i id="hudBar"></i></div></div>
+  <div id="wipeA" class="wipe"></div>
+  <div id="wipeB" class="wipe b"></div>
+  <div id="flash"></div>
+  <div id="vignette"></div>
+  <canvas id="grain" width="540" height="960"></canvas>
+  <div id="fade"></div>
+</div>
+
+<script>
+  // la langue vient de ?lang= ; le calendrier de la voix est écrit par voice.py (out/short-timing-<lang>.js)
+  const q = new URLSearchParams(location.search)
+  window.LANG = q.get('lang') === 'en' ? 'en' : 'fr'
+  document.documentElement.lang = window.LANG
+  document.write(`<script src="out/short-timing-${window.LANG}.js"><\/script>`)
+</script>
+<script src="engine.js"></script>
+<script src="scenes-short.js"></script>
+<script>
+  (() => {
+    const D = window.DEPLAY
+    D.wireTransitions()
+    const params = new URLSearchParams(location.search)
+    const render = params.has('render')
+    if (params.has('clean')) document.body.classList.add('clean')
+    const stage = document.getElementById('stage')
+    function fit() {
+      if (render) return
+      const s = Math.min(innerWidth / 1080, innerHeight / 1920)
+      stage.style.transform = `scale(${s})`
+      stage.style.left = (innerWidth - 1080 * s) / 2 + 'px'
+      stage.style.top = (innerHeight - 1920 * s) / 2 + 'px'
+    }
+    addEventListener('resize', fit)
+    fit()
+    const total = window.SHORT.total
+    window.seek = (t) => D.seek(t)
+    window.shortDuration = () => total
+    window.sfxEvents = () => D.SFX.slice().sort((a, b) => a.t - b.t)
+    if (render) { D.seek(0); return }
+    let t = params.has('t') ? parseFloat(params.get('t')) : 0
+    let playing = !params.has('t')
+    let last = performance.now()
+    addEventListener('keydown', (e) => {
+      if (e.code === 'Space') playing = !playing
+      if (e.code === 'ArrowRight') t = Math.min(total, t + 1)
+      if (e.code === 'ArrowLeft') t = Math.max(0, t - 1)
+    })
+    function loop(now) {
+      if (playing) { t += (now - last) / 1000; if (t > total) t = 0 }
+      last = now
+      D.seek(t)
+      requestAnimationFrame(loop)
+    }
+    requestAnimationFrame(loop)
+  })()
+</script>
+</body>
+</html>

@@ -6,7 +6,7 @@
   const BPM = 120
   const BEAT = 60 / BPM
   const BAR = BEAT * 4
-  const TOTAL_BARS = 70
+  const TOTAL_BARS = 82
   const DUR = TOTAL_BARS * BAR
   const TAIL = BEAT * 1.4 // une scène reste affichée sous la suivante pendant la transition
 
@@ -219,7 +219,7 @@
   }
 
   // intensité de la pulsation caméra par mesure (calée sur la musique)
-  const PULSE = [[0, 2, 0], [2, 10, 1], [10, 16, 0.8], [16, 24, 0.5], [24, 30, 0.9], [30, 38, 1], [38, 41, 0.3], [41, 47, 1.2], [47, 53, 0.4], [53, 60, 1]]
+  const PULSE = [[0, 2, 0], [2, 10, 1], [10, 16, 0.8], [16, 24, 0.5], [24, 30, 0.9], [30, 38, 1], [38, 40, 0.3], [40, 52, 1], [52, 59, 1.2], [59, 65, 0.4], [65, 72, 1]]
   function pulseAt(t) {
     const bar = t / BAR
     let amp = 0
@@ -227,6 +227,27 @@
     const ph = (t % BEAT) / BEAT
     return amp * Math.exp(-ph * 6.5)
   }
+
+  // Titres des scènes à deux colonnes : jamais de retour à la ligne (il chevaucherait le sous-titre), et jamais plus larges que
+  // la colonne de texte (la fenêtre commence à droite). Un titre trop large est réduit ; la mesure se fait une fois la scène visible.
+  const FIT = '.cl-title,.sh-title,.bk-title,.nw-title'
+  const FIT_WIDTH = 670
+  function fitTitles(root) {
+    for (const el of root.querySelectorAll(FIT)) {
+      el.style.whiteSpace = 'nowrap'
+      el.style.width = 'auto'
+      el.style.fontSize = ''
+      const base = parseFloat(getComputedStyle(el).fontSize)
+      let widest = 0
+      for (const line of el.children) {
+        const range = document.createRange()
+        range.selectNodeContents(line)
+        widest = Math.max(widest, range.getBoundingClientRect().width)
+      }
+      if (widest > FIT_WIDTH) el.style.fontSize = `${Math.floor(base * FIT_WIDTH / widest)}px`
+    }
+  }
+  document.fonts.ready.then(() => scenes.forEach((sc) => { sc.fitted = false }))
 
   const fade = document.getElementById('fade')
   let lastFrame = -1
@@ -239,6 +260,7 @@
       sc.el.style.display = visible ? 'block' : 'none'
       if (t >= sc.t0) current = sc
       if (!visible) continue
+      if (!sc.fitted) { sc.fitted = true; fitTitles(sc.el) }
       for (const [el, props] of sc.tracks) applyEl(el, props, t)
       for (const tx of sc.texts) {
         const n = clamp(Math.floor((t - tx.at) * tx.cps), 0, tx.str.length)
