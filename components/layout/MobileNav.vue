@@ -50,6 +50,8 @@ const links = [
   { label: 'Docs', to: `${siteBase}/docs` },
   { label: 'Runtimes', to: `${siteBase}/runtimes` },
   { label: 'CLI', to: `${siteBase}/docs#cli` },
+  { label: 'Terms', to: `${siteBase}/terms` },
+  { label: 'Privacy', to: `${siteBase}/privacy` },
 ]
 
 const storage = computed(() => projectsData.value?.usage.items.find((item) => item.label === 'Storage'))
@@ -405,7 +407,8 @@ h2 {
 
 .links {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 8px 18px;
   padding: 10px 12px 6px;
   font-size: 12.5px;
   color: var(--muted);
