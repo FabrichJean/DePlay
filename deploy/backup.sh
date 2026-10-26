@@ -23,3 +23,11 @@ tar -C "$APP/storage" -czf "$dir/files.tar.gz" projects buckets 2>/dev/null || t
 # Rotation : on garde les plus récentes
 ls -1d "$DEST"/2[0-9]*-* 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do rm -rf "$old"; done
 echo "backup: $dir ($(du -sh "$dir" | cut -f1))"
+
+# État lisible par l'application (page Sécurité de l'administration) : date, taille, nombre de sauvegardes gardées. Aucun secret.
+status="$APP/storage/backup-status.json"
+count=$(ls -1d "$DEST"/2[0-9]*-* 2>/dev/null | wc -l | tr -d ' ')
+size=$(du -sk "$dir" | cut -f1)
+printf '{"at":"%s","name":"%s","kilobytes":%s,"count":%s}\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(basename "$dir")" "$size" "$count" > "$status.tmp"
+chmod 644 "$status.tmp"
+mv "$status.tmp" "$status"
