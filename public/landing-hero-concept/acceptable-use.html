@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceptable Use & Abuse Reporting — Deplay</title>
+<meta name="description" content="What is not allowed on Deplay and how to report abuse.">
+<script>try{var t=localStorage.getItem('deplay-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .legal{display:grid;grid-template-columns:200px 1fr;gap:56px;padding:40px 0 100px}
+  .legal-nav{position:sticky;top:90px;align-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .legal-nav a{font-size:13px;color:var(--muted);padding:7px 0}
+  .legal-nav a:hover,.legal-nav a.is-active{color:var(--text)}
+  .legal h1{font-size:34px;font-weight:800;letter-spacing:-0.02em;margin:0 0 6px}
+  .legal .upd{font-size:12.5px;color:var(--subtle);margin:0 0 26px}
+  .legal .lede{font-size:15px;color:var(--soft);max-width:640px;margin:0 0 6px}
+  .legal h2{font-size:18px;font-weight:700;margin:34px 0 10px;scroll-margin-top:84px}
+  .legal p,.legal li{font-size:14px;line-height:1.75;color:var(--muted);max-width:660px}
+  .legal p{margin:0 0 12px}
+  .legal ul{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:7px}
+  .legal strong{color:var(--text);font-weight:600}
+  .legal a{color:var(--accent-light);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+  .legal a:hover{text-decoration-color:var(--accent-light)}
+  .legal .legal-nav a{color:var(--muted);text-decoration:none}
+  .legal .legal-nav a:hover,.legal .legal-nav a.is-active{color:var(--text)}
+  .legal [hidden]{display:none}
+  @media (max-width:720px){ .legal{grid-template-columns:1fr;gap:24px} .legal-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:16px} }
+</style>
+</head>
+<body data-title-key="legal.acceptable-use.title">
+<div class="wrap">
+  <header>
+    <a href="/" class="brand" aria-label="Deplay — home">
+      <svg width="24" height="24" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dpl" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl)"/></svg>
+      Deplay
+    </a>
+    <nav>
+      <div class="nav-links">
+        <a href="/runtimes" data-i18n="nav.runtimes">Runtimes</a>
+        <a href="/#cli" data-i18n="nav.cli">Command line</a>
+        <a href="/docs" data-i18n="nav.docs">Docs</a>
+      </div>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle theme">
+        <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <div class="lang-switch" id="langSwitch">
+        <button type="button" class="lang-current" id="langToggle" aria-haspopup="listbox" aria-expanded="false">
+          <span class="flag" id="langFlag">🇬🇧</span>
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <ul class="lang-menu" role="listbox">
+          <li><button type="button" class="lang-btn is-active" data-lang="en" role="option"><span class="flag">🇬🇧</span> English</button></li>
+          <li><button type="button" class="lang-btn" data-lang="fr" role="option"><span class="flag">🇫🇷</span> Français</button></li>
+        </ul>
+      </div>
+      <a href="https://ondeplay.fabrich.site/sign-in" data-app="/sign-in" class="nav-cta" data-i18n="nav.cta">Open Deplay</a>
+    </nav>
+  </header>
+
+
+  <main>
+    <div class="legal">
+      <nav class="legal-nav" aria-label="Legal"><a href="/terms" data-i18n="legal.nav.terms">Terms of Service</a><a href="/privacy" data-i18n="legal.nav.privacy">Privacy Policy</a><a href="/acceptable-use" class="is-active" data-i18n="legal.nav.acceptable-use">Acceptable Use & Abuse Reporting</a></nav>
+      <div>
+<article data-lang-only="en">
+<h1>Acceptable Use &amp; Abuse Reporting</h1>
+<p class="upd">Last updated: October 26, 2026</p>
+<p class="lede">What is not allowed on Deplay and how to report abuse.</p>
+<h2 id="en-1-why-this-policy-exists">1. Why this policy exists</h2>
+<p>Deplay lets anyone publish a website or run a service on a shared server. A few people misusing it can get the whole platform blocked or put others at risk. These rules keep it safe and useful for everyone.</p>
+<h2 id="en-2-what-you-must-not-do">2. What you must not do</h2>
+<ul><li><strong>Illegal content</strong>: child sexual abuse material (reported to the authorities without warning), terrorism or incitement to violence, illegal trafficking, content that breaks copyright or other rights, or anything else that is illegal where you or we are.</li><li><strong>Deception and fraud</strong>: phishing, fake login pages, scams, impersonating a person, a company or a service (including look-alike names of banks, platforms or Deplay itself), fake reviews or identities.</li><li><strong>Malware and attacks</strong>: viruses, ransomware or command-and-control servers; scanning, probing or attacking other systems; denial-of-service tools; attempts to access accounts, data or systems that are not yours.</li><li><strong>Abuse of resources</strong>: cryptocurrency mining, open proxies, VPNs or relays, mass file distribution, torrent seeding, sending bulk or unsolicited messages, or any use unrelated to your projects.</li><li><strong>Attacks on the platform</strong>: trying to escape a container, read another account’s data, get around limits, suspensions or rate limits, or interfere with the build worker, the shell server or the network of the server.</li><li><strong>Harm to people</strong>: harassment, threats, publishing other people’s private information, or content that targets someone for who they are.</li><li><strong>Personal data</strong>: collecting or publishing personal data of others without a legal basis, or without the notices the law requires of you.</li></ul>
+<h2 id="en-3-security-testing">3. Security testing</h2>
+<p>If you find a weakness in Deplay, please tell us at <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> before telling anyone else, and do not use it beyond what is needed to show it exists. Do not test the platform in ways that could affect other users (no denial of service, no access to other accounts’ data). We will not take action against good-faith research that follows these rules.</p>
+<h2 id="en-4-what-happens-if-you-break-the-rules">4. What happens if you break the rules</h2>
+<p>Depending on how serious it is, we may remove the content, suspend a project or the whole account, block an address, and report to the authorities. For clear and serious violations we act immediately and may not warn you first. For lesser problems we try to tell you and give you time to fix them. You can reply to us to explain or appeal.</p>
+<h2 id="en-5-reporting-abuse">5. Reporting abuse</h2>
+<p>To report a site, a service or a public link hosted on Deplay, write to <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> with: the address (for example https://name.fabrich.site), what is wrong and why, and how to reach you. We look at reports quickly and answer when you ask us to. Clear violations are usually dealt with within 24 hours.</p>
+<p>For a copyright complaint, please also say which work is concerned, where it is on Deplay, that you own it or act for its owner, and that the information you give is accurate. If you think we removed something by mistake, tell us and we will look again.</p>
+</article>
+<article data-lang-only="fr" hidden>
+<h1>Usage acceptable et signalement d’abus</h1>
+<p class="upd">Dernière mise à jour : 26 octobre 2026</p>
+<p class="lede">Ce qui n’est pas permis sur Deplay et comment signaler un abus.</p>
+<h2 id="fr-1-pourquoi-cette-politique">1. Pourquoi cette politique</h2>
+<p>Deplay permet à chacun de publier un site ou de faire tourner un service sur un serveur partagé. Quelques personnes qui en abusent peuvent faire bloquer toute la plateforme ou mettre les autres en danger. Ces règles la gardent sûre et utile pour tous.</p>
+<h2 id="fr-2-ce-que-vous-ne-devez-pas-faire">2. Ce que vous ne devez pas faire</h2>
+<ul><li><strong>Contenu illégal</strong> : contenu d’abus sexuels sur mineurs (signalé aux autorités sans avertissement), terrorisme ou incitation à la violence, trafics illégaux, contenu qui viole le droit d’auteur ou d’autres droits, ou tout ce qui est illégal là où vous ou nous sommes.</li><li><strong>Tromperie et fraude</strong> : hameçonnage, fausses pages de connexion, escroqueries, usurpation d’une personne, d’une entreprise ou d’un service (y compris des noms ressemblant à ceux de banques, de plateformes ou de Deplay lui-même), faux avis ou fausses identités.</li><li><strong>Logiciels malveillants et attaques</strong> : virus, rançongiciels ou serveurs de commande et de contrôle ; analyse, sondage ou attaque d’autres systèmes ; outils de déni de service ; tentatives d’accéder à des comptes, des données ou des systèmes qui ne sont pas les vôtres.</li><li><strong>Abus de ressources</strong> : minage de cryptomonnaie, proxys ouverts, VPN ou relais, distribution massive de fichiers, partage de torrents, envoi de messages en masse ou non sollicités, ou tout usage étranger à vos projets.</li><li><strong>Attaques contre la plateforme</strong> : tenter de s’échapper d’un conteneur, lire les données d’un autre compte, contourner les limites, suspensions ou limites de débit, ou gêner le worker de build, le serveur de shell ou le réseau du serveur.</li><li><strong>Atteintes aux personnes</strong> : harcèlement, menaces, publication d’informations privées sur autrui, ou contenu qui vise quelqu’un à cause de ce qu’il est.</li><li><strong>Données personnelles</strong> : collecter ou publier des données personnelles d’autrui sans base légale, ou sans les informations que la loi exige de vous.</li></ul>
+<h2 id="fr-3-tests-de-s-curit">3. Tests de sécurité</h2>
+<p>Si vous trouvez une faille dans Deplay, merci de nous l’indiquer à <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> avant d’en parler à quiconque, et de ne pas l’utiliser au-delà de ce qui est nécessaire pour montrer qu’elle existe. Ne testez pas la plateforme d’une manière qui pourrait gêner d’autres utilisateurs (pas de déni de service, pas d’accès aux données d’autres comptes). Nous ne prendrons pas de mesures contre une recherche de bonne foi qui respecte ces règles.</p>
+<h2 id="fr-4-ce-qui-se-passe-si-vous-enfreignez-les-r-gles">4. Ce qui se passe si vous enfreignez les règles</h2>
+<p>Selon la gravité, nous pouvons retirer le contenu, suspendre un projet ou tout le compte, bloquer une adresse, et prévenir les autorités. Pour les violations claires et graves, nous agissons tout de suite et sans vous prévenir d’abord. Pour les problèmes moins graves, nous essayons de vous prévenir et de vous laisser le temps de corriger. Vous pouvez nous répondre pour expliquer ou contester.</p>
+<h2 id="fr-5-signaler-un-abus">5. Signaler un abus</h2>
+<p>Pour signaler un site, un service ou un lien public hébergé sur Deplay, écrivez à <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> en indiquant : l’adresse (par exemple https://nom.fabrich.site), ce qui pose problème et pourquoi, et comment vous joindre. Nous examinons les signalements rapidement et répondons si vous le demandez. Les violations claires sont en général traitées sous 24 heures.</p>
+<p>Pour une plainte pour atteinte au droit d’auteur, indiquez aussi l’œuvre concernée, où elle se trouve sur Deplay, que vous en êtes titulaire ou que vous agissez pour son titulaire, et que les informations données sont exactes. Si vous pensez que nous avons retiré quelque chose par erreur, dites-le-nous et nous réexaminerons.</p>
+</article>
+      </div>
+    </div>
+  </main>
+</div>
+
+  <footer>
+    <span>© 2026 Deplay — fabrich.site</span>
+    <span class="flinks"><a href="/" data-i18n="footer.home">Home</a><a href="/terms" data-i18n="footer.terms">Terms</a><a href="/privacy" data-i18n="footer.privacy">Privacy</a><a href="/acceptable-use" data-i18n="footer.aup">Acceptable use</a></span>
+  </footer>
+  <script src="lang.js"></script>
+</body>
+</html>
