@@ -12,23 +12,59 @@ D.scene('console', 16, 8, (sc) => {
     ['12:04:50', 'Live at https://portfolio.fabrich.site', 'success'],
   ]
   const logAt = [14, 15, 16, 19, 22.2, 23, 23.6]
-  const nav = (label, cls = '') => `<div class="ap-nav ${cls}"><i></i>${label}</div>`
+  const ic = (body) => svg(body)
+  const I = {
+    grid: ic('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>'),
+    layers: ic('<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>'),
+    globe: ic('<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>'),
+    server: ic('<rect x="2" y="2" width="20" height="8" rx="2"/><rect x="2" y="14" width="20" height="8" rx="2"/><path d="M6 6h.01M6 18h.01"/>'),
+    terminal: ic('<path d="m4 17 6-6-6-6M12 19h8"/>'),
+    database: ic('<ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/>'),
+    box: ic('<path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.27 6.96 12 12.01l8.73-5.05M12 22.08V12"/>'),
+    file: ic('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8"/>'),
+    activity: ic('<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>'),
+    search: ic('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/>'),
+    gear: ic('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+    updown: ic('<path d="m7 15 5 5 5-5M7 9l5-5 5 5"/>'),
+    down: ic('<path d="m6 9 6 6 6-6"/>'),
+    x: ic('<path d="M18 6 6 18M6 6l12 12"/>'),
+    arrow: ic('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+    up: ic('<path d="M12 19V5M5 12l7-7 7 7"/>'),
+  }
+  const nav = (icon, label, cls = '') => `<div class="ap-nav ${cls}"><span class="ap-ic">${icon}</span>${label}${cls === 'is-group' ? `<span class="ap-ic sm ap-caret">${I.down}</span>` : ''}</div>`
 
   sc.el.innerHTML = `
     <div class="grid-bg dim"></div>
     <div class="app" id="app">
       <aside class="ap-side">
-        <div class="ap-ws"><span class="ap-wslogo">${LOGO(20)}</span><span class="ap-wsname">Deplay</span></div>
-        <div class="ap-search">Search<kbd>K</kbd></div>
+        <div class="ap-wsrow">
+          <div class="ap-ws"><span class="ap-wslogo">${LOGO(20)}</span><span class="ap-wsname">Ada Lovelace</span><span class="ap-ic sm">${I.updown}</span></div>
+          <span class="ap-gear"><span class="ap-ic">${I.gear}</span></span>
+        </div>
+        <div class="ap-search"><span class="ap-ic sm">${I.search}</span><span class="ap-sl">Search…</span><kbd>⌘ K</kbd></div>
+        <div class="ap-rule"></div>
         <div class="ap-menu">Menu</div>
-        ${nav('Overview')}
-        ${nav('Projects', 'is-group')}
-        <div class="ap-sub"><div class="ap-subl is-act">Websites</div><div class="ap-subl">Web services</div></div>
-        ${nav('Usage')}
-        ${nav('Settings')}
+        ${nav(I.grid, 'Overview')}
+        ${nav(I.layers, 'Projects', 'is-group')}
+        <div class="ap-sub">
+          <div class="ap-subl is-act"><span class="ap-ic sm">${I.globe}</span>Websites</div>
+          <div class="ap-subl"><span class="ap-ic sm">${I.server}</span>Web services</div>
+          <div class="ap-subl"><span class="ap-ic sm">${I.terminal}</span>Shells</div>
+          <div class="ap-subl"><span class="ap-ic sm">${I.database}</span>Buckets</div>
+        </div>
+        ${nav(I.box, 'Deployments')}
+        ${nav(I.file, 'Logs')}
+        ${nav(I.activity, 'Usage')}
         <div class="ap-grow"></div>
-        <div class="ap-news"><span class="l1"></span><span class="l2"></span><div class="nc"><b></b><strong>Builds now get 2 GB and 2 vCPU</strong><em>2026-10-11</em></div></div>
-        <div class="ap-store"><div class="ap-st-l"><span>Storage</span><span>700 MB</span></div><div class="ap-st-b"><i></i></div></div>
+        <div class="ap-wn">
+          <div class="wn-top"><span>What's new</span><i class="wn-dots"><b class="on"></b><b></b><b></b><b></b><b></b></i><span class="ap-ic sm wn-x">${I.x}</span></div>
+          <div class="wn-item"><span class="wn-chip"><span class="ap-ic sm">${I.globe}</span></span>
+            <div class="wn-txt"><em><u>New</u>Oct 26</em><strong>Custom domains with free HTTPS</strong></div></div>
+          <div class="wn-next">Next <span>1/5</span> <span class="ap-ic xs">${I.arrow}</span></div>
+        </div>
+        <div class="ap-store"><div class="ap-st-l">Storage</div><div class="ap-st-v">140.2 MB / 700.0 MB</div><div class="ap-st-b"><i></i></div></div>
+        <div class="ap-foot"><span>Docs</span><span>Terms</span><span>Privacy</span></div>
+        <div class="ap-user"><span class="ap-av">AL</span><div><b>Ada Lovelace</b><em>ada@example.com</em></div><span class="ap-ic sm">${I.up}</span></div>
       </aside>
       <section class="ap-main">
         <div class="ap-top"><span class="ap-bc"><span id="bcA">Projects</span> / <b id="bcB">Import</b></span></div>

@@ -21,7 +21,7 @@ function pillar(name, startBar, num, opts, visual, motion) {
   }, { label: t('lb.args'), theme, enter: opts.enter || 'push' })
 }
 
-pillar('p-isolation', 40, '01', {
+pillar('p-isolation', 52, '01', {
   title: t('p1.t'),
   desc: t('p1.d'),
   enter: 'zoom',
@@ -35,7 +35,7 @@ pillar('p-isolation', 40, '01', {
   ;[3.2, 4.4, 5.6].forEach((b) => sc.sfx('tick', b))
 })
 
-pillar('p-zero', 42, '02', {
+pillar('p-zero', 54, '02', {
   title: t('p2.t'),
   desc: t('p2.d'),
   theme: 'light',
@@ -61,7 +61,7 @@ pillar('p-zero', 42, '02', {
   ;[4.4, 4.9, 5.4].forEach((b) => sc.sfx('tick', b))
 })
 
-pillar('p-services', 44, '03', {
+pillar('p-services', 56, '03', {
   title: t('p3.t'),
   desc: t('p3.d'),
 }, `<div class="scards">
@@ -76,7 +76,7 @@ pillar('p-services', 44, '03', {
   sc.T('#sv2', { x: [0, 0], o: [1, 1], pulse: [0, 1] }, { at: 4, dur: 4, ease: 'lin' })
 })
 
-pillar('p-visible', 46, '04', {
+pillar('p-visible', 58, '04', {
   title: t('p4.t'),
   desc: t('p4.d'),
   bg: 'blue',
@@ -98,7 +98,7 @@ pillar('p-visible', 46, '04', {
 })
 
 /* ───────────── 7. Architecture ───────────── */
-D.scene('arch', 48, 3, (sc) => {
+D.scene('arch', 60, 3, (sc) => {
   const names = t('a.n')
   const kinds = t('a.k')
   const pos = [[140, 380], [590, 380], [1040, 380], [1490, 380], [1490, 690], [1040, 690], [590, 690]]
@@ -145,7 +145,7 @@ D.scene('arch', 48, 3, (sc) => {
 }, { label: t('lb.arch'), enter: 'up' })
 
 /* ───────────── 8. Preuves : des limites affichées ───────────── */
-D.scene('proof', 51, 6, (sc) => {
+D.scene('proof', 63, 6, (sc) => {
   const tiles = t('pr.tiles')
   sc.el.innerHTML = `
     <div class="grid-bg dim"></div>
@@ -168,7 +168,7 @@ D.scene('proof', 51, 6, (sc) => {
 }, { label: t('lb.proof'), enter: 'zoom' })
 
 /* ───────────── 9. Périmètre ───────────── */
-D.scene('scope', 57, 6, (sc) => {
+D.scene('scope', 69, 6, (sc) => {
   const yes = t('ho.is')
   const no = t('ho.not')
   sc.el.innerHTML = `
@@ -194,7 +194,7 @@ D.scene('scope', 57, 6, (sc) => {
 }, { label: t('lb.scope'), theme: 'light', enter: 'wipe-up' })
 
 /* ───────────── 10. Conclusion ───────────── */
-D.scene('end', 63, 7, (sc) => {
+D.scene('end', 75, 7, (sc) => {
   sc.el.innerHTML = `
     <div class="en-a">
       <div class="dots"></div>
