@@ -3,12 +3,12 @@ import type { OverviewResponse } from '~/types/overview'
 import type { WorkspaceUsage } from '~/types/project'
 
 // Ce que le compte consomme par rapport à ses limites : stockage, services, shells, buckets, domaines
-const props = defineProps<{ quotas: OverviewResponse['quotas'] | null, usage: WorkspaceUsage | null }>()
+const props = withDefaults(defineProps<{ quotas: OverviewResponse['quotas'] | null, usage: WorkspaceUsage | null, storage?: boolean }>(), { storage: true })
 
 const rows = computed(() => {
   const list: { key: string, label: string, used: string, of: string, percent: number | null, to: string }[] = []
   const storage = props.usage?.items.find((item) => item.label === 'Storage') ?? props.usage?.items[0]
-  if (props.usage) list.push({ key: 'storage', label: 'Storage', used: storage?.value ?? '—', of: '', percent: props.usage.usedPercent, to: '/usage' })
+  if (props.storage && props.usage) list.push({ key: 'storage', label: 'Storage', used: storage?.value ?? '—', of: '', percent: props.usage.usedPercent, to: '/usage' })
   if (props.quotas) {
     const q = props.quotas
     list.push(
@@ -31,7 +31,7 @@ function level(percent: number | null) {
 
 <template>
   <section class="card ov-panel">
-    <header class="head"><p class="label">Resources</p></header>
+    <header class="head"><p class="label">{{ storage ? 'Resources' : 'Limits' }}</p></header>
     <ul v-if="rows.length" class="list">
       <li v-for="row in rows" :key="row.key">
         <NuxtLink :to="row.to" class="row">
