@@ -1,143 +1,65 @@
 <script setup lang="ts">
-import type { ProjectStatus } from '~/types/project'
+import type { ListStat } from '~/types/list'
 import limitsConfig from '~/config/limits.json'
 
 const { data: platform } = usePlatform()
 const maxServices = computed(() => platform.value?.limits.maxWebServices ?? limitsConfig.maxWebServicesPerUser)
-import { STATUS_META } from '~/constants/status'
 
 const { isLoaded, isSignedIn } = useAuth()
-const { data } = await useProjects()
+const { projects: projectsFetch, overview, services: servicesData } = useListExtras({ services: true })
+const { data } = await projectsFetch
+const services = computed(() => servicesData?.value ?? null)
 
 useHead({
   title: () => (isSignedIn.value ? 'Web services · Deplay' : 'Deplay'),
 })
 
-type Filter = 'all' | ProjectStatus
-type SortKey = 'last-updated' | 'name'
-
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'live', label: 'Live' },
-  { key: 'building', label: 'Building' },
-  { key: 'attention', label: 'Attention' },
-]
-
-const query = ref('')
-const filter = ref<Filter>('all')
-const sort = ref<SortKey>('last-updated')
-const view = ref<'grid' | 'list'>('list')
-
 // Seuls les web services : les sites statiques ont leur propre page
 const projects = computed(() => (data.value?.projects ?? []).filter((project) => project.type === 'webservice'))
+const health = computed(() => (overview.value?.health.items ?? []).filter((item) => item.type === 'webservice'))
+const containers = computed(() => services.value?.services ?? [])
 
-// Compteurs par statut, calculés en une seule passe
-const counts = computed(() => {
-  const result: Record<Filter, number> = { all: projects.value.length, live: 0, building: 0, attention: 0 }
-  for (const project of projects.value) result[project.status]++
-  return result
+const available = computed(() => services.value?.available ?? true)
+const running = computed(() => projects.value.filter((project) => containers.value.find((item) => item.id === project.id)?.state === 'running').length)
+const visits = computed(() => projects.value.reduce((sum, project) => sum + project.sparkline.reduce((total, value) => total + value, 0), 0))
+const uptime = computed(() => {
+  const measured = health.value.filter((item) => item.uptimePercent !== null)
+  return measured.length ? Math.round((measured.reduce((sum, item) => sum + (item.uptimePercent as number), 0) / measured.length) * 100) / 100 : null
 })
+const limitText = computed(() => (services.value ? `each up to ${services.value.limits.memory.toUpperCase().replace(/G$/, ' GB').replace(/M$/, ' MB')} of memory and ${services.value.limits.cpus} CPU` : ''))
 
-// Recherche, filtre et tri enchaînés sur la liste déjà chargée
-const visibleProjects = computed(() => {
-  const q = query.value.trim().toLowerCase()
-
-  const matching = projects.value.filter((project) => {
-    const matchesFilter = filter.value === 'all' || project.status === filter.value
-    const matchesQuery =
-      !q || project.name.toLowerCase().includes(q) || project.url.toLowerCase().includes(q)
-    return matchesFilter && matchesQuery
-  })
-
-  return [...matching].sort((a, b) =>
-    sort.value === 'name'
-      ? a.name.localeCompare(b.name)
-      : b.updatedAt.localeCompare(a.updatedAt),
-  )
+const stats = computed<ListStat[]>(() => {
+  if (!projects.value.length) return []
+  const used = projects.value.length
+  return [
+    { label: 'Web services', value: `${used}/${maxServices.value}`, percent: maxServices.value ? Math.round((used / maxServices.value) * 100) : null, note: 'used' },
+    { label: 'Running', value: services.value ? (available.value ? `${running.value}/${used}` : '—') : '…', note: available.value ? (running.value < used ? `${used - running.value} not running` : 'all running') : 'state unavailable', tone: available.value && running.value < used ? 'warn' : undefined },
+    { label: 'Visits · 14 d', value: visits.value.toLocaleString(), note: 'pages viewed' },
+    { label: 'Uptime · 24 h', value: uptime.value !== null ? `${uptime.value}%` : '—', note: uptime.value !== null ? 'checked every minute' : 'no checks yet' },
+  ]
 })
 </script>
 
 <template>
   <div v-if="isSignedIn" class="page">
-    <header class="page-head">
-      <div>
-        <h1>Web services</h1>
-        <p class="subtitle">Long-running processes on a port, each with its own public address · {{ projects.length }} / {{ maxServices }} used</p>
-      </div>
-
-    </header>
-
-    <div class="toolbar">
-      <label class="search">
-        <AppIcon name="search" :size="18" />
-        <input v-model="query" type="search" placeholder="Search web services..." />
-      </label>
-
-      <div class="filters" role="group" aria-label="Filter by status">
-        <button
-          v-for="item in FILTERS"
-          :key="item.key"
-          type="button"
-          class="chip"
-          :class="{ 'is-active': filter === item.key }"
-          :aria-pressed="filter === item.key"
-          @click="filter = item.key"
-        >
-          <span
-            v-if="item.key !== 'all'"
-            class="chip-dot"
-            :style="{ background: STATUS_META[item.key].color }"
-          />
-          {{ item.label }}
-          <span class="chip-count">{{ counts[item.key] }}</span>
-        </button>
-      </div>
-
-      <div class="toolbar-end">
-        <label class="select">
-          <select v-model="sort" aria-label="Sort web services">
-            <option value="last-updated">Last updated</option>
-            <option value="name">Name</option>
-          </select>
-          <AppIcon name="chevronDown" :size="14" />
-        </label>
-
-        <div class="view-toggle" role="group" aria-label="View mode">
-          <button
-            type="button"
-            class="icon-btn"
-            :class="{ 'is-active': view === 'grid' }"
-            aria-label="Grid view"
-            @click="view = 'grid'"
-          >
-            <AppIcon name="grid" :size="18" />
-          </button>
-          <button
-            type="button"
-            class="icon-btn"
-            :class="{ 'is-active': view === 'list' }"
-            aria-label="List view"
-            @click="view = 'list'"
-          >
-            <AppIcon name="list" :size="18" />
-          </button>
-        </div>
-      </div>
-    </div>
-
-
-      <section class="main">
-        <ul class="list" :class="`is-${view}`">
-          <li v-for="project in visibleProjects" :key="project.id">
-            <ProjectCard v-if="view === 'grid'" :project="project" />
-            <ProjectRow v-else :project="project" />
-          </li>
-        </ul>
-
-        <p v-if="!visibleProjects.length" class="empty">
-          No web services match your filters.
-        </p>
-      </section>
+    <ListHead
+      title="Web services"
+      :subtitle="`Long-running processes on a port, each with its own public address${limitText ? ` · ${limitText}` : ''}.`"
+      new-to="/new/website?type=webservice"
+      new-label="New web service"
+      :stats="stats"
+    />
+    <ProjectBrowser
+      :projects="projects"
+      noun="web services"
+      :health="health"
+      :services="containers"
+      new-to="/new/website?type=webservice"
+      new-label="New web service"
+      empty-icon="server"
+      empty-title="Run your first web service"
+      empty-text="Deploy an API or a background process from Git. Deplay builds it, starts it in its own container and gives it a public HTTPS address. You can add scheduled tasks and custom domains afterwards."
+    />
   </div>
 
   <LandingHero v-else-if="isLoaded" />
@@ -148,292 +70,5 @@ const visibleProjects = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 20px;
-}
-
-.page-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-h1 {
-  font-size: 26px;
-  font-weight: 700;
-  letter-spacing: -0.025em;
-}
-
-.subtitle {
-  margin-top: 4px;
-  color: var(--muted);
-}
-
-.new-btn {
-  height: 42px;
-  padding: 0 14px 0 16px;
-  flex-shrink: 0;
-}
-
-.new-chevron {
-  margin-left: 4px;
-  opacity: 0.8;
-}
-
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.search {
-  flex: 1 1 260px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--muted);
-}
-
-.search:focus-within {
-  border-color: var(--primary-border);
-}
-
-.search input {
-  flex: 1;
-  min-width: 0;
-  background: none;
-  border: 0;
-  outline: 0;
-  color: var(--text);
-}
-
-.search input::placeholder {
-  color: var(--subtle);
-}
-
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 12.5px;
-  font-weight: 500;
-  transition: color 0.15s, background 0.15s, border-color 0.15s;
-}
-
-.chip:hover {
-  color: var(--text);
-}
-
-.chip.is-active {
-  color: var(--primary);
-  background: var(--primary-soft);
-  border-color: var(--primary-border);
-}
-
-.chip-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.chip-count {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 4px;
-  display: inline-grid;
-  place-items: center;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  background: var(--card-hover);
-  color: var(--muted);
-}
-
-.chip.is-active .chip-count {
-  background: var(--primary);
-  color: #ffffff;
-}
-
-.toolbar-end {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
-}
-
-.select {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  height: 40px;
-  color: var(--muted);
-}
-
-.select select {
-  appearance: none;
-  height: 40px;
-  padding: 0 34px 0 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  cursor: pointer;
-}
-
-.select svg {
-  position: absolute;
-  right: 12px;
-  pointer-events: none;
-}
-
-.view-toggle {
-  display: flex;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  background: var(--bg);
-}
-
-.view-toggle .icon-btn {
-  width: 34px;
-  height: 34px;
-  border: 0;
-  background: none;
-}
-
-.view-toggle .icon-btn.is-active {
-  background: var(--primary-soft);
-  color: var(--primary);
-}
-
-.layout {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
-
-.side {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  position: sticky;
-  top: 94px;
-}
-
-.status-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 16px 18px;
-  border-radius: var(--radius-lg);
-  border: 1px solid var(--border);
-  background: var(--card);
-}
-
-.status-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: #22c78a;
-  box-shadow: 0 0 0 4px rgba(34, 199, 138, 0.15);
-  flex-shrink: 0;
-}
-
-.status-text {
-  flex: 1;
-  min-width: 0;
-}
-
-.status-title {
-  font-size: 13px;
-  font-weight: 600;
-  color: #22c78a;
-}
-
-.status-caption {
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.status-arrow {
-  color: var(--muted);
-}
-
-.list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 16px;
-}
-
-.list.is-list {
-  gap: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--card);
-  overflow: hidden;
-}
-
-.list.is-list > li + li {
-  border-top: 1px solid var(--border);
-}
-
-.list.is-grid {
-  grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
-}
-
-.empty {
-  padding: 48px 0;
-  text-align: center;
-  color: var(--muted);
-}
-
-@media (max-width: 1280px) {
-  .layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .side {
-    position: static;
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: start;
-  }
-}
-
-@media (max-width: 720px) {
-  .side {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .list.is-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .toolbar-end {
-    margin-left: 0;
-    width: 100%;
-    justify-content: space-between;
-  }
 }
 </style>
