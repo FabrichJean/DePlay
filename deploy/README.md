@@ -150,3 +150,29 @@ L'espace d'administration (`/admin` sur la plateforme) gère les comptes, les pr
 - **Limites par compte** : le quota de stockage, le nombre de services, de shells, de buckets et de builds simultanés se changent compte par compte (table `Account`) ; `config/limits.json` reste la valeur par défaut.
 - **Journal d'audit** : chaque action est écrite dans `AuditLog` avec l'administrateur, son adresse, la cible et le détail. Les lignes sont chaînées par empreinte SHA-256 : la page Audit vérifie la chaîne, un export CSV ou JSON est possible. Le journal protège contre une modification ou un retrait accidentel ou naïf ; quelqu'un qui peut écrire dans la base peut recalculer la chaîne. Pour une garantie forte, exporter régulièrement le journal hors du serveur.
 - **Sauvegardes** : `backup.sh` écrit `storage/backup-status.json` (lu par les pages Système et Sécurité).
+
+## Notifications, alertes, déploiement automatique, tâches planifiées
+
+- **Webhook GitHub** : rien à installer. Le point d'entrée `POST /api/hooks/github/<id-projet>` est public mais refuse toute livraison sans signature valide. L'utilisateur l'active projet par projet. Le nginx de la plateforme (`deplay-app.conf`) applique déjà la limite de débit par adresse sur `/api/`.
+- **Retour arrière** : le worker garde une copie du site publié dans `storage/releases/` (`DEPLOY_RELEASES_DIR` pour changer le dossier) : 3 versions précédentes par site, 1 par service (dossier de build complet : prévoir de la place). Le dossier est inclus dans la sauvegarde nocturne si `storage/` l'est ; il se vide tout seul (`cleanupOrphanReleases`).
+- **E-mail** : renseigner `DEPLAY_SMTP_URL` (et `DEPLAY_MAIL_FROM`) dans `.env`, puis `update.sh` (ou `pm2 reload … --update-env`). Sans eux, seul le webhook est proposé aux utilisateurs. Test : Réglages → Notifications → « Send a test ». Un fournisseur SMTP transactionnel (ou le SMTP d'une messagerie) suffit.
+- **Alertes de la plateforme** : `DEPLAY_ALERT_EMAIL` et/ou `DEPLAY_ALERT_WEBHOOK`. Elles sont envoyées par l'application : si l'application elle-même tombe, aucune alerte ne part ; une surveillance externe de `https://ondeplay.fabrich.site/api/platform` reste utile.
+- **Tâches planifiées** : exécutées par le worker (`systemctl status deplay-worker`). Si le worker est arrêté, les tâches ne tournent pas ; au retour, chaque tâche en retard s'exécute une fois.
+- **Surveillance des sites** : l'application interroge les adresses publiques depuis le serveur lui-même (il doit donc résoudre ses propres sous-domaines).
+
+## Domaines personnalisés (une fois)
+
+La fonction s'active par un script à lancer **une fois, en root**, parce qu'elle installe certbot et donne au worker le droit de lancer un seul script en root :
+
+```sh
+sudo /opt/deplay/deploy/update.sh          # (sans --no-dep : nodemailer est une nouvelle dépendance)
+sudo /opt/deplay/deploy/setup-domains.sh
+```
+
+`setup-domains.sh` : installe `certbot` (paquet Ubuntu, son minuteur renouvelle les certificats), crée `/www/wwwroot/deplay-acme`, ajoute un crochet qui recharge nginx après un renouvellement, et écrit `/etc/sudoers.d/deplay-domains` (`deplay ALL=(root) NOPASSWD: /opt/deplay/deploy/domain-route.sh`, validé par `visudo`). Il vérifie ensuite que le worker peut lancer `domain-route.sh ready`. Les ports 80 et 443 doivent être joignables depuis Internet (défi HTTP-01).
+
+- **Ce que fait `domain-route.sh`** (seule commande root du worker pour les domaines) : valide le domaine, le nom, le port et l'e-mail ; refuse `fabrich.site` et ses sous-domaines et tout domaine déjà servi par une autre configuration nginx ; écrit `/www/server/panel/vhost/nginx/deplay-domain-<domaine>.conf` ; `nginx -t` avant chaque rechargement, état précédent restauré en cas de refus ; certificat par `certbot certonly --webroot` ; `remove` supprime la configuration et le certificat.
+- **Côté utilisateur** : onglet « Domains » du projet. Il ajoute le domaine, crée le TXT `_deplay-challenge.<domaine>` et pointe le domaine vers le serveur (A / AAAA, ou CNAME vers `<projet>.fabrich.site` pour un sous-domaine). Le worker vérifie toutes les 30 s à 2 min, puis émet le certificat (4 essais, puis état « error » avec la raison ; « Check again » relance).
+- **Adresses données aux utilisateurs** : celles de `ondeplay.fabrich.site` (DNS), ou `DEPLAY_SERVER_IPS`.
+- **Administration** : onglet « Domains » (liste, état, expiration, retrait avec audit). Une alerte de la plateforme prévient si un certificat expire dans moins de 10 jours.
+- **Dépannage** : `sudo -u deplay sudo -n /opt/deplay/deploy/domain-route.sh ready` ; `journalctl -u deplay-worker | grep -i domain` ; `certbot certificates` ; `systemctl list-timers | grep certbot`.
