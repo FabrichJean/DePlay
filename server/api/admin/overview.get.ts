@@ -46,6 +46,8 @@ export default defineEventHandler(async (event) => {
   if (controls.buildsPaused || controls.shellsPaused || controls.uploadsPaused) {
     alerts.push({ level: 'info', text: `Paused: ${[controls.buildsPaused && 'deployments', controls.shellsPaused && 'shells', controls.uploadsPaused && 'uploads'].filter(Boolean).join(', ')}.`, to: '/admin/settings' })
   }
+  const domainProblems = await prisma.customDomain.count({ where: { OR: [{ status: 'error' }, { status: 'active', certExpiresAt: { lt: new Date(Date.now() + 14 * 24 * 60 * 60_000) } }] } })
+  if (domainProblems) alerts.push({ level: 'warning', text: `${domainProblems} custom domain${domainProblems > 1 ? 's need' : ' needs'} attention (error or certificate expiring).`, to: '/admin/domains' })
   if (!adminConfigured()) alerts.push({ level: 'warning', text: 'No administrator is configured in .env.' })
 
   return {
