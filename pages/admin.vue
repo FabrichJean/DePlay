@@ -30,7 +30,8 @@ const tabs: { label: string, to: string, icon: IconName }[] = [
   { label: 'Settings', to: '/admin/settings', icon: 'sliders' },
 ]
 const route = useRoute()
-const isActive = (to: string) => (to === '/admin' ? route.path === '/admin' : route.path === to || route.path.startsWith(`${to}/`))
+// Les connexions font partie de l'audit : l'onglet Audit reste actif sur leur page
+const isActive = (to: string) => (to === '/admin' ? route.path === '/admin' : route.path === to || route.path.startsWith(`${to}/`) || (to === '/admin/audit' && route.path === '/admin/sessions'))
 </script>
 
 <template>
