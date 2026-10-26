@@ -8,6 +8,8 @@ export interface StorageRoots {
   workspaces: string
   buckets: string
   builds: string
+  /** Versions conservées pour le retour arrière : un dossier par projet */
+  releases: string
   sites: string
   thumbnails: string
   cache: string
@@ -20,6 +22,7 @@ export function storageRoots(): StorageRoots {
     workspaces: workspacesRoot(),
     buckets: bucketsRoot(),
     builds: resolve(process.env.DEPLOY_WORK_DIR ?? join(base, 'builds')),
+    releases: resolve(process.env.DEPLOY_RELEASES_DIR ?? join(resolve(process.env.DEPLOY_WORK_DIR ?? join(base, 'builds'), '..'), 'releases')),
     sites: resolve(process.env.DEPLOY_SITES_DIR ?? '/www/wwwroot/deplay-sites'),
     thumbnails: resolve(process.env.THUMBNAILS_DIR ?? join(base, 'thumbnails')),
     cache: resolve(process.env.BUILD_CACHE_DIR ?? join(base, 'cache')),
