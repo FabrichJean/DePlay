@@ -8,5 +8,11 @@
   "maxBucketFileBytes": 104857600,
   "maxBucketFiles": 20000,
   "webServiceMemory": "1g",
-  "webServiceCpus": "1"
+  "webServiceCpus": "1",
+  "releasesKept": 3,
+  "serviceReleasesKept": 1,
+  "maxCronJobsPerService": 5,
+  "cronMinIntervalMinutes": 1,
+  "maxCustomDomainsPerProject": 3,
+  "maxCustomDomainsPerAccount": 5
 }
