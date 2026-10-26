@@ -93,6 +93,7 @@ onBeforeUnmount(stopPolling)
       <span>This project is suspended by the administration{{ project.suspendedReason ? `: ${project.suspendedReason}` : '.' }} It is offline and cannot be changed.</span>
     </p>
     <DeploymentDetails :deployment="details" :project="project" compact />
+    <ProjectPanels v-if="project" :project="project" @changed="refreshData().then(startPolling)" />
   </div>
 
   <section v-else-if="project" class="empty card">
