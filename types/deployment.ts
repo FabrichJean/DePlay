@@ -54,6 +54,8 @@ export interface BuildInfo {
   buildCommand: string
   outputDirectory: string
   fileCount: number
+  trigger: 'webhook' | 'rollback'
+  rollbackOf: string
 }
 
 export interface Deployment {
