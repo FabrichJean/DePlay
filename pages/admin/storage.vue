@@ -5,7 +5,7 @@ const { data, refresh, pending, error } = await useFetch<any>('/api/admin/storag
 const { run, busy } = useAdminAction()
 
 const folderLabels: Record<string, string> = {
-  projects: 'Uploaded projects', workspaces: 'Shell workspaces', buckets: 'Buckets', builds: 'Build folders',
+  projects: 'Uploaded projects', workspaces: 'Shell workspaces', buckets: 'Buckets', builds: 'Build folders', releases: 'Kept versions (rollback)',
   sites: 'Published sites', thumbnails: 'Thumbnails', cache: 'npm caches',
 }
 const kindLabels: Record<string, string> = {
