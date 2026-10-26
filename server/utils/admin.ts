@@ -1,0 +1,66 @@
+import type { H3Event } from 'h3'
+
+// Administrateurs de la plateforme. Ils sont désignés dans .env, jamais dans la base : personne ne peut se donner ce droit depuis l'application.
+//   DEPLAY_ADMIN_IDS     identifiants Clerk (user_…), séparés par des virgules
+//   DEPLAY_ADMIN_EMAILS  adresses e-mail principales ET vérifiées chez Clerk (utile quand on ne connaît pas l'identifiant)
+// Sans aucune des deux variables, il n'y a pas d'administrateur et /api/admin n'existe pour personne (404).
+function list(name: string): string[] {
+  return (process.env[name] ?? '').split(',').map((value) => value.trim()).filter(Boolean)
+}
+
+const adminIds = () => new Set(list('DEPLAY_ADMIN_IDS'))
+const adminEmails = () => new Set(list('DEPLAY_ADMIN_EMAILS').map((email) => email.toLowerCase()))
+
+export function adminConfigured(): boolean {
+  return adminIds().size > 0 || adminEmails().size > 0
+}
+
+// Résultat gardé 5 minutes : retirer un administrateur de .env prend effet au redémarrage de l'application, une adresse retirée de Clerk en 5 minutes au plus
+const emailCache = new Map<string, { at: number, admin: boolean }>()
+const EMAIL_TTL_MS = 5 * 60_000
+
+export async function isAdmin(event: H3Event, userId: string): Promise<boolean> {
+  if (adminIds().has(userId)) return true
+  const emails = adminEmails()
+  if (!emails.size) return false
+
+  const hit = emailCache.get(userId)
+  if (hit && Date.now() - hit.at < EMAIL_TTL_MS) return hit.admin
+  const user = await getUserSummary(event, userId).catch(() => null)
+  const admin = Boolean(user && user.emailVerified && emails.has(user.email.toLowerCase()))
+  emailCache.set(userId, { at: Date.now(), admin })
+  return admin
+}
+
+export interface AdminContext {
+  userId: string
+  name: string
+}
+
+// Seule une session de navigateur ouvre l'administration : jamais un jeton CLI (un jeton volé ne doit pas donner la plateforme).
+// Toute autre personne reçoit un 404, comme si ces routes n'existaient pas.
+export async function requireAdmin(event: H3Event): Promise<AdminContext> {
+  const notFound = () => createError({ statusCode: 404, statusMessage: 'Not found' })
+  if (event.context.apiToken) throw notFound()
+  const auth = event.context.auth?.()
+  if (!auth?.userId) throw notFound()
+  if (!(await isAdmin(event, auth.userId))) throw notFound()
+
+  const user = await getUserSummary(event, auth.userId).catch(() => null)
+  const context: AdminContext = { userId: auth.userId, name: user ? `${user.name} <${user.email}>` : auth.userId }
+  event.context.admin = context
+  return context
+}
+
+// Un administrateur ne peut être ni suspendu, ni supprimé, ni voir ses droits touchés depuis l'administration
+export async function assertNotAdminTarget(event: H3Event, targetUserId: string, action: string): Promise<void> {
+  if (await isAdmin(event, targetUserId)) {
+    throw createError({ statusCode: 409, statusMessage: `${action} is refused: this account is an administrator.` })
+  }
+}
+
+declare module 'h3' {
+  interface H3EventContext {
+    admin?: AdminContext
+  }
+}
