@@ -7,6 +7,7 @@ export default defineEventHandler(async (event) => {
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   assertOwner(project, userId)
+  assertActive(project)
 
   const body = await readBody<{ variables?: unknown }>(event)
   const variables = normalizeEnvVariables(body?.variables)

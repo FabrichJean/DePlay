@@ -11,3 +11,15 @@ export function assertOwner(project: { ownerId: string | null }, userId: string)
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
 }
+
+// Un projet suspendu par l'administration ne peut plus être modifié, déployé ni ouvert dans un shell (423 Locked)
+export function assertActive(project: { status?: string, suspendedAt?: Date | null, suspendedReason?: string }): void {
+  if (project.status === 'suspended' && project.suspendedAt) {
+    const reason = project.suspendedReason ?? ''
+    throw createError({
+      statusCode: 423,
+      statusMessage: `This project is suspended by the administration${reason ? `: ${reason}` : '.'}`,
+      data: { code: 'project-suspended', reason },
+    })
+  }
+}
