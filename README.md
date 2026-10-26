@@ -104,6 +104,8 @@ It pulls `origin/main`, installs dependencies, builds, applies migrations, copie
 
 ## Security notes
 
+The full audit (what is protected, what was fixed, what remains open) is in [SECURITY.md](SECURITY.md), in French.
+
 - Builds run in unprivileged containers with a read-only filesystem, only the build folder mounted, and limits on memory, CPU and processes.
 - A project always belongs to one account; another account sees a 404.
 - CLI tokens are stored as SHA-256 hashes, shown once, and can be revoked in Settings.
