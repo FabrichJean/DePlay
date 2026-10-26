@@ -7,7 +7,11 @@
 // Isolation : avec BUILD_ISOLATION=docker (défaut), clone/install/build tournent dans un conteneur jetable.
 // Avec BUILD_ISOLATION=none, les commandes s'exécutent directement sur cette machine : code de confiance uniquement.
 import { PrismaClient } from '@prisma/client'
-import { readEnvVars } from './secrets.mjs'
+import { openSecret, readEnvVars } from './secrets.mjs'
+import { nextRun } from './cron.mjs'
+import { notify } from './notify.mjs'
+import { createDomainManager } from './domains.mjs'
+import { request as httpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -34,6 +38,10 @@ const LIMITS = JSON.parse(readFileSync(new URL('../config/limits.json', import.m
 const MAX_CONCURRENT_BUILDS = Number(process.env.MAX_CONCURRENT_BUILDS ?? LIMITS.maxConcurrentBuilds)
 const MAX_BUILDS_PER_USER = Number(process.env.MAX_BUILDS_PER_USER ?? LIMITS.maxBuildsPerUser)
 const STORAGE_QUOTA_BYTES = LIMITS.storageQuotaBytes
+// Versions conservées pour le retour arrière : sites (copie du dossier publié, légère) et services (dossier du build, avec ses dépendances)
+const RELEASES_DIR = resolve(process.env.DEPLOY_RELEASES_DIR ?? join(dirname(BUILDS_DIR), 'releases'))
+const RELEASES_KEPT = Number(LIMITS.releasesKept ?? 3)
+const SERVICE_RELEASES_KEPT = Number(LIMITS.serviceReleasesKept ?? 1)
 
 // Isolation des commandes du projet (clone, install, build)
 const ISOLATION = process.env.BUILD_ISOLATION ?? 'docker'
@@ -62,6 +70,10 @@ const SERVICE_ROUTE_SCRIPT = process.env.SERVICE_ROUTE_SCRIPT ?? '/opt/deplay/de
 // Liste des routes créées par le worker (le dossier nginx n'est pas lisible par ce compte)
 const ROUTES_FILE = resolve(process.env.SERVICE_ROUTES_FILE ?? './storage/service-routes.json')
 
+// Domaines personnalisés : script root appelé via sudo (voir deploy/domain-route.sh et deploy/setup-domains.sh)
+const DOMAIN_ROUTE_SCRIPT = process.env.DOMAIN_ROUTE_SCRIPT ?? '/opt/deplay/deploy/domain-route.sh'
+process.env.DOMAIN_ROUTES_FILE = resolve(process.env.DOMAIN_ROUTES_FILE ?? join(dirname(ROUTES_FILE), 'domain-routes.json'))
+
 // Sites statiques : dossier servi par nginx (un seul bloc *.fabrich.site, voir deploy/nginx/deplay-sites.conf)
 const SITE_DOMAIN = process.env.SITE_DOMAIN ?? 'fabrich.site'
 const SITES_DIR = resolve(process.env.DEPLOY_SITES_DIR ?? '/www/wwwroot/deplay-sites')
@@ -74,6 +86,18 @@ const SANDBOX_UID = process.getuid && process.getuid() !== 0 ? process.getuid() 
 const SANDBOX_GID = process.getgid && process.getgid() !== 0 ? process.getgid() : 10001
 
 const prisma = new PrismaClient()
+
+const domains = createDomainManager({
+  prisma,
+  scriptPath: DOMAIN_ROUTE_SCRIPT,
+  siteDomain: process.env.SITE_DOMAIN ?? 'fabrich.site',
+  appUrl: process.env.DEPLAY_APP_URL ?? 'https://ondeplay.fabrich.site',
+  acmeEmail: process.env.DEPLAY_ACME_EMAIL ?? '',
+  noSudo: process.env.DOMAIN_ROUTE_NO_SUDO === '1',
+  dnsServers: (process.env.DEPLAY_DNS_SERVERS ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+  serverIps: (process.env.DEPLAY_SERVER_IPS ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+  log: (message) => console.log(`[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] ${message}`),
+})
 
 // Un projet suspendu par l'administration ne change plus d'état à cause d'un build qui se termine
 const markProject = (id, data) => prisma.project.updateMany({ where: { id, NOT: { status: 'suspended' } }, data })
@@ -463,6 +487,8 @@ async function startService(project, appDir, port, log) {
   const env = {
     ...runtimeEnvOf(project),
     ...projectEnvironment(project.envVars),
+    // Secret des tâches planifiées : le service le compare à l'en-tête x-deplay-cron-secret qu'elles envoient
+    ...(project.cronSecret ? { DEPLAY_CRON_SECRET: openSecret(project.cronSecret) } : {}),
     PORT: String(port),
     HOST: '0.0.0.0',
     NODE_ENV: 'production',
@@ -603,22 +629,51 @@ function buildRootOf(dir) {
   return join(BUILDS_DIR, root.slice(BUILDS_DIR.length + 1).split(sep)[0])
 }
 
-// Après un redéploiement réussi : supprime les anciens builds du projet, qui ne sont plus servis
-async function removePreviousBuilds(projectId, currentId, currentRoot, log) {
-  if (!projectId) return
+// Racine d'une version conservée : le dossier du build complet (services, anciens sites) ou la copie publiée d'un site
+function releaseRootOf(dir) {
+  if (!dir) return ''
+  const build = buildRootOf(dir)
+  if (build) return build
+  const root = resolve(dir)
+  if (!root.startsWith(RELEASES_DIR + sep)) return ''
+  return join(RELEASES_DIR, ...root.slice(RELEASES_DIR.length + 1).split(sep).slice(0, 2))
+}
 
-  const previous = await prisma.deployment.findMany({
-    where: { projectId, id: { not: currentId } },
-    select: { id: true, buildDir: true, logs: true },
+// Copie du dossier publié d'un site : c'est elle qui sert à republier (redémarrage, retour arrière), le dossier de build est ensuite supprimé
+async function snapshotRelease(projectId, deploymentId, outDir) {
+  const target = join(RELEASES_DIR, projectId, deploymentId)
+  await rm(target, { recursive: true, force: true })
+  await mkdir(dirname(target), { recursive: true })
+  await cp(outDir, target, { recursive: true })
+  return target
+}
+
+// Garde les versions les plus récentes de chaque projet (la version en ligne + celles qu'on peut restaurer) et supprime les autres
+async function pruneReleases(project, log) {
+  if (!project?.id) return
+  const keep = 1 + (project.type === 'webservice' ? SERVICE_RELEASES_KEPT : RELEASES_KEPT)
+  const rows = await prisma.deployment.findMany({
+    where: { projectId: project.id },
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, status: true, buildDir: true, logs: true },
   })
-
-  for (const row of previous) {
-    const root = buildRootOf(row.buildDir || buildDirFromLogs(row.logs))
-    if (!root || root === currentRoot) continue
-
-    await rm(root, { recursive: true, force: true })
-    await prisma.deployment.update({ where: { id: row.id }, data: { buildDir: '' } })
-    log.line(`Removed previous build ${root}`)
+  const keepRoots = new Set()
+  for (const row of rows) {
+    if (row.status !== 'deployed' || keepRoots.size >= keep) continue
+    const root = releaseRootOf(row.buildDir || buildDirFromLogs(row.logs))
+    if (root) keepRoots.add(root)
+  }
+  const removed = new Set()
+  for (const row of rows) {
+    const dir = row.buildDir || buildDirFromLogs(row.logs)
+    const root = releaseRootOf(dir)
+    if (!root || keepRoots.has(root)) continue
+    if (!removed.has(root)) {
+      await rm(root, { recursive: true, force: true })
+      removed.add(root)
+      log.line(`Removed old version ${root}`, 'muted')
+    }
+    if (row.buildDir) await prisma.deployment.update({ where: { id: row.id }, data: { buildDir: '' } })
   }
 }
 
@@ -627,18 +682,24 @@ async function build(deployment) {
   const started = Date.now()
   const log = new BuildLog(deployment.id)
   const cloneToken = deployment.cloneToken ?? null
+  let project = null
+  let workDir = ''
+  const options = (() => { try { return JSON.parse(deployment.build || '{}') } catch { return {} } })()
 
   try {
     // Le jeton ne doit pas rester en base : on l'efface dès qu'il est lu
     if (cloneToken) await prisma.deployment.update({ where: { id: deployment.id }, data: { cloneToken: null } })
 
-    const project = deployment.projectId
+    project = deployment.projectId
       ? await prisma.project.findUnique({ where: { id: deployment.projectId } })
       : null
     if (!project) throw new Error('deployment is not linked to a project')
 
+    // Retour arrière : on republie une version déjà construite, sans rien cloner ni construire
+    if (options.rollbackOf) return await rollback(deployment, project, log, started, String(options.rollbackOf))
+
     await mkdir(BUILDS_DIR, { recursive: true })
-    const workDir = await mkdtemp(join(BUILDS_DIR, `${project.name}-`))
+    workDir = await mkdtemp(join(BUILDS_DIR, `${project.name}-`))
     log.line(`Working directory: ${workDir}`)
 
     // 1. Préparer le code
@@ -717,7 +778,6 @@ async function build(deployment) {
       // L'URL enregistrée est l'adresse publique quand la route est en place, sinon l'adresse locale
       const routed = await routeService(project.name, port, log)
       const url = routed ? `https://${project.name}.${SITE_DOMAIN}` : localUrl
-      await removePreviousBuilds(deployment.projectId, deployment.id, workDir, log)
       const duration = formatDuration(Date.now() - started)
       await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'deploy', 'done', duration), 'live', 'done', duration))
       await prisma.deployment.update({
@@ -725,6 +785,8 @@ async function build(deployment) {
         data: { status: 'deployed', url, buildDir: appDir, duration, deployedAt: deployedLabel() },
       })
       await markProject(project.id, { status: 'live', url, port, outputBytes: serviceBytes })
+      await pruneReleases(project, log)
+      await notify(prisma, project.ownerId, 'build.succeeded', { project: project.name, projectId: project.id, url, duration, commit: deployment.commit })
       return
     }
     const outDir = resolve(appDir, project.outputDirectory || '.')
@@ -750,20 +812,24 @@ async function build(deployment) {
       )
     }
 
-    const url = await publishStatic(deployment.id, outDir, log, project.name)
+    // Copie conservée du site publié : elle sert à le republier (redémarrage du worker, retour arrière) ; le dossier de build n'est plus utile
+    const release = await snapshotRelease(project.id, deployment.id, outDir)
+    const url = await publishStatic(deployment.id, release, log, project.name)
     log.line(`Live at ${url}`, 'success')
     await prisma.project.update({ where: { id: project.id }, data: { outputBytes } })
     await captureThumbnail(project.id, url, log)
-    await removePreviousBuilds(deployment.projectId, deployment.id, workDir, log)
 
     // 4. Terminé
     const duration = formatDuration(Date.now() - started)
     await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'deploy', 'done', duration), 'live', 'done', duration))
     await prisma.deployment.update({
       where: { id: deployment.id },
-      data: { status: 'deployed', url, buildDir: outDir, duration, deployedAt: deployedLabel() },
+      data: { status: 'deployed', url, buildDir: release, duration, deployedAt: deployedLabel() },
     })
     await markProject(project.id, { status: 'live', url })
+    await rm(workDir, { recursive: true, force: true }).catch(() => {})
+    await pruneReleases(project, log)
+    await notify(prisma, project.ownerId, 'build.succeeded', { project: project.name, projectId: project.id, url, duration, commit: deployment.commit })
   } catch (error) {
     log.line(`Build failed: ${error.message}`, 'default')
     await updateSteps(deployment.id, (steps) =>
@@ -774,9 +840,63 @@ async function build(deployment) {
       data: { status: 'failed', duration: formatDuration(Date.now() - started), deployedAt: deployedLabel() },
     })
     if (deployment.projectId) await markProject(deployment.projectId, { status: 'attention' }).catch(() => {})
+    // Le dossier de build d'un échec ne sert plus (le journal est en base) ; une version qui tournait est relancée si le déploiement l'a arrêtée
+    if (workDir) await rm(workDir, { recursive: true, force: true }).catch(() => {})
+    if (project?.type === 'webservice') await recoverPreviousService(project, deployment.id, log).catch(() => {})
+    await notify(prisma, project?.ownerId, 'build.failed', { project: project?.name ?? deployment.name, projectId: project?.id, reason: error.message, commit: deployment.commit })
   } finally {
     await log.close()
   }
+}
+
+// Un web service dont le nouveau déploiement échoue peut avoir perdu son conteneur : on relance la dernière version qui fonctionnait
+async function recoverPreviousService(project, failedId, log) {
+  if (!project.port || (await serviceRunning(project.id))) return
+  const previous = await prisma.deployment.findFirst({ where: { projectId: project.id, status: 'deployed', id: { not: failedId } }, orderBy: { createdAt: 'desc' } })
+  const dir = previous?.buildDir
+  if (!dir || !(await stat(dir).catch(() => null))?.isDirectory()) return
+  const latest = await prisma.project.findUnique({ where: { id: project.id } })
+  if (!latest || latest.status === 'suspended') return
+  await startService(latest, dir, latest.port, log)
+  await routeService(latest.name, latest.port, log)
+  log.line('The previous version was started again and is serving your users.', 'success')
+  await markProject(project.id, { status: 'live', url: previous.url || latest.url })
+}
+
+// Retour arrière : republie une version déjà construite du projet (site : sa copie publiée ; service : son dossier de build)
+async function rollback(deployment, project, log, started, targetId) {
+  const target = await prisma.deployment.findUnique({ where: { id: targetId } })
+  if (!target || target.projectId !== project.id || target.status !== 'deployed') throw new Error('the version to restore does not exist any more')
+  const dir = target.buildDir || buildDirFromLogs(target.logs)
+  if (!dir || !(await stat(dir).catch(() => null))?.isDirectory()) throw new Error('the files of that version were removed to free space')
+  log.line(`Restoring the version deployed on ${target.deployedAt}${target.commit ? ` (commit ${target.commit})` : ''}`)
+  log.line('No build needed: the files are already built.', 'muted')
+  await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'build', 'done', '—'), 'test', 'done', '—'))
+
+  const latest = await prisma.project.findUnique({ where: { id: project.id }, select: { status: true } })
+  if (!latest || latest.status === 'suspended') throw new Error('the project was suspended or deleted')
+  await updateSteps(deployment.id, (steps) => setStep(steps, 'deploy', 'running'))
+
+  let url
+  let extra = {}
+  if (project.type === 'webservice') {
+    const port = await allocateServicePort(project.id, project.port)
+    const localUrl = await startService(project, dir, port, log)
+    const routed = await routeService(project.name, port, log)
+    url = routed ? `https://${project.name}.${SITE_DOMAIN}` : localUrl
+    extra = { port }
+  } else {
+    url = await publishStatic(deployment.id, dir, log, project.name)
+    log.line(`Live at ${url}`, 'success')
+    extra = { outputBytes: await dirSize(dir) }
+    await captureThumbnail(project.id, url, log)
+  }
+  const duration = formatDuration(Date.now() - started)
+  await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'deploy', 'done', duration), 'live', 'done', duration))
+  await prisma.deployment.update({ where: { id: deployment.id }, data: { status: 'deployed', url, buildDir: dir, duration, deployedAt: deployedLabel() } })
+  await markProject(project.id, { status: 'live', url, ...extra })
+  await pruneReleases(project, log)
+  await notify(prisma, project.ownerId, 'build.succeeded', { project: project.name, projectId: project.id, url, duration, commit: target.commit, rollback: true })
 }
 
 // Les déploiements créés avant buildDir n'ont que leur journal : on retrouve le dossier dans les logs
@@ -838,7 +958,8 @@ async function reconcileRunning() {
     await stop()
     if (cleanup) await cleanup()
     running.delete(deploymentId)
-    await rm(dir, { recursive: true, force: true })
+    // Un retour arrière partage le dossier de la version restaurée : on ne le supprime que si plus aucun déploiement ne l'utilise
+    if (!(await prisma.deployment.count({ where: { buildDir: dir } }))) await rm(dir, { recursive: true, force: true })
     console.log(`[${clock()}] Stopped site for deleted deployment ${deploymentId}`)
   }
 }
@@ -875,6 +996,8 @@ async function startBuilds() {
       await prisma.deployment.updateMany({ where: { id: deployment.id, claimedAt: null }, data: { status: 'failed' } })
       continue
     }
+    // Deux builds du même projet ne tournent pas en même temps (ils publieraient au même endroit)
+    if (deployment.projectId && [...buildMeta.values()].some((meta) => meta.projectId === deployment.projectId)) continue
     const owner = ownerOf.get(deployment.projectId) ?? `deployment:${deployment.id}`
     const ownerBuilds = [...activeBuilds.values()].filter((value) => value === owner).length
     if (ownerBuilds >= buildCap(owner)) continue
@@ -887,7 +1010,7 @@ async function startBuilds() {
     if (claim.count !== 1) continue
 
     activeBuilds.set(deployment.id, owner)
-    buildMeta.set(deployment.id, { name: deployment.name, ownerId: owner.startsWith('project:') || owner.startsWith('deployment:') ? null : owner, startedAt: new Date().toISOString() })
+    buildMeta.set(deployment.id, { name: deployment.name, projectId: deployment.projectId, ownerId: owner.startsWith('project:') || owner.startsWith('deployment:') ? null : owner, startedAt: new Date().toISOString() })
     console.log(`[${clock()}] Building ${deployment.name} (${deployment.id})`)
     build(deployment)
       .catch((error) => console.error(`[${clock()}] Build crashed for ${deployment.name}:`, error))
@@ -931,6 +1054,7 @@ async function publishSnapshot() {
     maxBuilds: MAX_CONCURRENT_BUILDS,
     maxBuildsPerUser: MAX_BUILDS_PER_USER,
     paused: await buildsPaused(),
+    domains: domains.status(),
     activeBuilds: [...activeBuilds.keys()].map((deploymentId) => ({ deploymentId, ...buildMeta.get(deploymentId) })),
   })
   await prisma.runtimeSnapshot.upsert({ where: { key: 'worker' }, create: { key: 'worker', data }, update: { data, updatedAt: new Date() } })
@@ -1027,10 +1151,134 @@ async function resumeSuspended() {
   }
 }
 
+// ───────────── versions conservées ─────────────
+
+// Supprime les copies de versions dont le projet ou le déploiement n'existe plus
+async function cleanupOrphanReleases() {
+  for (const entry of await readdir(RELEASES_DIR, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory()) continue
+    const projectDir = join(RELEASES_DIR, entry.name)
+    if (!(await prisma.project.findUnique({ where: { id: entry.name }, select: { id: true } }))) {
+      await rm(projectDir, { recursive: true, force: true })
+      console.log(`[${clock()}] Removed versions of deleted project ${entry.name}`)
+      continue
+    }
+    for (const release of await readdir(projectDir, { withFileTypes: true }).catch(() => [])) {
+      if (!release.isDirectory()) continue
+      const dir = join(projectDir, release.name)
+      // Un déploiement tout juste créé n'a pas encore de buildDir : on laisse une heure de marge
+      const age = Date.now() - ((await stat(dir).catch(() => null))?.mtimeMs ?? Date.now())
+      if (age < 60 * 60_000) continue
+      if (!(await prisma.deployment.count({ where: { buildDir: dir } }))) {
+        await rm(dir, { recursive: true, force: true })
+        console.log(`[${clock()}] Removed unused version ${entry.name}/${release.name}`)
+      }
+    }
+  }
+}
+
+// ───────────── tâches planifiées ─────────────
+// Chaque tâche appelle un chemin du web service sur 127.0.0.1 (jamais ailleurs). Le service reconnaît l'appel à l'en-tête
+// x-deplay-cron-secret (variable d'environnement DEPLAY_CRON_SECRET).
+
+const cronRunning = new Set()
+const CRON_KEEP_RUNS = 30
+
+function callService({ port, method, path, headers, timeoutMs }) {
+  return new Promise((done, fail) => {
+    const started = Date.now()
+    const request = httpRequest({ host: '127.0.0.1', port, method, path, headers, timeout: timeoutMs }, (response) => {
+      let snippet = ''
+      response.setEncoding('utf8')
+      response.on('data', (chunk) => {
+        if (snippet.length < 300) snippet += chunk
+        if (snippet.length >= 300) response.destroy()
+      })
+      const finish = () => done({ status: response.statusCode, snippet: snippet.slice(0, 300).replace(/\s+/g, ' ').trim(), ms: Date.now() - started })
+      response.on('end', finish)
+      response.on('close', finish)
+    })
+    request.on('timeout', () => request.destroy(new Error(`no answer after ${timeoutMs / 1000} s`)))
+    request.on('error', (error) => fail(error))
+    request.end()
+  })
+}
+
+async function recordCronRun(job, data) {
+  await prisma.cronRun.create({ data: { jobId: job.id, ...data } })
+  const stale = await prisma.cronRun.findMany({ where: { jobId: job.id }, orderBy: { startedAt: 'desc' }, skip: CRON_KEEP_RUNS, select: { id: true } })
+  if (stale.length) await prisma.cronRun.deleteMany({ where: { id: { in: stale.map((row) => row.id) } } })
+}
+
+async function executeCron(job, manual) {
+  const trigger = manual ? 'manual' : 'schedule'
+  const project = await prisma.project.findUnique({ where: { id: job.projectId } })
+  const account = project?.ownerId ? await prisma.account.findUnique({ where: { userId: project.ownerId }, select: { suspendedAt: true } }) : null
+  let skip = ''
+  if (!project || project.type !== 'webservice') skip = 'the project is not a web service'
+  else if (account?.suspendedAt) skip = 'the account is suspended'
+  else if (project.status !== 'live' || !project.port) skip = 'the service is not live'
+  else if (!(await serviceRunning(project.id))) skip = 'the service is not running'
+  if (skip) {
+    await recordCronRun(job, { status: 'skipped', detail: skip, trigger })
+    await prisma.cronJob.update({ where: { id: job.id }, data: { lastRunAt: new Date(), lastStatus: 'skipped', lastCode: null } })
+    return
+  }
+
+  const headers = { 'user-agent': 'Deplay-Cron/1', 'x-deplay-cron-job': job.name.replace(/[^\x20-\x7e]/g, '?').slice(0, 80), 'content-length': '0' }
+  if (project.cronSecret) headers['x-deplay-cron-secret'] = openSecret(project.cronSecret)
+  const startedAt = new Date()
+  let status = 'failed'
+  let httpStatus = null
+  let detail = ''
+  let ms = 0
+  try {
+    const result = await callService({ port: project.port, method: job.method, path: job.path, headers, timeoutMs: Math.min(300, Math.max(1, job.timeoutSec)) * 1000 })
+    httpStatus = result.status
+    ms = result.ms
+    detail = result.snippet
+    status = result.status >= 200 && result.status < 400 ? 'ok' : 'failed'
+    if (status === 'failed') detail = `HTTP ${result.status}${detail ? `: ${detail}` : ''}`.slice(0, 300)
+  } catch (error) {
+    ms = Date.now() - startedAt.getTime()
+    detail = String(error.message).slice(0, 300)
+  }
+  await recordCronRun(job, { startedAt, durationMs: ms, status, httpStatus, detail, trigger })
+  const failures = status === 'ok' ? 0 : job.failures + 1
+  await prisma.cronJob.update({ where: { id: job.id }, data: { lastRunAt: startedAt, lastStatus: status, lastCode: httpStatus, failures } })
+  console.log(`[${clock()}] Task ${project.name}/${job.name}: ${status}${httpStatus ? ` (HTTP ${httpStatus})` : ''} in ${ms} ms`)
+  if (status === 'failed' && failures === 1 && !manual) {
+    await notify(prisma, project.ownerId, 'cron.failed', { project: project.name, projectId: project.id, job: job.name, schedule: job.schedule, reason: detail })
+  }
+}
+
+async function runCronJobs() {
+  const now = new Date()
+  const due = await prisma.cronJob.findMany({ where: { enabled: true, OR: [{ nextRunAt: { lte: now } }, { runRequested: true }] }, orderBy: { nextRunAt: 'asc' }, take: 20 })
+  for (const job of due) {
+    if (cronRunning.has(job.id)) continue
+    const manual = job.runRequested
+    let next = null
+    try { next = nextRun(job.schedule, now) } catch { /* expression devenue invalide : la tâche ne reprogramme plus */ }
+    // Une demande manuelle ne décale pas la prochaine exécution prévue
+    const keepPlanned = manual && job.nextRunAt && job.nextRunAt > now
+    const claim = await prisma.cronJob.updateMany({
+      where: { id: job.id, enabled: true, runRequested: job.runRequested, nextRunAt: job.nextRunAt },
+      data: { nextRunAt: keepPlanned ? job.nextRunAt : next, runRequested: false },
+    })
+    if (claim.count !== 1) continue
+    cronRunning.add(job.id)
+    executeCron(job, manual)
+      .catch((error) => console.warn(`[${clock()}] task ${job.name} crashed: ${error.message}`))
+      .finally(() => cronRunning.delete(job.id))
+  }
+}
+
 async function main() {
   if (process.argv.includes('--thumbnails')) return backfillThumbnails()
   await mkdir(BUILDS_DIR, { recursive: true })
   await mkdir(SITES_DIR, { recursive: true })
+  await mkdir(RELEASES_DIR, { recursive: true })
   console.log(`Build worker started. Storage: ${STORAGE_DIR} · Builds: ${BUILDS_DIR} · Sites: ${SITES_DIR}`)
   console.log(`Limits: ${MAX_CONCURRENT_BUILDS} builds at once, ${MAX_BUILDS_PER_USER} per account`)
 
@@ -1044,6 +1292,7 @@ async function main() {
   let lastWatchdog = 0
   let lastSnapshot = 0
   let lastSuspension = 0
+  let lastReleases = 0
   for (;;) {
     await processCommands().catch((error) => console.warn(`[${clock()}] commands failed: ${error.message}`))
     if (Date.now() - lastSnapshot > 5000) {
@@ -1055,7 +1304,13 @@ async function main() {
       await resumeSuspended().catch((error) => console.warn(`[${clock()}] resume failed: ${error.message}`))
       await enforceSuspended().catch((error) => console.warn(`[${clock()}] suspension failed: ${error.message}`))
     }
+    await domains.tick().catch((error) => console.warn(`[${clock()}] domains failed: ${error.message}`))
+    await runCronJobs().catch((error) => console.warn(`[${clock()}] tasks failed: ${error.message}`))
     await reconcileRunning()
+    if (Date.now() - lastReleases > 5 * 60_000) {
+      lastReleases = Date.now()
+      await cleanupOrphanReleases().catch((error) => console.warn(`[${clock()}] release cleanup failed: ${error.message}`))
+    }
     await cleanupOrphanSites().catch((error) => console.warn(`[${clock()}] site cleanup failed: ${error.message}`))
     await cleanupOrphanServices().catch((error) => console.warn(`[${clock()}] service cleanup failed: ${error.message}`))
     if (Date.now() - lastWatchdog > 30000) {
