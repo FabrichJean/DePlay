@@ -14,6 +14,18 @@ interface InitialDeploymentOptions {
   fileCount: number
   /** Jeton GitHub de l'utilisateur, pour les dépôts privés */
   cloneToken?: string | null
+  /** Ce qui a lancé le déploiement : « manual » (défaut), « webhook » (push GitHub) ou « rollback » */
+  trigger?: 'manual' | 'webhook' | 'rollback'
+  /** Remplace la ligne du journal qui décrit l'origine du code */
+  origin?: string
+  /** Commit court (webhook, retour arrière) */
+  commit?: string
+  /** Branche, si elle diffère de celle du projet (retour arrière) */
+  branch?: string
+  /** Retour arrière : identifiant du déploiement à restaurer */
+  rollbackOf?: string
+  /** Lignes ajoutées au journal après l'origine */
+  notes?: string[]
 }
 
 function timestamp(): string {
@@ -24,13 +36,15 @@ function timestamp(): string {
 export function initialDeploymentData(project: ProjectRow, options: InitialDeploymentOptions) {
   const now = timestamp()
   const origin =
-    options.source === 'git'
+    options.origin ??
+    (options.source === 'git'
       ? `Cloning repository ${options.repository}...`
-      : `Received ${options.fileCount} uploaded file${options.fileCount > 1 ? 's' : ''}.`
+      : `Received ${options.fileCount} uploaded file${options.fileCount > 1 ? 's' : ''}.`)
 
   const logs = [
     { time: now, message: 'Deployment queued.', tone: 'default' },
     { time: now, message: origin, tone: 'default' },
+    ...(options.notes ?? []).map((message) => ({ time: now, message, tone: 'muted' })),
     { time: now, message: 'Waiting for a build worker...', tone: 'muted' },
   ]
 
@@ -49,8 +63,8 @@ export function initialDeploymentData(project: ProjectRow, options: InitialDeplo
     runtime: 'Node.js',
     environment: 'Production',
     url: '',
-    branch: project.branch,
-    commit: '',
+    branch: options.branch ?? project.branch,
+    commit: options.commit ?? '',
     status: 'building',
     cloneToken: options.cloneToken ?? null,
     deployedAt: 'In progress',
@@ -78,6 +92,8 @@ export function initialDeploymentData(project: ProjectRow, options: InitialDeplo
       buildCommand: project.buildCommand,
       outputDirectory: project.outputDirectory,
       fileCount: options.fileCount,
+      ...(options.trigger && options.trigger !== 'manual' ? { trigger: options.trigger } : {}),
+      ...(options.rollbackOf ? { rollbackOf: options.rollbackOf } : {}),
     }),
   }
 }
