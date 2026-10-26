@@ -1,0 +1,34 @@
+[
+  {
+    "file": "1-flow.jpg",
+    "alt": "Three moves, one URL: import a GitHub repository, a folder or use the CLI; Deplay builds it in an isolated container and publishes it at a public HTTPS address."
+  },
+  {
+    "file": "2-import-and-deploy.gif",
+    "alt": "In the console: import a repository, check the settings Deplay detected, press Deploy and watch the build stream live until the site is online."
+  },
+  {
+    "file": "3-cli.gif",
+    "alt": "From a terminal, one command in your project folder: npx deplay-cli deploy detects the framework, uploads the folder, builds it and prints the public address."
+  },
+  {
+    "file": "4-shell.jpg",
+    "alt": "A terminal in your browser: isolated, persistent, with several tabs, and public links to share a server you started."
+  },
+  {
+    "file": "5-buckets.jpg",
+    "alt": "Buckets: upload, organise, preview and share files with public links."
+  },
+  {
+    "file": "6-your-domain.gif",
+    "alt": "Use your own domain: add it, prove ownership with a DNS record, and Deplay sets up a free HTTPS certificate that renews by itself."
+  },
+  {
+    "file": "7-deploy-on-push.jpg",
+    "alt": "Deploy on every push with a GitHub webhook, and roll back to an earlier version in one click, without rebuilding."
+  },
+  {
+    "file": "8-monitoring.jpg",
+    "alt": "Uptime checks every minute, alerts by e-mail or Slack and Discord when a site goes down, and scheduled tasks."
+  }
+]

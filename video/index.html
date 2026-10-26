@@ -46,6 +46,7 @@
 <script src="scenes-a.js"></script>
 <script src="scenes-b.js"></script>
 <script src="scenes-d.js"></script>
+<script src="scenes-e.js"></script>
 <script src="scenes-c.js"></script>
 <script>
   (() => {
@@ -53,6 +54,7 @@
     D.wireTransitions()
     const params = new URLSearchParams(location.search)
     const render = params.has('render')
+    if (params.has('clean')) document.body.classList.add('clean') // sans bandeau, grain ni vignette : pour en tirer des images fixes
 
     // aperçu navigateur : adapte la scène à la fenêtre, lecture en boucle, espace = pause, flèches = ±1 s
     const stage = document.getElementById('stage')
