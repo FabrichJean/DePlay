@@ -54,6 +54,12 @@ model Project {
   suspendedReason String   @default("")
   /// « admin » (décision sur ce projet) ou « account » (suspension du compte propriétaire)
   suspendedBy     String   @default("")
+  /// Déploiement automatique à chaque push GitHub sur la branche du projet (désactivé par défaut, activé à la main)
+  autoDeploy      Boolean  @default(false)
+  /// Secret de signature du webhook GitHub (chiffré, jamais renvoyé après sa création)
+  webhookSecret   String   @default("")
+  /// Secret envoyé aux tâches planifiées (en-tête) et donné au service dans DEPLAY_CRON_SECRET (chiffré)
+  cronSecret      String   @default("")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -221,4 +227,150 @@ model ControlCommand {
   result      String    @default("")
 
   @@index([target, doneAt])
+}
+
+// Livraisons reçues du webhook GitHub d'un projet (une ligne par livraison signée valide). L'identifiant GitHub de la livraison
+// est unique : une livraison rejouée est reconnue et ignorée.
+model WebhookDelivery {
+  id         String   @id @default(cuid())
+  deliveryId String   @unique
+  projectId  String
+  event      String
+  ref        String   @default("")
+  commit     String   @default("")
+  /// « queued » (déploiement créé), « ignored » (autre branche, événement sans effet, déjà en file) ou « refused » (pause, suspension)
+  outcome    String
+  detail     String   @default("")
+  createdAt  DateTime @default(now())
+
+  @@index([projectId, createdAt])
+}
+
+// Préférences de notification d'un compte : e-mail (adresse principale vérifiée de Clerk au moment de l'enregistrement),
+// webhook (Slack, Discord ou JSON ; l'adresse est chiffrée) et événements voulus.
+model NotificationPref {
+  userId         String   @id
+  emailEnabled   Boolean  @default(false)
+  email          String   @default("")
+  webhookEnabled Boolean  @default(false)
+  webhookUrl     String   @default("")
+  /// JSON : liste de clés d'événement (build.failed, build.succeeded, site.down, site.recovered, cron.failed)
+  events         String   @default("[]")
+  updatedAt      DateTime @updatedAt
+}
+
+// File d'envoi : le worker et l'application déposent les notifications, l'application les envoie (avec reprises).
+// userId vide : alerte de la plateforme, envoyée à l'administrateur (DEPLAY_ALERT_EMAIL / DEPLAY_ALERT_WEBHOOK).
+model Notification {
+  id            String    @id @default(cuid())
+  userId        String    @default("")
+  kind          String
+  projectId     String    @default("")
+  level         String    @default("info")
+  title         String
+  body          String    @default("")
+  link          String    @default("")
+  /// « pending », « sent » ou « failed » (abandon après plusieurs essais)
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  nextAttemptAt DateTime  @default(now())
+  result        String    @default("")
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([status, nextAttemptAt])
+  @@index([userId, createdAt])
+}
+
+// Surveillance : dernier état connu d'un site ou service en ligne
+model ProjectHealth {
+  projectId     String    @id
+  /// « up », « down » ou « unknown »
+  state         String    @default("unknown")
+  /// Échecs de suite ; le site passe « down » au troisième
+  failures      Int       @default(0)
+  lastCheckAt   DateTime?
+  lastStatus    Int?
+  lastLatencyMs Int?
+  lastError     String    @default("")
+  downSince     DateTime?
+  changedAt     DateTime?
+}
+
+// Vérifications agrégées par heure (disponibilité sur 24 h à 7 jours sans une ligne par vérification)
+model HealthHour {
+  projectId String
+  /// Début de l'heure (UTC), en millisecondes
+  hour      BigInt
+  checks    Int      @default(0)
+  failures  Int      @default(0)
+  totalMs   Int      @default(0)
+
+  @@id([projectId, hour])
+}
+
+// Tâche planifiée d'un web service : le worker appelle son chemin sur 127.0.0.1 à l'heure indiquée (cron, UTC)
+model CronJob {
+  id           String    @id @default(cuid())
+  projectId    String
+  name         String
+  schedule     String
+  method       String    @default("POST")
+  path         String
+  timeoutSec   Int       @default(30)
+  enabled      Boolean   @default(true)
+  /// Prochaine exécution (vide si la tâche est désactivée)
+  nextRunAt    DateTime?
+  /// Demande d'exécution immédiate (bouton « Run now »)
+  runRequested Boolean   @default(false)
+  lastRunAt    DateTime?
+  /// « ok », « failed », « skipped »
+  lastStatus   String    @default("")
+  lastCode     Int?
+  /// Échecs de suite
+  failures     Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([projectId])
+  @@index([enabled, nextRunAt])
+}
+
+model CronRun {
+  id         String   @id @default(cuid())
+  jobId      String
+  startedAt  DateTime @default(now())
+  durationMs Int      @default(0)
+  /// « ok », « failed », « skipped »
+  status     String
+  httpStatus Int?
+  /// Début de la réponse ou message d'erreur (300 caractères au plus)
+  detail     String   @default("")
+  /// « schedule » ou « manual »
+  trigger    String   @default("schedule")
+
+  @@index([jobId, startedAt])
+}
+
+// Domaine personnalisé d'un projet (monsite.com). Le propriétaire prouve qu'il le contrôle en posant un enregistrement TXT
+// (_deplay-challenge.<domaine> = jeton) ; le worker obtient ensuite le certificat (Let's Encrypt) et écrit la configuration nginx.
+model CustomDomain {
+  id            String    @id @default(cuid())
+  projectId     String
+  domain        String    @unique
+  /// À poser dans l'enregistrement TXT _deplay-challenge.<domaine>
+  token         String
+  /// « pending » (TXT attendu), « issuing » (certificat en cours), « active » (HTTPS en service) ou « error »
+  status        String    @default("pending")
+  /// Où en est la mise en service, ou la dernière erreur (texte court, affiché à l'utilisateur)
+  detail        String    @default("")
+  attempts      Int       @default(0)
+  /// Prochaine vérification ou tentative (le worker n'y touche pas avant)
+  nextCheckAt   DateTime  @default(now())
+  verifiedAt    DateTime?
+  certExpiresAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([projectId])
+  @@index([status, nextCheckAt])
 }
