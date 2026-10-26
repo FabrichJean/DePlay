@@ -705,6 +705,13 @@ wss.on('connection', (ws, req) => {
       // Le billet ne suffit pas : le projet doit exister et appartenir encore à ce compte
       const project = await prisma.project.findUnique({ where: { id: ticket.projectId } })
       if (!project || project.ownerId !== ticket.ownerId) { ws.close(4404, 'project not found'); return }
+      // Un billet émis juste avant une suspension ou une restriction ne doit pas ouvrir de session
+      const account = await prisma.account.findUnique({ where: { userId: ticket.ownerId }, select: { suspendedAt: true, shellDisabled: true } })
+      if (project.status === 'suspended' || account?.suspendedAt || account?.shellDisabled) {
+        send(ws, { t: 'msg', text: 'Shells are not available for this project or account.' })
+        ws.close(4403, 'not allowed')
+        return
+      }
 
       if (message.mode === 'reset') {
         log(`audit: workspace reset project=${project.name} owner=${ticket.ownerId} ip=${ip}`)
