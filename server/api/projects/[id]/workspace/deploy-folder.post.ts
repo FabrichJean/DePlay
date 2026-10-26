@@ -17,6 +17,8 @@ interface DeployFolderInput {
 // envoyé comme un upload. Le projet du shell n'est pas modifié.
 export default defineEventHandler(async (event) => {
   const userId = requireSessionUser(event).userId
+  const lim = await limitsFor(userId)
+  await assertNotPaused('builds')
 
   const id = getRouterParam(event, 'id')
   const source = id ? await prisma.project.findUnique({ where: { id } }) : null
@@ -24,6 +26,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(source, userId)
+  assertActive(source)
   if (source.type === 'bucket') throw createError({ statusCode: 400, statusMessage: 'A bucket has no workspace.' })
   if (!(await workspaceExists(source.id))) {
     throw createError({ statusCode: 404, statusMessage: 'There is no workspace for this project yet. Open the shell first.' })
@@ -46,8 +49,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const services = await prisma.project.count({ where: { ownerId: userId, type: 'webservice' } })
-  if (services >= limits.maxWebServicesPerUser) {
-    throw createError({ statusCode: 409, statusMessage: `This account already has ${services} web service${services > 1 ? 's' : ''} (limit ${limits.maxWebServicesPerUser}).` })
+  if (services >= lim.maxWebServicesPerUser) {
+    throw createError({ statusCode: 409, statusMessage: `This account already has ${services} web service${services > 1 ? 's' : ''} (limit ${lim.maxWebServicesPerUser}).` })
   }
   if (await prisma.project.findUnique({ where: { name } })) {
     throw createError({ statusCode: 409, statusMessage: 'A project with this name already exists.' })
@@ -61,8 +64,8 @@ export default defineEventHandler(async (event) => {
   })
 
   const used = await storageUsed(userId)
-  if (used + totalBytes > limits.storageQuotaBytes) {
-    throw createError({ statusCode: 413, statusMessage: `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(limits.storageQuotaBytes)}.` })
+  if (used + totalBytes > lim.storageQuotaBytes) {
+    throw createError({ statusCode: 413, statusMessage: `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(lim.storageQuotaBytes)}.` })
   }
 
   const row = await prisma.project.create({
