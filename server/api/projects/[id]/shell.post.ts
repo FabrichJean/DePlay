@@ -20,6 +20,8 @@ function shellUrl(event: Parameters<typeof getRequestURL>[0]): string {
 // Corps facultatif { gitPush: true } (projets Git) : le jeton GitHub de l'utilisateur est alors disponible dans le shell, pour cette session seulement.
 export default defineEventHandler(async (event) => {
   const { userId, viaToken } = requireShellUser(event)
+  await assertNotPaused('shells')
+  await assertCanUseShell(userId)
 
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
@@ -27,6 +29,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(project, userId)
+  assertActive(project)
   if (project.type === 'bucket') {
     throw createError({ statusCode: 400, statusMessage: 'A bucket has no shell. Manage its files from the Buckets page.' })
   }

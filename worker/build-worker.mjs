@@ -75,8 +75,24 @@ const SANDBOX_GID = process.getgid && process.getgid() !== 0 ? process.getgid() 
 
 const prisma = new PrismaClient()
 
+// Un projet suspendu par l'administration ne change plus d'état à cause d'un build qui se termine
+const markProject = (id, data) => prisma.project.updateMany({ where: { id, NOT: { status: 'suspended' } }, data })
+
+// Quota de stockage du compte : celui de config/limits.json, sauf si l'administration l'a changé pour ce compte
+async function quotaFor(ownerId) {
+  if (!ownerId) return LIMITS.storageQuotaBytes
+  const account = await prisma.account.findUnique({ where: { userId: ownerId }, select: { storageQuotaMb: true } })
+  return account?.storageQuotaMb != null ? account.storageQuotaMb * 1024 * 1024 : LIMITS.storageQuotaBytes
+}
+
 // Sites publiés : arrêt (rien pour un site statique) et nettoyage du dossier servi
 const running = new Map()
+
+// Administration : horodatage de démarrage, builds à annuler, processus de chaque build (pour pouvoir les arrêter)
+const startedAt = new Date().toISOString()
+const cancelled = new Set()
+const runsByDeployment = new Map()
+const buildMeta = new Map()
 
 const clock = () => new Date().toLocaleTimeString('en-GB', { hour12: false })
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
@@ -203,6 +219,7 @@ function dockerArgs({ image, name, workDir, cwd, command, args, passEnv = [], cp
 // `sandbox` ({ image, workDir }) l'exécute dans un conteneur quand l'isolation est active.
 function run(command, args, { cwd, log, sandbox, env = {} }) {
   return new Promise((done, fail) => {
+    if (log?.id && cancelled.has(log.id)) return fail(new Error('cancelled by an administrator'))
     const isolated = sandbox && ISOLATION === 'docker'
     const name = `deplay-build-${randomBytes(6).toString('hex')}`
     // GIT_TERMINAL_PROMPT=0 : git échoue au lieu d'attendre un identifiant sur un dépôt inconnu
@@ -210,7 +227,16 @@ function run(command, args, { cwd, log, sandbox, env = {} }) {
       ? spawn('docker', dockerArgs({ image: sandbox.image, name, workDir: sandbox.workDir, cwd, command, args, passEnv: Object.keys(env), cpus: sandbox.cpus, memory: sandbox.memory, cacheDir: sandbox.cacheDir }), { env: { ...buildEnv(), ...env } })
       : spawn(command, args, { cwd, env: { ...buildEnv(), ...env } })
 
+    // L'administration peut arrêter ce build : on garde de quoi tuer ce processus
+    const handle = { kill: () => { if (isolated) spawn('docker', ['kill', name], { stdio: 'ignore' }); child.kill('SIGKILL') } }
+    if (log?.id) {
+      if (!runsByDeployment.has(log.id)) runsByDeployment.set(log.id, new Set())
+      runsByDeployment.get(log.id).add(handle)
+    }
+    const forget = () => { if (log?.id) runsByDeployment.get(log.id)?.delete(handle) }
+
     const timer = setTimeout(() => {
+      forget()
       if (isolated) spawn('docker', ['kill', name], { stdio: 'ignore' })
       child.kill('SIGKILL')
       fail(new Error(`timed out after ${COMMAND_TIMEOUT_MS / 60000} minutes`))
@@ -227,11 +253,14 @@ function run(command, args, { cwd, log, sandbox, env = {} }) {
     child.stderr.on('data', forward('muted'))
     child.on('error', (error) => {
       clearTimeout(timer)
+      forget()
       fail(error)
     })
     child.on('close', (code) => {
       clearTimeout(timer)
-      if (code === 0) done()
+      forget()
+      if (log?.id && cancelled.has(log.id)) fail(new Error('cancelled by an administrator'))
+      else if (code === 0) done()
       else fail(new Error(`"${[command, ...args].join(' ')}" exited with code ${code}`))
     })
   })
@@ -670,14 +699,17 @@ async function build(deployment) {
     }
     await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'build', 'done', formatDuration(Date.now() - started)), 'test', 'done', '—'))
 
-    // 3. Publier
+    // 3. Publier (sauf si l'administration a annulé ce build ou suspendu le projet entre-temps)
+    if (cancelled.has(deployment.id)) throw new Error('cancelled by an administrator')
+    const latest = await prisma.project.findUnique({ where: { id: project.id }, select: { status: true } })
+    if (!latest || latest.status === 'suspended') throw new Error('the project was suspended or deleted during the build')
     await updateSteps(deployment.id, (steps) => setStep(steps, 'deploy', 'running'))
 
     // Web service : le code reste dans son dossier et tourne dans un conteneur sur un port dédié
     if (project.type === 'webservice') {
       const serviceBytes = await dirSize(appDir, ['node_modules', '.git'])
       const usedByOthers = await storageUsedByOthers(project.ownerId, project.id)
-      if (usedByOthers + project.sourceBytes + serviceBytes > STORAGE_QUOTA_BYTES) {
+      if (usedByOthers + project.sourceBytes + serviceBytes > (await quotaFor(project.ownerId))) {
         throw new Error('storage limit reached for this account')
       }
       const port = await allocateServicePort(project.id, project.port)
@@ -692,10 +724,7 @@ async function build(deployment) {
         where: { id: deployment.id },
         data: { status: 'deployed', url, buildDir: appDir, duration, deployedAt: deployedLabel() },
       })
-      await prisma.project.update({
-        where: { id: project.id },
-        data: { status: 'live', url, port, outputBytes: serviceBytes },
-      })
+      await markProject(project.id, { status: 'live', url, port, outputBytes: serviceBytes })
       return
     }
     const outDir = resolve(appDir, project.outputDirectory || '.')
@@ -712,11 +741,12 @@ async function build(deployment) {
     // Quota du compte : ce site ne doit pas dépasser l'espace restant
     const outputBytes = await dirSize(outDir)
     const used = await storageUsedByOthers(project.ownerId, project.id)
-    if (used + project.sourceBytes + outputBytes > STORAGE_QUOTA_BYTES) {
+    const quota = await quotaFor(project.ownerId)
+    if (used + project.sourceBytes + outputBytes > quota) {
       const mb = (bytes) => `${(bytes / 1048576).toFixed(1)} MB`
       throw new Error(
         `storage limit reached: the site is ${mb(outputBytes)} and the account has ` +
-          `${mb(Math.max(0, STORAGE_QUOTA_BYTES - used - project.sourceBytes))} left`,
+          `${mb(Math.max(0, quota - used - project.sourceBytes))} left`,
       )
     }
 
@@ -733,7 +763,7 @@ async function build(deployment) {
       where: { id: deployment.id },
       data: { status: 'deployed', url, buildDir: outDir, duration, deployedAt: deployedLabel() },
     })
-    await prisma.project.update({ where: { id: project.id }, data: { status: 'live', url } })
+    await markProject(project.id, { status: 'live', url })
   } catch (error) {
     log.line(`Build failed: ${error.message}`, 'default')
     await updateSteps(deployment.id, (steps) =>
@@ -743,9 +773,7 @@ async function build(deployment) {
       where: { id: deployment.id },
       data: { status: 'failed', duration: formatDuration(Date.now() - started), deployedAt: deployedLabel() },
     })
-    if (deployment.projectId) {
-      await prisma.project.update({ where: { id: deployment.projectId }, data: { status: 'attention' } })
-    }
+    if (deployment.projectId) await markProject(deployment.projectId, { status: 'attention' }).catch(() => {})
   } finally {
     await log.close()
   }
@@ -771,6 +799,9 @@ async function restoreDeployments() {
     }
 
     const dir = row.buildDir || buildDirFromLogs(row.logs)
+    // Un projet suspendu par l'administration reste hors ligne : reconcileSuspended écrit sa page d'information
+    const owner = row.projectId ? await prisma.project.findUnique({ where: { id: row.projectId }, select: { status: true, suspendedAt: true } }) : null
+    if (owner?.status === 'suspended') continue
     const log = new BuildLog(row.id)
 
     try {
@@ -818,6 +849,7 @@ const activeBuilds = new Map()
 // Prend les builds en attente tant qu'il reste de la place, dans les limites par serveur et par compte
 async function startBuilds() {
   if (activeBuilds.size >= MAX_CONCURRENT_BUILDS) return
+  if (await buildsPaused()) return
 
   const candidates = await prisma.deployment.findMany({
     where: { status: 'building', claimedAt: null, ...(ONLY_DEPLOYMENT ? { id: ONLY_DEPLOYMENT } : {}) },
@@ -828,16 +860,24 @@ async function startBuilds() {
 
   const projects = await prisma.project.findMany({
     where: { id: { in: candidates.map((row) => row.projectId).filter(Boolean) } },
-    select: { id: true, ownerId: true },
+    select: { id: true, ownerId: true, status: true, suspendedAt: true },
   })
   const ownerOf = new Map(projects.map((project) => [project.id, project.ownerId ?? `project:${project.id}`]))
+  const suspendedProjects = new Set(projects.filter((project) => project.status === 'suspended').map((project) => project.id))
+  const accounts = await prisma.account.findMany({ where: { userId: { in: projects.map((project) => project.ownerId).filter(Boolean) } }, select: { userId: true, maxBuilds: true } })
+  const buildCap = (owner) => accounts.find((account) => account.userId === owner)?.maxBuilds ?? MAX_BUILDS_PER_USER
 
   for (const deployment of candidates) {
     if (activeBuilds.size >= MAX_CONCURRENT_BUILDS) break
 
+    // Projet suspendu : ce déploiement ne sera pas construit
+    if (suspendedProjects.has(deployment.projectId)) {
+      await prisma.deployment.updateMany({ where: { id: deployment.id, claimedAt: null }, data: { status: 'failed' } })
+      continue
+    }
     const owner = ownerOf.get(deployment.projectId) ?? `deployment:${deployment.id}`
     const ownerBuilds = [...activeBuilds.values()].filter((value) => value === owner).length
-    if (ownerBuilds >= MAX_BUILDS_PER_USER) continue
+    if (ownerBuilds >= buildCap(owner)) continue
 
     // Verrou atomique : seul le worker qui fait passer claimedAt de vide à rempli obtient ce build
     const claim = await prisma.deployment.updateMany({
@@ -847,11 +887,15 @@ async function startBuilds() {
     if (claim.count !== 1) continue
 
     activeBuilds.set(deployment.id, owner)
+    buildMeta.set(deployment.id, { name: deployment.name, ownerId: owner.startsWith('project:') || owner.startsWith('deployment:') ? null : owner, startedAt: new Date().toISOString() })
     console.log(`[${clock()}] Building ${deployment.name} (${deployment.id})`)
     build(deployment)
       .catch((error) => console.error(`[${clock()}] Build crashed for ${deployment.name}:`, error))
       .finally(() => {
         activeBuilds.delete(deployment.id)
+        buildMeta.delete(deployment.id)
+        cancelled.delete(deployment.id)
+        runsByDeployment.delete(deployment.id)
         console.log(`[${clock()}] Finished ${deployment.name}`)
       })
   }
@@ -872,6 +916,117 @@ async function backfillThumbnails() {
   await prisma.$disconnect()
 }
 
+// ───────────── administration ─────────────
+// L'application ne parle pas au worker : elle écrit en base (réglages, ordres, suspensions) et le worker les lit à chaque tour.
+
+async function buildsPaused() {
+  const row = await prisma.platformSetting.findUnique({ where: { key: 'controls' } }).catch(() => null)
+  try { return JSON.parse(row?.value ?? '{}').buildsPaused === true } catch { return false }
+}
+
+// Photo de l'état du worker, lue par la page Système de l'administration (une ligne, remplacée toutes les 5 secondes)
+async function publishSnapshot() {
+  const data = JSON.stringify({
+    startedAt,
+    maxBuilds: MAX_CONCURRENT_BUILDS,
+    maxBuildsPerUser: MAX_BUILDS_PER_USER,
+    paused: await buildsPaused(),
+    activeBuilds: [...activeBuilds.keys()].map((deploymentId) => ({ deploymentId, ...buildMeta.get(deploymentId) })),
+  })
+  await prisma.runtimeSnapshot.upsert({ where: { key: 'worker' }, create: { key: 'worker', data }, update: { data, updatedAt: new Date() } })
+}
+
+// Ordres de l'administration : annuler un build en cours
+async function processCommands() {
+  const commands = await prisma.controlCommand.findMany({ where: { target: 'worker', doneAt: null }, orderBy: { createdAt: 'asc' }, take: 10 })
+  for (const command of commands) {
+    let ok = false
+    let result = ''
+    try {
+      const args = JSON.parse(command.args || '{}')
+      if (command.action === 'cancel-build') {
+        const id = String(args.deploymentId ?? '')
+        if (!activeBuilds.has(id)) {
+          result = 'This build is not running on the worker (it may have just finished).'
+        } else {
+          cancelled.add(id)
+          for (const handle of runsByDeployment.get(id) ?? []) handle.kill()
+          ok = true
+          result = 'cancelling the build'
+          console.log(`[${clock()}] Build ${id} cancelled by an administrator`)
+        }
+      } else {
+        result = `unknown command "${command.action}"`
+      }
+    } catch (error) {
+      result = error.message
+    }
+    await prisma.controlCommand.update({ where: { id: command.id }, data: { doneAt: new Date(), ok, result: result.slice(0, 300) } })
+  }
+}
+
+const SUSPENDED_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Suspended</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#08080a;color:#f2f2f2;font:16px/1.5 system-ui,sans-serif}main{max-width:420px;padding:24px;text-align:center}h1{font-size:20px;margin:0 0 8px}p{color:#8b8b93;margin:0}</style></head><body><main><h1>This site is suspended</h1><p>It was taken offline by the platform administration.</p></main></body></html>`
+const SUSPENDED_MARKER = '.deplay-suspended'
+
+// Projets suspendus : conteneur arrêté, route retirée, dossier du site remplacé par une page d'information (les fichiers du projet restent intacts)
+async function enforceSuspended() {
+  const projects = await prisma.project.findMany({ where: { status: 'suspended', suspendedAt: { not: null } } })
+  for (const project of projects) {
+    if (project.type !== 'website' && project.type !== 'webservice') continue
+    if (project.type === 'webservice') {
+      if (await serviceRunning(project.id)) {
+        await docker(['rm', '-f', serviceName(project.id)])
+        console.log(`[${clock()}] Stopped ${project.name} (suspended)`)
+      }
+      if ((await readRoutes()).includes(project.name)) await unrouteService(project.name)
+    }
+    const target = join(SITES_DIR, project.name)
+    if (!(await stat(join(target, SUSPENDED_MARKER)).catch(() => null))) {
+      await rm(target, { recursive: true, force: true })
+      await mkdir(target, { recursive: true })
+      await writeFile(join(target, 'index.html'), SUSPENDED_PAGE)
+      await writeFile(join(target, SUSPENDED_MARKER), new Date().toISOString())
+      await run('chmod', ['-R', 'u+rwX,go+rX', target], { cwd: SITES_DIR, log: { line: () => {} } }).catch(() => {})
+      console.log(`[${clock()}] ${project.name} is offline (suspended)`)
+    }
+  }
+}
+
+// Suspension levée (status « suspended » sans date) : le projet est remis en ligne depuis son dernier déploiement
+async function resumeSuspended() {
+  const projects = await prisma.project.findMany({ where: { status: 'suspended', suspendedAt: null } })
+  for (const project of projects) {
+    if (project.type !== 'website' && project.type !== 'webservice') {
+      await prisma.project.updateMany({ where: { id: project.id, status: 'suspended', suspendedAt: null }, data: { status: 'live' } })
+      continue
+    }
+    const row = await prisma.deployment.findFirst({ where: { projectId: project.id, status: 'deployed' }, orderBy: { createdAt: 'desc' } })
+    const dir = row ? row.buildDir || buildDirFromLogs(row.logs) : ''
+    const present = dir ? (await stat(dir).catch(() => null))?.isDirectory() : false
+    if (!row || !present) {
+      await prisma.project.updateMany({ where: { id: project.id, status: 'suspended', suspendedAt: null }, data: { status: 'attention' } })
+      console.warn(`[${clock()}] Cannot resume ${project.name}: no build output left. Redeploy it.`)
+      continue
+    }
+    const log = new BuildLog(row.id)
+    try {
+      const url = project.type === 'webservice'
+        ? await startService(project, dir, project.port, log).then(async (serviceUrl) => ((await routeService(project.name, project.port, log)) ? `https://${project.name}.${SITE_DOMAIN}` : serviceUrl))
+        : await publishStatic(row.id, dir, log, row.name)
+      log.line('Back online after a suspension', 'success')
+      await prisma.deployment.update({ where: { id: row.id }, data: { url, buildDir: dir } })
+      await prisma.project.updateMany({ where: { id: project.id, status: 'suspended', suspendedAt: null }, data: { status: 'live', url } })
+      console.log(`[${clock()}] Resumed ${project.name} at ${url}`)
+    } catch (error) {
+      log.line(`Could not resume: ${error.message}. Redeploy to publish it again.`, 'default')
+      await prisma.project.updateMany({ where: { id: project.id, status: 'suspended', suspendedAt: null }, data: { status: 'attention' } })
+      console.warn(`[${clock()}] Could not resume ${project.name}: ${error.message}`)
+    } finally {
+      await log.close()
+    }
+  }
+}
+
 async function main() {
   if (process.argv.includes('--thumbnails')) return backfillThumbnails()
   await mkdir(BUILDS_DIR, { recursive: true })
@@ -887,7 +1042,19 @@ async function main() {
   await restoreDeployments()
 
   let lastWatchdog = 0
+  let lastSnapshot = 0
+  let lastSuspension = 0
   for (;;) {
+    await processCommands().catch((error) => console.warn(`[${clock()}] commands failed: ${error.message}`))
+    if (Date.now() - lastSnapshot > 5000) {
+      lastSnapshot = Date.now()
+      await publishSnapshot().catch((error) => console.warn(`[${clock()}] snapshot failed: ${error.message}`))
+    }
+    if (Date.now() - lastSuspension > 10000) {
+      lastSuspension = Date.now()
+      await resumeSuspended().catch((error) => console.warn(`[${clock()}] resume failed: ${error.message}`))
+      await enforceSuspended().catch((error) => console.warn(`[${clock()}] suspension failed: ${error.message}`))
+    }
     await reconcileRunning()
     await cleanupOrphanSites().catch((error) => console.warn(`[${clock()}] site cleanup failed: ${error.message}`))
     await cleanupOrphanServices().catch((error) => console.warn(`[${clock()}] service cleanup failed: ${error.message}`))

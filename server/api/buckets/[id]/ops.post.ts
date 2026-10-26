@@ -55,6 +55,7 @@ async function followShares(projectId: string, from: string[], to: string[] | nu
 //   { op: 'mkdir', path }  { op: 'rename', path, name }  { op: 'move'|'copy', paths, to, onConflict }  { op: 'delete', paths }
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  await assertNotPaused('uploads')
   const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
   const body = (await readBody<OpBody>(event).catch(() => null)) ?? {}
   const onConflict: Conflict = body.onConflict === 'overwrite' || body.onConflict === 'keep-both' ? body.onConflict : 'fail'
