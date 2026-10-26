@@ -143,6 +143,22 @@ Projet de type `bucket` : stockage de fichiers avec explorateur. Fichiers dans `
 - nginx : `proxy_cache off` est indispensable (aaPanel active `proxy_cache` pour tout nginx : sans cela Range et If-None-Match sont retirés des requêtes et les lecteurs vidéo, les reprises et les 304 cassent).
 - Tests : suite d'API de 109 contrôles et suite d'interface de 50 contrôles (Playwright, session Clerk de développement par jeton de connexion), scripts non versionnés ; à refaire en cas de gros changement.
 
+## 6 quater. L'administration (`server/api/admin/`, `pages/admin/`, `server/utils/admin*.ts`, `audit.ts`, `account.ts`, `platform.ts`, `control.ts`)
+
+Console du propriétaire de la plateforme, sous `/admin`. Détails d'exploitation : `deploy/README.md` (section « Administration »). Analyse de sécurité : `SECURITY.md`.
+
+- **Accès** : `requireAdmin(event)` (`server/utils/admin.ts`). Administrateurs = `DEPLAY_ADMIN_IDS` / `DEPLAY_ADMIN_EMAILS` dans `.env`. Session Clerk seulement (jamais un jeton CLI) ; tout autre appelant reçoit un 404. Les pages `pages/admin/**` ne font que rediriger : la vérification est côté serveur à chaque requête. Un compte administrateur ne peut être ni suspendu, ni banni, ni supprimé depuis l'administration (`assertNotAdminTarget`).
+- **Données** (migration `admin_space`) : `Account` (suspension, restrictions shell/liens, limites propres au compte, note), `AuditLog` (chaîné par SHA-256, `id` entier autoincrémenté, jamais modifié ni supprimé par le code), `PlatformSetting` (annonce, pauses), `RuntimeSnapshot` (état du worker et du serveur de shell), `ControlCommand` (ordres), `Project.suspendedAt|suspendedReason|suspendedBy`.
+- **Comptes** : vivent chez Clerk. `server/utils/clerk-users.ts` les lit (cache 60 s) pour les noms, e-mails et dates. Suspension : `assertNotSuspended` dans `requireUser` / `requireSessionUser` (liste en mémoire rafraîchie toutes les 5 s par `server/plugins/account-state.ts`) ; seul `/api/platform` répond à un compte suspendu.
+- **Projets suspendus** : `status = suspended` + `suspendedAt` rempli. `assertActive(project)` (423) bloque les écritures, `loadBucket` bloque les buckets (sauf `info`), `/s/:jeton` répond 404. Le worker (`enforceSuspended`, `resumeSuspended`) met hors ligne et remet en ligne. `markProject` (worker) ne remplace jamais le statut `suspended`.
+- **Limites par compte** : `limitsFor(userId)` remplace les lectures directes de `limits` dans les routes ; le worker lit `Account` (`quotaFor`, `maxBuilds`). `/api/platform` donne au navigateur les limites de son compte.
+- **Pauses** : `assertNotPaused('builds'|'shells'|'uploads')` ; le worker ne prend plus de build quand `controls.buildsPaused`.
+- **Worker et serveur de shell** : `publishSnapshot` (5 s) et `processCommands` (2 à 3 s). Commandes : worker `cancel-build` ; shell `kill-session`, `kill-owner`, `stop-link`, `ban-ip`, `unban-ip`. L'application attend le résultat 8 s (`sendCommand`) ou n'attend pas (`queueCommand`). Le serveur de shell refuse aussi un billet émis avant une suspension ou une restriction.
+- **Stockage** (`admin-storage.ts`) : détecte les restes sans propriétaire ; ne supprime que ce qu'il vient de détecter, après confirmation du nom.
+- **Confirmations** : les actions destructrices exigent le nom exact de la cible, revérifié par le serveur (`requireConfirmation`).
+- **Ce que l'administration ne fait pas** : lire des fichiers de buckets (noms et tailles seulement), afficher la valeur d'une variable d'environnement (les noms seulement), se faire passer pour un utilisateur, utiliser le jeton GitHub d'un compte.
+- Tests : 217 contrôles d'API et d'interface, 61 contrôles avec le vrai worker et le vrai serveur de shell, scripts non versionnés.
+
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.

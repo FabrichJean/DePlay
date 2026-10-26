@@ -1,6 +1,6 @@
 # Sécurité de Deplay
 
-État au 26 octobre 2026, après l'audit global (code, configuration du serveur, essais réels). Ce document dit ce qui est protégé, comment, ce qui a été corrigé, et ce qui reste ouvert.
+État au 26 octobre 2026 (mis à jour avec l'espace d'administration), après l'audit global (code, configuration du serveur, essais réels). Ce document dit ce qui est protégé, comment, ce qui a été corrigé, et ce qui reste ouvert.
 
 ## 1. Qui peut attaquer quoi
 
@@ -22,6 +22,8 @@
 - **Liens publics d'aperçu** : page d'avertissement par défaut, noms vérifiés (réservés, mots d'hameçonnage, autres sites), cookies de la plateforme jamais transmis au serveur de l'utilisateur, `Domain=` retiré des cookies qu'il dépose, limites de débit.
 - **Buckets** : chemins validés segment par segment, liens symboliques jamais suivis, envoi en flux avec plafond, quota, jamais d'exécution (HTML et texte servis en `text/plain`, `nosniff`, CSP en bac à sable).
 - **nginx** : HSTS, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, débit par adresse sur l'API, `proxy_cache off` (le cache global d'aaPanel mélangeait les clés des aperçus et retirait `Range`).
+- **Administration** (`/admin`) : l'accès vient de `.env` (`DEPLAY_ADMIN_IDS`, `DEPLAY_ADMIN_EMAILS`), jamais de la base ni de l'interface ; session Clerk seulement (un jeton CLI, même d'administrateur, reçoit 404) ; tout non-administrateur reçoit 404, comme si les routes n'existaient pas ; la vérification est faite côté serveur à chaque requête. Chaque écriture passe par le contrôle CSRF, valide ses entrées (identifiants, longueurs, listes de valeurs) et, si elle détruit, exige le nom exact de la cible, revérifié par le serveur. Chaque action est inscrite dans un journal d'audit chaîné par empreinte (la page Audit détecte une ligne modifiée ou retirée ; export CSV neutralisé contre les formules de tableur). Un compte administrateur ne peut être ni suspendu, ni banni, ni supprimé depuis l'administration (le leur ou celui d'un autre). L'administration ne lit pas les fichiers des buckets (noms et tailles seulement, consultation journalisée), n'affiche jamais la valeur d'une variable d'environnement ni un jeton de partage complet, n'usurpe aucun compte et n'utilise pas le jeton GitHub d'un utilisateur.
+- **Suspension et pauses** : un compte suspendu perd l'API (403), son shell, ses liens publics et ses buckets ; ses projets sont mis hors ligne par le worker. Les pauses (déploiements, shells, envois) refusent les nouvelles actions sans couper ce qui tourne. Un billet de shell émis avant une suspension est refusé par le serveur de shell.
 - **Serveur** : sauvegardes chaque nuit (`deplay-backup.timer`, 14 jours, base vérifiée par `integrity_check`), script `service-route.sh` (seule commande root du worker) à validation stricte.
 
 ## 3. Corrigé pendant l'audit
@@ -48,7 +50,8 @@
 6. **Isolation** : les conteneurs partagent le noyau de l'hôte (podman sans root, aucune capacité). Pour de nombreux utilisateurs non fiables, ajouter gVisor ou Kata.
 7. **Liens publics des buckets** : le jeton est lisible en base (c'est un secret partagé par nature) ; la base est en 600.
 8. **Comptes** : activer l'authentification à deux facteurs dans Clerk, au moins pour le propriétaire.
-9. **Journal** : l'audit existe pour le shell et les aperçus, pas pour l'API ; aucune alerte automatique.
+9. **Journal** : les actions d'administration sont journalisées (chaîne d'empreintes) ; le shell et les aperçus ont leur journal d'audit dans systemd ; les actions des utilisateurs sur l'API ne sont pas journalisées et aucune alerte n'est envoyée automatiquement. La chaîne protège contre une modification naïve, pas contre quelqu'un qui écrit dans la base et recalcule les empreintes : exporter le journal hors du serveur pour une preuve forte.
+10. **Compte administrateur** : sa session contrôle toute la plateforme. Activer l'authentification à deux facteurs dans Clerk (la page Sécurité de l'administration le vérifie), limiter la liste à une ou deux personnes. Une session volée donne l'administration jusqu'à sa révocation (Clerk) ; réduire cette durée dans les réglages de session Clerk est une bonne mesure.
 
 ## 5. Procédures
 
