@@ -7,6 +7,7 @@
 // Isolation : avec BUILD_ISOLATION=docker (défaut), clone/install/build tournent dans un conteneur jetable.
 // Avec BUILD_ISOLATION=none, les commandes s'exécutent directement sur cette machine : code de confiance uniquement.
 import { PrismaClient } from '@prisma/client'
+import { readEnvVars } from './secrets.mjs'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -299,7 +300,7 @@ async function captureThumbnail(projectId, url, log) {
 const RESERVED_ENV = new Set(['PATH', 'HOME', 'LANG', 'CI', 'HOSTNAME', 'NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH'])
 function projectEnvironment(json) {
   const result = {}
-  for (const { key, value } of JSON.parse(json || '[]')) {
+  for (const { key, value } of readEnvVars(json)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || RESERVED_ENV.has(key) || key.startsWith('npm_config_') || key.startsWith('GIT_')) continue
     result[key] = String(value)
   }

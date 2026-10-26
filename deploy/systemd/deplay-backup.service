@@ -1,0 +1,8 @@
+[Unit]
+Description=Deplay backup (database, .env, uploaded projects, buckets)
+
+[Service]
+Type=oneshot
+ExecStart=/opt/deplay/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

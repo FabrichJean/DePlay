@@ -18,8 +18,9 @@ die() { echo "service-route: $*" >&2; exit 1; }
 action="${1:-}"
 name="${2:-}"
 
-# Même règle que l'API pour le nom
-echo "$name" | grep -Eq '^[a-z0-9-]{3,40}$' || die "invalid name: $name"
+# Même règle que l'API pour le nom. Sans grep : grep valide ligne par ligne, un nom à plusieurs lignes passerait.
+case "$name" in ''|*[!a-z0-9-]*) die "invalid name" ;; esac
+[ "${#name}" -ge 3 ] && [ "${#name}" -le 40 ] || die "invalid name length"
 
 # Noms réservés : jamais routés par un service (app, www, api…)
 if [ -f "$RESERVED_FILE" ] && sed -e 's/#.*//' "$RESERVED_FILE" | tr -s ' \t' '\n' | grep -qx "$name"; then
@@ -37,7 +38,8 @@ check_not_taken() {
 case "$action" in
   set)
     port="${3:-}"
-    echo "$port" | grep -Eq '^(8[1-9][0-9]{2}|9[0-9]{3})$' || die "port must be between 8100 and 9999"
+    case "$port" in ''|*[!0-9]*) die "port must be between 8100 and 9999" ;; esac
+    [ "${#port}" -eq 4 ] && [ "$port" -ge 8100 ] && [ "$port" -le 9999 ] || die "port must be between 8100 and 9999"
     check_not_taken
     backup=""
     if [ -f "$conf" ]; then backup="$conf.bak"; cp "$conf" "$backup"; fi

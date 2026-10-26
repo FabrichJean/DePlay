@@ -15,6 +15,6 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: error, data: { errors: { env: error } } })
   }
 
-  await prisma.project.update({ where: { id: project.id }, data: { envVars: JSON.stringify(variables) } })
+  await prisma.project.update({ where: { id: project.id }, data: { envVars: sealProjectEnv(variables) } })
   return { variables }
 })
