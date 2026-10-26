@@ -61,7 +61,7 @@ const shown = computed(() => (hover.value === null ? null : props.days[hover.val
 .link:hover { color: var(--text); }
 .muted { color: var(--muted); }
 .readout { min-height: 20px; font-size: 12.5px; }
-.bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; height: 150px; }
+.bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); gap: 6px; flex: 1; min-height: 150px; }
 .col { display: flex; flex-direction: column; justify-content: flex-end; gap: 6px; min-width: 0; cursor: default; }
 .stack { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; }
 .seg { display: block; width: 100%; min-height: 4px; border-radius: 3px; }

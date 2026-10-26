@@ -235,8 +235,8 @@ const checklistDone = ref(false)
       </NuxtLink>
       <NuxtLink to="/webservices" class="cell">
         <span class="label">Web services</span>
-        <span class="num">{{ loaded && servicesAvailable ? runningServices : '—' }}<small>/{{ webServices.length }}</small></span>
-        <span class="note">{{ loaded ? (servicesAvailable ? 'running' : 'state unavailable') : '' }}</span>
+        <span class="num">{{ loaded && (servicesAvailable || !webServices.length) ? runningServices : '—' }}<small>/{{ webServices.length }}</small></span>
+        <span class="note">{{ !loaded ? '' : !webServices.length ? 'none yet' : servicesAvailable ? 'running' : 'state unavailable' }}</span>
       </NuxtLink>
       <a class="cell" href="#uptime">
         <span class="label">Uptime · 24 h</span>
@@ -723,7 +723,7 @@ h2 {
 .grid {
   display: grid;
   gap: 20px;
-  align-items: start;
+  align-items: stretch;
 }
 
 .grid.two {
