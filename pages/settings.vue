@@ -15,6 +15,7 @@ const TABS: { key: string, label: string, icon: IconName }[] = [
   { key: 'account', label: 'Account', icon: 'users' },
   { key: 'connections', label: 'Connections', icon: 'link' },
   { key: 'limits', label: 'Plan & limits', icon: 'sliders' },
+  { key: 'notifications', label: 'Notifications', icon: 'bell' },
   { key: 'tokens', label: 'CLI tokens', icon: 'key' },
 ]
 const route = useRoute()
@@ -90,7 +91,7 @@ const perBuild = computed(() => [
   <div class="page">
     <header class="head">
       <h1>Settings</h1>
-      <p class="subtitle">Your account, connections, limits and command-line access.</p>
+      <p class="subtitle">Your account, connections, limits, notifications and command-line access.</p>
     </header>
 
     <section v-if="!(isLoaded && isSignedIn)" class="panel">
@@ -233,6 +234,9 @@ const perBuild = computed(() => [
             <p class="hint">These limits apply to your account. Ask the platform owner if you need more.</p>
           </section>
         </template>
+
+        <!-- Notifications -->
+        <NotificationSettings v-else-if="tab === 'notifications'" />
 
         <!-- Jetons CLI -->
         <template v-else>
