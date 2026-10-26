@@ -374,3 +374,32 @@ model CustomDomain {
   @@index([projectId])
   @@index([status, nextCheckAt])
 }
+
+// Sessions de connexion à la plateforme (compte Clerk). Une ligne par session Clerk, créée la première fois que l'application la voit,
+// puis complétée avec ce que Clerk sait : date de connexion exacte, appareil, et fin (déconnexion, expiration, révocation).
+model AuthSession {
+  /// Identifiant de la session chez Clerk (sess_…)
+  id          String    @id
+  userId      String
+  /// Début de la session chez Clerk (la connexion) ; la première requête vue par l'application tant que Clerk n'a pas répondu
+  startedAt   DateTime
+  firstSeenAt DateTime
+  /// Dernière requête vue par l'application avec cette session
+  lastSeenAt  DateTime
+  /// « active », ou l'état final donné par Clerk : ended, expired, revoked, removed, replaced, abandoned
+  status      String    @default("active")
+  endedAt     DateTime?
+  /// Adresse vue par l'application à la dernière requête
+  ip          String    @default("")
+  browser     String    @default("")
+  device      String    @default("")
+  city        String    @default("")
+  country     String    @default("")
+  /// Dernière vérification de l'état auprès de Clerk
+  checkedAt   DateTime?
+
+  @@index([userId, startedAt])
+  @@index([status, checkedAt])
+  @@index([startedAt])
+  @@index([endedAt])
+}

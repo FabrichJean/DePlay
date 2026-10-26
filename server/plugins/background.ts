@@ -17,4 +17,5 @@ export default defineNitroPlugin(() => {
   setTimeout(() => every(60_000, 'uptime checks', runUptimeChecks), 30_000).unref()
   setTimeout(() => every(60_000, 'platform alerts', runPlatformAlerts), 45_000).unref()
   every(6 * 60 * 60_000, 'monitoring cleanup', pruneMonitoring)
+  every(24 * 60 * 60_000, 'session history cleanup', pruneSessions)
 })
