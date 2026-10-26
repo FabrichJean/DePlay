@@ -1,0 +1,33 @@
+// État de la plateforme vu par l'utilisateur connecté : annonce de l'administration, pauses en cours, suspension de son compte.
+// Seule route d'API qui répond aussi à un compte suspendu (pour lui expliquer pourquoi il est bloqué).
+export default defineEventHandler(async (event) => {
+  const userId = (event.context.auth?.()?.userId as string | undefined) ?? event.context.apiToken?.userId ?? null
+  const [announcement, controls, admin] = await Promise.all([
+    getAnnouncement(),
+    getControls(),
+    userId ? isAdmin(event, userId) : false,
+  ])
+  const suspension = userId ? suspensionOf(userId) : null
+  const effective = await limitsFor(userId)
+
+  setResponseHeader(event, 'cache-control', 'no-store')
+  return {
+    announcement: announcement.enabled && announcement.text ? { level: announcement.level, text: announcement.text } : null,
+    paused: {
+      builds: controls.buildsPaused,
+      shells: controls.shellsPaused,
+      uploads: controls.uploadsPaused,
+      message: controls.message,
+    },
+    suspended: suspension ? { reason: suspension.reason } : null,
+    admin,
+    // Limites de ce compte (celles de config/limits.json, sauf décision de l'administration)
+    limits: {
+      storageQuotaBytes: effective.storageQuotaBytes,
+      maxWebServices: effective.maxWebServicesPerUser,
+      maxShellProjects: effective.maxShellProjectsPerUser,
+      maxBuckets: effective.maxBucketsPerUser,
+      maxBuilds: effective.maxBuildsPerUser,
+    },
+  }
+})

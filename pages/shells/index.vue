@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
 
+const { data: platform } = usePlatform()
+const maxShells = computed(() => platform.value?.limits.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser)
+
 const { isLoaded, isSignedIn } = useAuth()
 const { data } = await useProjects()
 
@@ -25,7 +28,7 @@ const visibleProjects = computed(() => {
     <header>
       <h1>Shells</h1>
       <p class="subtitle">
-        A terminal on a permanent workspace, with no deployment of its own · {{ projects.length }} / {{ limitsConfig.maxShellProjectsPerUser }} used.
+        A terminal on a permanent workspace, with no deployment of its own · {{ projects.length }} / {{ maxShells }} used.
         Deploy a folder of it as a web service from the shell.
       </p>
     </header>

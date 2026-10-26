@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
+
+const { data: platform } = usePlatform()
+const maxShells = computed(() => platform.value?.limits.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser)
 import runtimes from '~/config/runtimes.json'
 import type { RepositoryOption } from '~/types/website'
 
@@ -62,7 +65,7 @@ async function submit() {
         <h1>New shell</h1>
         <p class="muted">
           A terminal in an isolated container, on a workspace that stays between sessions. Nothing is built or deployed:
-          prepare your code here, then deploy a folder of it as a web service. {{ limitsConfig.maxShellProjectsPerUser }} shells per account.
+          prepare your code here, then deploy a folder of it as a web service. {{ maxShells }} shells per account.
         </p>
       </header>
 

@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
 
+const { data: platform } = usePlatform()
+const maxBuckets = computed(() => platform.value?.limits.maxBuckets ?? limitsConfig.maxBucketsPerUser)
+
 const { isLoaded, isSignedIn } = useAuth()
 const { data } = await useProjects()
 
@@ -24,7 +27,7 @@ const visibleProjects = computed(() => {
     <header>
       <h1>Buckets</h1>
       <p class="subtitle">
-        File storage with a file manager: upload, organise, preview and share files · {{ projects.length }} / {{ limitsConfig.maxBucketsPerUser }} used
+        File storage with a file manager: upload, organise, preview and share files · {{ projects.length }} / {{ maxBuckets }} used
         <template v-if="projects.length"> · {{ formatSize(totalBytes) }} stored (counts toward your storage limit)</template>
       </p>
     </header>
