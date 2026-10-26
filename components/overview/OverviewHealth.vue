@@ -61,7 +61,7 @@ function since(iso: string | null) {
 .ov-panel { display: flex; flex-direction: column; gap: 12px; padding: 18px 20px; min-width: 0; }
 .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .big { margin-top: 6px; font-size: 26px; font-weight: 700; letter-spacing: -0.03em; line-height: 1.1; }
-.big span { margin-left: 8px; font-size: 13px; font-weight: 500; color: var(--subtle); letter-spacing: 0; }
+.big span { margin-left: 8px; white-space: nowrap; font-size: 13px; font-weight: 500; color: var(--subtle); letter-spacing: 0; }
 .counts { display: flex; gap: 10px; margin: 0; font-size: 11.5px; color: var(--muted); }
 .counts .ok { color: var(--ok); }
 .counts .bad { color: var(--danger); }
