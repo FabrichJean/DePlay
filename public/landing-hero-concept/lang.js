@@ -200,6 +200,15 @@ window.DEPLAY_I18N = {
     'rt.docker.desc': 'Deploy a project from its own Dockerfile, for stacks beyond Node.js and Python. Not available yet.',
     'rt.docker.meta.status': 'Status',
     'rt.docker.meta.soon': 'In development',
+    'footer.terms': 'Terms',
+    'footer.privacy': 'Privacy',
+    'footer.aup': 'Acceptable use',
+    'legal.terms.title': 'Terms of Service — Deplay',
+    'legal.nav.terms': 'Terms of Service',
+    'legal.privacy.title': 'Privacy Policy — Deplay',
+    'legal.nav.privacy': 'Privacy Policy',
+    'legal.acceptable-use.title': 'Acceptable Use & Abuse Reporting — Deplay',
+    'legal.nav.acceptable-use': 'Acceptable Use & Abuse Reporting',
     'footer.home': 'Home',
     'docs.meta.title': 'Documentation — Deplay',
 
@@ -246,6 +255,19 @@ window.DEPLAY_I18N = {
     'docs.services.lede': 'A web service is a long-running process listening on a port, with its own public address (<code>&lt;name&gt;.fabrich.site</code>). Two runtimes are available: see <a href="/runtimes">Runtimes</a>. A stopped service restarts on its own; limit of 2 services per account, 1 GB of memory each.',
     'docs.env.title': "Environment variables",
     'docs.env.lede': "Each project has its own variables, encrypted and injected at build and at service startup. Import them from a <code>.env</code> file, paste them directly, or add them one by one. Changing them triggers a new deployment.",
+    'docs.nav.more': 'Going further',
+    'docs.more.title': 'Going further',
+    'docs.more.lede': 'Tools on every project page, below the deployment details.',
+    'docs.auto.title': 'Automatic deployment',
+    'docs.auto.body': 'Off by default. Turn it on in the project’s <strong style="color:var(--text)">Auto-deploy</strong> tab (projects imported from GitHub): Deplay gives you a payload URL and a secret, which you add once as a webhook in your repository (content type <code>application/json</code>, “Just the push event”). Each push to the project’s branch then starts a deployment. Every delivery is verified with the secret, and the latest ones are listed in the tab.',
+    'docs.rollback.title': 'Rollback',
+    'docs.rollback.body': 'The <strong style="color:var(--text)">Versions</strong> tab lists the deployments of a project. Click <em>Roll back</em> on an earlier one to put it back online without rebuilding. Deplay keeps the last 3 previous versions of a site and the last previous version of a web service; older ones cannot be restored.',
+    'docs.notif.title': 'Notifications',
+    'docs.notif.body': 'In Settings → Notifications, choose what you want to hear about (a deployment fails or succeeds, a site goes down or comes back, a scheduled task fails) and where: by e-mail, or to a Slack, Discord or generic webhook. Deplay checks every live site and service once a minute and counts it as down after 3 failures in a row. The Uptime tab shows availability over the last 24 hours.',
+    'docs.cron.title': 'Scheduled tasks',
+    'docs.cron.body': 'A web service can have up to 5 scheduled tasks (cron, UTC). A task calls a path of your service from the server itself, with the header <code>x-deplay-cron-secret</code>; compare it to the <code>DEPLAY_CRON_SECRET</code> environment variable. “Run now” and the last 30 runs are in the <strong style="color:var(--text)">Scheduled tasks</strong> tab.',
+    'docs.domain.title': 'Custom domains',
+    'docs.domain.body': 'In the <strong style="color:var(--text)">Domains</strong> tab, add your domain, create the TXT record shown (it proves you own it) and point the domain to Deplay (an A record, or a CNAME for a subdomain). Deplay then obtains a free HTTPS certificate and renews it by itself. If your DNS provider proxies traffic, turn that off until the certificate is issued.',
     'docs.faq.title': 'FAQ',
     'docs.faq.item1': '<strong style="color:var(--text)">Does my private repository work?</strong><br>Yes, Deplay connects to your GitHub account and clones the repository during the build.',
     'docs.faq.item2': '<strong style="color:var(--text)">What happens when I delete a project?</strong><br>The web service’s container is stopped and its public route removed within a minute.',
@@ -448,6 +470,15 @@ window.DEPLAY_I18N = {
     'rt.docker.desc': 'Déployez un projet à partir de son propre Dockerfile, pour les stacks au-delà de Node.js et Python. Pas encore disponible.',
     'rt.docker.meta.status': 'Statut',
     'rt.docker.meta.soon': 'En développement',
+    'footer.terms': 'Conditions',
+    'footer.privacy': 'Confidentialité',
+    'footer.aup': 'Usage acceptable',
+    'legal.terms.title': 'Conditions d’utilisation — Deplay',
+    'legal.nav.terms': 'Conditions d’utilisation',
+    'legal.privacy.title': 'Politique de confidentialité — Deplay',
+    'legal.nav.privacy': 'Politique de confidentialité',
+    'legal.acceptable-use.title': 'Usage acceptable et signalement d’abus — Deplay',
+    'legal.nav.acceptable-use': 'Usage acceptable et signalement d’abus',
     'footer.home': 'Accueil',
     'docs.meta.title': 'Documentation — Deplay',
 
@@ -470,6 +501,19 @@ window.DEPLAY_I18N = {
     'docs.services.lede': "Un web service est un processus de longue durée, écoutant sur un port, avec sa propre adresse publique (<code>&lt;nom&gt;.fabrich.site</code>). Deux runtimes sont disponibles : voir <a href=\"/runtimes\">Runtimes</a>. Un service arrêté redémarre seul ; limite de 2 services par compte, 1 Go de mémoire chacun.",
     'docs.env.title': "Variables d'environnement",
     'docs.env.lede': "Chaque projet a ses propres variables, chiffrées et injectées au démarrage du build et du service. Elles s'importent depuis un fichier <code>.env</code>, se collent directement, ou s'ajoutent une par une. Les modifier déclenche un nouveau déploiement.",
+    'docs.nav.more': 'Aller plus loin',
+    'docs.more.title': 'Aller plus loin',
+    'docs.more.lede': 'Des outils sur chaque page de projet, sous le détail du déploiement.',
+    'docs.auto.title': 'Déploiement automatique',
+    'docs.auto.body': 'Désactivé par défaut. Activez-le dans l’onglet <strong style="color:var(--text)">Auto-deploy</strong> du projet (projets importés depuis GitHub) : Deplay vous donne une adresse et un secret, que vous ajoutez une fois comme webhook dans votre dépôt (type de contenu <code>application/json</code>, « Just the push event »). Chaque push sur la branche du projet lance alors un déploiement. Chaque livraison est vérifiée avec le secret, et les dernières sont listées dans l’onglet.',
+    'docs.rollback.title': 'Retour arrière',
+    'docs.rollback.body': 'L’onglet <strong style="color:var(--text)">Versions</strong> liste les déploiements d’un projet. Cliquez sur <em>Roll back</em> sur une version antérieure pour la remettre en ligne sans reconstruire. Deplay garde les 3 dernières versions précédentes d’un site et la dernière version précédente d’un service web ; les plus anciennes ne peuvent plus être restaurées.',
+    'docs.notif.title': 'Notifications',
+    'docs.notif.body': 'Dans Réglages → Notifications, choisissez ce que vous voulez savoir (un déploiement échoue ou réussit, un site tombe ou revient, une tâche planifiée échoue) et où : par e-mail, ou vers un webhook Slack, Discord ou générique. Deplay vérifie chaque site et service en ligne une fois par minute et le considère en panne après 3 échecs de suite. L’onglet Uptime montre la disponibilité sur les dernières 24 heures.',
+    'docs.cron.title': 'Tâches planifiées',
+    'docs.cron.body': 'Un service web peut avoir jusqu’à 5 tâches planifiées (cron, UTC). Une tâche appelle un chemin de votre service depuis le serveur lui-même, avec l’en-tête <code>x-deplay-cron-secret</code> ; comparez-le à la variable d’environnement <code>DEPLAY_CRON_SECRET</code>. « Run now » et les 30 dernières exécutions sont dans l’onglet <strong style="color:var(--text)">Scheduled tasks</strong>.',
+    'docs.domain.title': 'Domaines personnalisés',
+    'docs.domain.body': 'Dans l’onglet <strong style="color:var(--text)">Domains</strong>, ajoutez votre domaine, créez l’enregistrement TXT indiqué (il prouve que vous le possédez) et faites pointer le domaine vers Deplay (un enregistrement A, ou un CNAME pour un sous-domaine). Deplay obtient ensuite un certificat HTTPS gratuit et le renouvelle seul. Si votre fournisseur DNS fait passer le trafic par son proxy, désactivez-le le temps de l’émission du certificat.',
     'docs.faq.title': 'FAQ',
     'docs.faq.item1': '<strong style="color:var(--text)">Mon dépôt privé fonctionne-t-il ?</strong><br>Oui, Deplay se connecte à votre compte GitHub et clone le dépôt lors du build.',
     'docs.faq.item2': '<strong style="color:var(--text)">Que se passe-t-il si je supprime un projet ?</strong><br>Le conteneur du web service est arrêté et sa route publique retirée dans la minute.',
@@ -511,6 +555,10 @@ window.DEPLAY_I18N = {
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var key = el.getAttribute('data-i18n')
       if (dict[key] != null) el.innerHTML = dict[key]
+    })
+    // Pages légales : un bloc de texte par langue
+    document.querySelectorAll('[data-lang-only]').forEach(function (el) {
+      el.hidden = el.getAttribute('data-lang-only') !== lang
     })
     document.querySelectorAll('.lang-btn').forEach(function (b) {
       b.classList.toggle('is-active', b.dataset.lang === lang)
