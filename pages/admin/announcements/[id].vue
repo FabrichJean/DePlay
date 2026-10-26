@@ -19,7 +19,7 @@ const toLocal = (iso: string | null) => {
 }
 const toIso = (local: string) => (local ? new Date(local).toISOString() : null)
 
-const form = reactive({ title: '', body: '', linkUrl: '', linkLabel: '', newTab: false, startsAt: '', endsAt: '' })
+const form = reactive({ title: '', body: '', linkUrl: '', linkLabel: '', newTab: false, startsAt: '', endsAt: '', audience: 'everyone', newUserDays: 14 })
 function fill() {
   if (!data.value) return
   form.title = data.value.title
@@ -29,16 +29,18 @@ function fill() {
   form.newTab = data.value.newTab
   form.startsAt = toLocal(data.value.startsAt)
   form.endsAt = toLocal(data.value.endsAt)
+  form.audience = data.value.audience
+  form.newUserDays = data.value.newUserDays
 }
 fill()
 
 const external = computed(() => form.linkUrl.trim().startsWith('http'))
-const dirty = computed(() => !!data.value && (form.title !== data.value.title || form.body !== data.value.body || form.linkUrl !== data.value.linkUrl || form.linkLabel !== data.value.linkLabel || form.newTab !== data.value.newTab || form.startsAt !== toLocal(data.value.startsAt) || form.endsAt !== toLocal(data.value.endsAt)))
+const dirty = computed(() => !!data.value && (form.title !== data.value.title || form.body !== data.value.body || form.linkUrl !== data.value.linkUrl || form.linkLabel !== data.value.linkLabel || form.newTab !== data.value.newTab || form.startsAt !== toLocal(data.value.startsAt) || form.endsAt !== toLocal(data.value.endsAt) || form.audience !== data.value.audience || form.newUserDays !== data.value.newUserDays))
 
 async function save() {
   const result = await run(`/api/admin/announcements/${id}`, {
     method: 'PATCH',
-    body: { title: form.title, body: form.body, linkUrl: form.linkUrl.trim(), linkLabel: form.linkLabel, newTab: external.value ? form.newTab : false, startsAt: toIso(form.startsAt), endsAt: toIso(form.endsAt) },
+    body: { title: form.title, body: form.body, linkUrl: form.linkUrl.trim(), linkLabel: form.linkLabel, newTab: external.value ? form.newTab : false, startsAt: toIso(form.startsAt), endsAt: toIso(form.endsAt), audience: form.audience, newUserDays: Math.min(365, Math.max(1, Math.round(Number(form.newUserDays) || 14))) },
     success: 'Saved.',
   })
   if (result) { await refresh(); fill() }
@@ -204,6 +206,10 @@ async function reloadAll() {
         <div class="adm-form-grid">
           <div class="adm-field"><label for="a-from">Show from (optional)</label><input id="a-from" v-model="form.startsAt" class="adm-input" type="datetime-local"></div>
           <div class="adm-field"><label for="a-to">Show until (optional)</label><input id="a-to" v-model="form.endsAt" class="adm-input" type="datetime-local"></div>
+        </div>
+        <div class="adm-form-grid">
+          <div class="adm-field"><label for="a-aud">Who sees it</label><select id="a-aud" v-model="form.audience" class="adm-select"><option value="everyone">Everyone</option><option value="new">New users only (welcome message)</option></select></div>
+          <div v-if="form.audience === 'new'" class="adm-field"><label for="a-days">Account created in the last (days)</label><input id="a-days" v-model.number="form.newUserDays" class="adm-input" type="number" min="1" max="365"></div>
         </div>
         <div class="adm-actions"><button type="submit" class="btn btn-primary btn-small" :disabled="busy || !dirty">Save</button><span v-if="dirty" class="adm-muted" style="font-size: 12.5px">Unsaved changes</span></div>
       </form>
