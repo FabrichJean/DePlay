@@ -9,17 +9,14 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(row, userId)
+  assertActive(row)
 
   // Le dossier de travail du shell part avec le projet, mais pas pendant qu'un terminal l'utilise
   if (await workspaceInUse(row.id)) {
     throw createError({ statusCode: 409, statusMessage: 'Close the shell before deleting this project.' })
   }
 
-  await prisma.deployment.deleteMany({ where: { projectId: row.id } })
-  await prisma.project.delete({ where: { id: row.id } })
-  await removeProjectFiles(row.name)
-  await removeWorkspace(row.id)
-  if (row.type === 'bucket') await removeBucket(row.id)
+  await deleteProjectCompletely(row)
 
   setResponseStatus(event, 204)
   return null
