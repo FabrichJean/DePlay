@@ -4,9 +4,12 @@ import type { ProjectStatus } from '~/types/project'
 
 const props = defineProps<{
   status: ProjectStatus
+  /** Remplace le libellé et la couleur du statut (ex. « Down » d'après la surveillance) */
+  label?: string
+  color?: string
 }>()
 
-const meta = computed(() => STATUS_META[props.status])
+const meta = computed(() => ({ label: props.label ?? STATUS_META[props.status].label, color: props.color ?? STATUS_META[props.status].color }))
 </script>
 
 <template>
