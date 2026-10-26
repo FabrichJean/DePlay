@@ -68,7 +68,7 @@ const groups = [{ key: '', label: 'Every action' }, { key: 'user.', label: 'User
 
     <div class="adm-scroll" :aria-busy="pending">
       <table class="adm-table">
-        <thead><tr><th>When</th><th>Administrator</th><th>Action</th><th>Target</th><th>From</th><th /></tr></thead>
+        <thead><tr><th>When</th><th>Administrator</th><th>Action</th><th>Target</th><th>Address</th><th /></tr></thead>
         <tbody>
           <template v-for="entry in data?.items ?? []" :key="entry.id">
             <tr>

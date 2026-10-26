@@ -41,15 +41,9 @@
 /* Navigation de l'administration */
 .adm-tabs {
   display: flex;
-  gap: 2px;
-  overflow-x: auto;
-  padding-bottom: 1px;
+  flex-wrap: wrap;
+  gap: 0 2px;
   border-bottom: 1px solid var(--border);
-  scrollbar-width: none;
-}
-
-.adm-tabs::-webkit-scrollbar {
-  display: none;
 }
 
 .adm-tab {
@@ -57,7 +51,8 @@
   align-items: center;
   gap: 7px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 11px;
+  margin-bottom: -1px;
   border-bottom: 2px solid transparent;
   color: var(--muted);
   font-size: 13px;
