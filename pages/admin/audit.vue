@@ -38,6 +38,7 @@ const groups = [{ key: '', label: 'Every action' }, { key: 'user.', label: 'User
 
 <template>
   <div class="adm-page">
+    <AuditTabs />
     <header class="adm-head">
       <div>
         <h2>Audit log</h2>

@@ -10,6 +10,9 @@ export default defineEventHandler(async (event) => {
     userId ? isAdmin(event, userId) : false,
     publicNews(),
   ])
+  const session = event.context.auth?.()
+  // Cette route répond aussi à un compte suspendu : sa session est donc notée ici, pas seulement par requireSessionUser
+  if (session?.userId) touchSession(event, session)
   const suspension = userId ? suspensionOf(userId) : null
   const effective = await limitsFor(userId)
 

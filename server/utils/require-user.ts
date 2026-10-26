@@ -34,6 +34,8 @@ export function requireSessionUser(event: H3Event) {
   }
   // Un compte suspendu par l'administration n'a plus accès à l'API (sauf /api/platform, qui lui explique pourquoi)
   assertNotSuspended(auth.userId)
+  // Historique des connexions de l'administration : une trace par session, sans ralentir la requête
+  touchSession(event, auth)
 
   return auth
 }
