@@ -48,8 +48,16 @@ model Project {
   runtime         String   @default("node")
   /// Commande qui démarre le web service, ex. « node server.js »
   startCommand    String   @default("")
+  /// Suspension par l'administration : status vaut « suspended » tant que suspendedAt est rempli. Une levée remet suspendedAt à vide :
+  /// le worker republie alors le projet (status « suspended » sans date = à rétablir).
+  suspendedAt     DateTime?
+  suspendedReason String   @default("")
+  /// « admin » (décision sur ce projet) ou « account » (suspension du compte propriétaire)
+  suspendedBy     String   @default("")
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
+
+  @@index([ownerId])
 }
 
 // Déploiement d'une application. Les colonnes complexes sont stockées en JSON texte,
@@ -136,4 +144,81 @@ model BucketShare {
   createdAt DateTime  @default(now())
 
   @@index([projectId])
+}
+
+// État d'un compte côté plateforme (les comptes eux-mêmes sont chez Clerk) : suspension, notes de l'administration,
+// restrictions et limites propres à ce compte. Une ligne n'existe que si l'administration a agi sur le compte.
+model Account {
+  userId             String    @id
+  suspendedAt        DateTime?
+  suspendedReason    String    @default("")
+  /// Note interne, jamais montrée à l'utilisateur
+  note               String    @default("")
+  /// Le compte ne peut plus ouvrir de shell
+  shellDisabled      Boolean   @default(false)
+  /// Le compte ne peut plus créer de liens publics (aperçus de shell, partages de buckets)
+  linksDisabled      Boolean   @default(false)
+  /// Limites propres à ce compte (null : valeur de config/limits.json). Stockage en Mo.
+  storageQuotaMb     Int?
+  maxWebServices     Int?
+  maxShellProjects   Int?
+  maxBuckets         Int?
+  maxBuilds          Int?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+}
+
+// Journal des actions d'administration. Chaque ligne porte l'empreinte de la précédente (chaîne) : une ligne modifiée ou retirée
+// après coup casse la chaîne, ce que la page Audit vérifie. L'application ne modifie ni ne supprime jamais une ligne.
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  /// Identifiant Clerk de l'administrateur et son nom au moment de l'action
+  actorId    String
+  actorName  String   @default("")
+  /// Ex. « user.suspend », « project.delete »
+  action     String
+  targetType String   @default("")
+  targetId   String   @default("")
+  targetName String   @default("")
+  /// JSON : paramètres et résultat (jamais de secret)
+  details    String   @default("{}")
+  ip         String   @default("")
+  prevHash   String   @default("")
+  hash       String   @default("")
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+  @@index([targetType, targetId])
+}
+
+// Réglages globaux de la plateforme (annonce, pauses, maintenance) : une clé, une valeur JSON.
+model PlatformSetting {
+  key       String   @id
+  value     String   @default("{}")
+  updatedAt DateTime @updatedAt
+  updatedBy String   @default("")
+}
+
+// Photo de l'état d'un processus (worker, serveur de shell), publiée à intervalles réguliers : l'application la lit, elle ne parle pas au processus.
+model RuntimeSnapshot {
+  key       String   @id
+  data      String   @default("{}")
+  updatedAt DateTime @default(now())
+}
+
+// Ordre donné à un processus (worker, serveur de shell) par l'administration : il le lit en base, l'exécute, puis note le résultat.
+model ControlCommand {
+  id          String    @id @default(cuid())
+  target      String
+  action      String
+  args        String    @default("{}")
+  requestedBy String
+  createdAt   DateTime  @default(now())
+  doneAt      DateTime?
+  ok          Boolean?
+  result      String    @default("")
+
+  @@index([target, doneAt])
 }
