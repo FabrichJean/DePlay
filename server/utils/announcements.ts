@@ -98,6 +98,8 @@ export function adminAnnouncement(row: Announcement, media: AnnouncementMedia[])
     publishedAt: row.publishedAt?.toISOString() ?? null,
     startsAt: row.startsAt?.toISOString() ?? null,
     endsAt: row.endsAt?.toISOString() ?? null,
+    audience: row.audience as 'everyone' | 'new',
+    newUserDays: row.newUserDays,
     createdBy: row.createdBy,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -148,6 +150,8 @@ export interface AnnouncementInput {
   newTab?: boolean
   startsAt?: Date | null
   endsAt?: Date | null
+  audience?: 'everyone' | 'new'
+  newUserDays?: number
 }
 
 function fail(message: string): never {
@@ -175,6 +179,8 @@ export function parseAnnouncementInput(body: Record<string, unknown>, partial: b
   if (!partial || body.newTab !== undefined) data.newTab = optionalBool(body.newTab, 'newTab') ?? false
   const startsAt = optionalDate(body.startsAt, 'startsAt')
   const endsAt = optionalDate(body.endsAt, 'endsAt')
+  if (!partial || body.audience !== undefined) data.audience = oneOf(body.audience, 'audience', ['everyone', 'new'] as const, 'everyone')
+  if (body.newUserDays !== undefined) data.newUserDays = optionalInt(body.newUserDays, 'newUserDays', 1, 365) ?? 14
   if (startsAt !== undefined) data.startsAt = startsAt
   if (endsAt !== undefined) data.endsAt = endsAt
   if (data.startsAt && data.endsAt && data.endsAt <= data.startsAt) fail('The end must come after the start.')
