@@ -138,3 +138,15 @@ sudo /www/server/nginx/sbin/nginx -t
 - **CSRF** : `server/middleware/csrf.ts` refuse les écritures de l'API venues d'une autre origine (les jetons CLI `dpl_` sont exemptés).
 - **nginx** : `deplay-app.conf` ajoute les en-têtes de sécurité et limite le débit de l'API (zone `deplay_api`).
 - Bilan complet : [SECURITY.md](../SECURITY.md).
+
+## Administration
+
+L'espace d'administration (`/admin` sur la plateforme) gère les comptes, les projets, les déploiements, les conteneurs, les shells, les buckets, les jetons, le stockage, le journal d'audit, la sécurité et le système. Il n'y a rien à installer en plus : la migration `admin_space` crée les tables, `update.sh` la joue.
+
+- **Désigner les administrateurs** : `DEPLAY_ADMIN_IDS` (identifiants Clerk) et/ou `DEPLAY_ADMIN_EMAILS` (adresse principale vérifiée chez Clerk) dans `/opt/deplay/.env`, puis `sudo /opt/deplay/deploy/update.sh --no-dep` (ou `pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env`). Sans ces variables, `/api/admin` répond 404 à tout le monde. Un jeton CLI n'ouvre jamais l'administration, même celui d'un administrateur. Activer l'authentification à deux facteurs sur ces comptes dans Clerk (la page Sécurité le signale).
+- **Comment l'application parle au worker et au serveur de shell** : par la base, comme avant. Le worker et le serveur de shell publient leur état toutes les 5 secondes (`RuntimeSnapshot`, lu par les pages Système, Shells, Déploiements) et lisent toutes les 2 à 3 secondes les ordres de l'administration (`ControlCommand` : annuler un build, fermer un shell, fermer un lien, bloquer une adresse). Aucun nouveau port n'est ouvert.
+- **Suspension** : un compte ou un projet suspendu a `Project.status = suspended`. Le worker arrête le conteneur du service, retire sa route nginx et remplace le dossier du site par une page d'information (`/www/wwwroot/deplay-sites/<nom>/.deplay-suspended` en est le marqueur) ; les fichiers restent intacts. Lever la suspension remet `suspendedAt` à vide : le worker republie le projet depuis son dernier déploiement (une dizaine de secondes). Les comptes suspendus ont leur API fermée (403), leur shell fermé et leurs buckets illisibles, liens publics compris.
+- **Pauses** (page Réglages) : déploiements, shells, envois. Une pause refuse les nouvelles actions (503 avec un message) sans toucher à ce qui tourne.
+- **Limites par compte** : le quota de stockage, le nombre de services, de shells, de buckets et de builds simultanés se changent compte par compte (table `Account`) ; `config/limits.json` reste la valeur par défaut.
+- **Journal d'audit** : chaque action est écrite dans `AuditLog` avec l'administrateur, son adresse, la cible et le détail. Les lignes sont chaînées par empreinte SHA-256 : la page Audit vérifie la chaîne, un export CSV ou JSON est possible. Le journal protège contre une modification ou un retrait accidentel ou naïf ; quelqu'un qui peut écrire dans la base peut recalculer la chaîne. Pour une garantie forte, exporter régulièrement le journal hors du serveur.
+- **Sauvegardes** : `backup.sh` écrit `storage/backup-status.json` (lu par les pages Système et Sécurité).
