@@ -54,6 +54,19 @@ async function remove() {
   if (result) await refresh()
 }
 
+// Réordonnancement : l'ordre est appliqué tout de suite, puis enregistré ; en cas d'échec on relit la liste
+async function saveOrder(ids: string[]) {
+  if (!data.value) return
+  const byId = new Map(data.value.items.map((item) => [item.id, item]))
+  data.value = { ...data.value, items: ids.map((id) => byId.get(id) as Entry) }
+  const result = await run('/api/admin/news/order', { method: 'PUT', body: { ids }, success: 'Order saved.' })
+  if (!result) await refresh()
+}
+
+// Les cinq premières entrées publiées sont celles que voient les utilisateurs
+const shownIds = computed(() => new Set((data.value?.items ?? []).filter((item) => item.published).slice(0, 5).map((item) => item.id)))
+const shown = (id: string) => shownIds.value.has(id)
+
 function dateLabel(value: string) {
   return new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
@@ -67,7 +80,7 @@ function linkLabel(entry: Entry) {
     <header class="adm-head">
       <div>
         <h2>News</h2>
-        <p class="adm-sub">The “What's new” card in every user's sidebar. Users see the five most recent published entries and can close each one.</p>
+        <p class="adm-sub">The “What's new” card in every user's sidebar. Users see the first five published entries, in the order below, and can close each one.</p>
       </div>
       <button type="button" class="btn btn-primary btn-small" :disabled="full || draft !== null" @click="draft = blank()">New entry</button>
     </header>
@@ -113,31 +126,48 @@ function linkLabel(entry: Entry) {
       </form>
     </section>
 
-    <div class="adm-scroll">
-      <table class="adm-table">
-        <thead><tr><th>Entry</th><th>Date</th><th>Status</th><th>Click</th><th /></tr></thead>
-        <tbody>
-          <tr v-for="entry in data?.items ?? []" :key="entry.id">
-            <td><div class="adm-cell"><span class="main"><AppIcon :name="(entry.icon as IconName)" :size="14" /> {{ entry.title }}</span><span v-if="entry.text" class="meta">{{ entry.text }}</span></div></td>
-            <td class="nowrap">{{ dateLabel(entry.date) }}</td>
-            <td><AdminPill :tone="entry.published ? 'ok' : 'warn'" :label="entry.published ? 'Published' : 'Draft'" /></td>
-            <td class="adm-mono adm-muted" style="font-size: 12px">{{ linkLabel(entry) }}</td>
-            <td class="actions">
-              <button type="button" class="btn btn-small" :disabled="busy || draft !== null" @click="edit(entry)">Edit</button>
-              <button type="button" class="btn btn-small" :disabled="busy" @click="toggle(entry)">{{ entry.published ? 'Hide' : 'Publish' }}</button>
-              <button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="target = entry">Delete</button>
-            </td>
-          </tr>
-          <tr v-if="data && !data.items.length"><td colspan="5" class="adm-empty">No entry. The card is not shown to users.</td></tr>
-        </tbody>
-      </table>
-    </div>
+    <p class="adm-muted hint-line"><AppIcon name="info" :size="13" /> Drag the handle on the left to reorder, or focus it and use space, the arrow keys, then space again. Users see the first five published entries, in this order.</p>
+
+    <SortableList v-if="data?.items.length" :items="data.items" :disabled="busy || draft !== null" @reorder="saveOrder">
+      <template #default="{ item: entry }">
+        <div class="nrow">
+          <div class="ntitle">
+            <span class="nchip"><AppIcon :name="(entry.icon as IconName)" :size="15" /></span>
+            <div class="ntext"><strong>{{ entry.title }}</strong><span v-if="entry.text" class="adm-muted">{{ entry.text }}</span></div>
+          </div>
+          <span class="ndate nowrap">{{ dateLabel(entry.date) }}</span>
+          <div class="nstate">
+            <AdminPill :tone="entry.published ? 'ok' : 'warn'" :label="entry.published ? 'Published' : 'Draft'" />
+            <span v-if="entry.published" class="adm-muted nrank">{{ shown(entry.id) ? 'Shown' : 'Beyond the first five' }}</span>
+          </div>
+          <span class="nlink adm-mono adm-muted">{{ linkLabel(entry) }}</span>
+          <div class="adm-actions">
+            <button type="button" class="btn btn-small" :disabled="busy || draft !== null" @click="edit(entry)">Edit</button>
+            <button type="button" class="btn btn-small" :disabled="busy" @click="toggle(entry)">{{ entry.published ? 'Hide' : 'Publish' }}</button>
+            <button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="target = entry">Delete</button>
+          </div>
+        </div>
+      </template>
+    </SortableList>
+    <p v-else-if="data" class="adm-empty">No entry. The card is not shown to users.</p>
 
     <ConfirmDialog :open="target !== null" :title="`Delete “${target?.title ?? ''}”`" message="The entry disappears from every sidebar." confirm-label="Delete" danger :busy="busy" @cancel="target = null" @confirm="remove" />
   </div>
 </template>
 
 <style scoped>
+.hint-line { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.nrow { display: grid; grid-template-columns: minmax(0, 1.7fr) 104px 150px minmax(0, 1fr) auto; align-items: center; gap: 16px; }
+.ntitle { display: flex; align-items: flex-start; gap: 10px; min-width: 0; }
+.nchip { display: grid; place-items: center; flex-shrink: 0; width: 30px; height: 30px; border: 1px solid var(--primary-border); border-radius: 8px; background: var(--primary-soft); color: var(--primary); }
+.ntext { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ntext strong { font-size: 13.5px; font-weight: 600; }
+.ntext span { font-size: 12px; line-height: 1.4; }
+.ndate { font-size: 12.5px; color: var(--muted); }
+.nstate { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.nrank { font-size: 11px; }
+.nlink { font-size: 11.5px; overflow-wrap: anywhere; }
+@media (max-width: 1100px) { .nrow { grid-template-columns: minmax(0, 1fr) auto; } .ndate, .nlink { display: none; } .nrow .adm-actions { grid-column: 1 / -1; } }
 .preview {
   display: flex;
   align-items: flex-start;

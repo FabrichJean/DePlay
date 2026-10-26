@@ -1,24 +1,12 @@
-// Description d'un fichier (lecteurs d'écran) ou déplacement d'un cran dans l'ordre d'affichage
+// Description d'un fichier (lue par les lecteurs d'écran). L'ordre se change avec media/order.
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
   const id = idParam(event)
   const mediaId = idParam(event, 'mediaId')
   const body = await adminBody(event)
-  const items = await prisma.announcementMedia.findMany({ where: { announcementId: id }, orderBy: { position: 'asc' } })
-  const index = items.findIndex((item) => item.id === mediaId)
-  if (index < 0) throw createError({ statusCode: 404, statusMessage: 'This file does not exist.' })
-
-  if (body.alt !== undefined) await prisma.announcementMedia.update({ where: { id: mediaId }, data: { alt: text(body.alt, 'alt', { max: 200 }) } })
-  if (body.move !== undefined) {
-    const move = oneOf(body.move, 'move', ['up', 'down'] as const)
-    const other = items[move === 'up' ? index - 1 : index + 1]
-    if (other) {
-      // Les positions sont échangées dans une seule transaction
-      await prisma.$transaction([
-        prisma.announcementMedia.update({ where: { id: items[index].id }, data: { position: other.position } }),
-        prisma.announcementMedia.update({ where: { id: other.id }, data: { position: items[index].position } }),
-      ])
-    }
-  }
+  const media = await prisma.announcementMedia.findFirst({ where: { id: mediaId, announcementId: id }, select: { id: true } })
+  if (!media) throw createError({ statusCode: 404, statusMessage: 'This file does not exist.' })
+  if (body.alt === undefined) throw createError({ statusCode: 400, statusMessage: 'Nothing to change.' })
+  await prisma.announcementMedia.update({ where: { id: mediaId }, data: { alt: text(body.alt, 'alt', { max: 200 }) } })
   return { ok: true }
 })
