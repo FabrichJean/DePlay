@@ -1,102 +1,245 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
-
-const { data: platform } = usePlatform()
+import type { IconName } from '~/constants/icons'
 
 useHead({ title: 'Settings · Deplay' })
 
+const { data: platform } = usePlatform()
 const { isLoaded, isSignedIn } = useAuth()
 const { user } = useUser()
+const clerk = useClerk()
 const { data } = await useProjects()
+
+// Sections : une à la fois, choisie dans l'adresse (?tab=) pour pouvoir être partagée ou rouverte
+const TABS: { key: string, label: string, icon: IconName }[] = [
+  { key: 'account', label: 'Account', icon: 'users' },
+  { key: 'connections', label: 'Connections', icon: 'link' },
+  { key: 'limits', label: 'Plan & limits', icon: 'sliders' },
+  { key: 'tokens', label: 'CLI tokens', icon: 'key' },
+]
+const route = useRoute()
+const tab = computed(() => TABS.find((entry) => entry.key === route.query.tab)?.key ?? 'account')
+const current = computed(() => TABS.find((entry) => entry.key === tab.value)!)
+function select(key: string) {
+  return navigateTo({ query: key === 'account' ? {} : { tab: key } }, { replace: true })
+}
 
 const projects = computed(() => data.value?.projects ?? [])
 const usage = computed(() => data.value?.usage)
-const webServiceCount = computed(() => projects.value.filter((project) => project.type === 'webservice').length)
+const count = (type: string) => projects.value.filter((project) => project.type === type).length
 
-const githubConnected = computed(() =>
-  (user.value?.externalAccounts ?? []).some((account) => account.provider === 'github'),
-)
+const email = computed(() => user.value?.primaryEmailAddress?.emailAddress ?? '')
+const displayName = computed(() => user.value?.fullName || email.value.split('@')[0] || 'Account')
+const initials = computed(() => {
+  const words = displayName.value.split(/[\s._-]+/).filter(Boolean)
+  const letters = words.length > 1 ? words[0][0] + words[words.length - 1][0] : displayName.value.slice(0, 2)
+  return letters.toUpperCase()
+})
+const memberSince = computed(() => (user.value?.createdAt ? new Date(user.value.createdAt).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : ''))
+const githubAccount = computed(() => (user.value?.externalAccounts ?? []).find((account) => account.provider === 'github'))
 
-const quota = computed(() => formatQuota(platform.value?.limits.storageQuotaBytes ?? limitsConfig.storageQuotaBytes))
-
-function formatQuota(bytes: number): string {
-  return `${Math.round(bytes / (1024 * 1024))} MB`
+const copied = ref(false)
+async function copyId() {
+  if (!user.value?.id) return
+  try {
+    await navigator.clipboard.writeText(user.value.id)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 1500)
+  } catch { /* presse-papiers indisponible : l'identifiant reste sélectionnable */ }
 }
+
+const openProfile = () => clerk.value?.openUserProfile()
+async function signOut() {
+  await clerk.value?.signOut({ redirectUrl: '/sign-in' })
+}
+
+// Limites de ce compte : celles de config/limits.json, sauf décision de l'administration
+const limits = computed(() => platform.value?.limits)
+const storage = computed(() => usage.value?.items.find((item) => item.label === 'Storage'))
+const quotaMb = computed(() => Math.round((limits.value?.storageQuotaBytes ?? limitsConfig.storageQuotaBytes) / (1024 * 1024)))
+
+interface Meter { label: string, icon: IconName, value: string, percent: number | null, hint: string, to?: string }
+const meters = computed<Meter[]>(() => {
+  const maxServices = limits.value?.maxWebServices ?? limitsConfig.maxWebServicesPerUser
+  const maxShells = limits.value?.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser
+  const maxBuckets = limits.value?.maxBuckets ?? limitsConfig.maxBucketsPerUser
+  const share = (used: number, max: number) => (max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 100)
+  return [
+    {
+      label: 'Storage',
+      icon: 'hardDrive',
+      value: storage.value?.value ?? `${quotaMb.value} MB`,
+      percent: storage.value?.percent ?? null,
+      hint: 'Shared by websites, web services and buckets',
+      to: '/usage',
+    },
+    { label: 'Web services', icon: 'server', value: `${count('webservice')} / ${maxServices}`, percent: share(count('webservice'), maxServices), hint: 'Running processes with their own address', to: '/webservices' },
+    { label: 'Shells', icon: 'terminal', value: `${count('shell')} / ${maxShells}`, percent: share(count('shell'), maxShells), hint: 'Terminal workspaces', to: '/shells' },
+    { label: 'Buckets', icon: 'database', value: `${count('bucket')} / ${maxBuckets}`, percent: share(count('bucket'), maxBuckets), hint: 'File storage', to: '/buckets' },
+  ]
+})
+
+const perBuild = computed(() => [
+  { label: 'Concurrent builds', value: `${limits.value?.maxBuilds ?? limitsConfig.maxBuildsPerUser} per account` },
+  { label: 'Memory per web service', value: limitsConfig.webServiceMemory.toUpperCase().replace(/G$/, ' GB') },
+  { label: 'CPU per web service', value: `${limitsConfig.webServiceCpus} core` },
+])
 </script>
 
 <template>
   <div class="page">
     <header class="head">
       <h1>Settings</h1>
-      <p class="subtitle">Your account, limits and connections.</p>
+      <p class="subtitle">Your account, connections, limits and command-line access.</p>
     </header>
 
-    <template v-if="isLoaded && isSignedIn">
-      <section class="card">
-        <h2 class="title">Account</h2>
-        <dl class="facts">
-          <div>
-            <dt>Name</dt>
-            <dd>{{ user?.fullName || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Email</dt>
-            <dd>{{ user?.primaryEmailAddress?.emailAddress || '—' }}</dd>
-          </div>
-          <div>
-            <dt>Account ID</dt>
-            <dd class="mono id">{{ user?.id || '—' }}</dd>
-          </div>
-        </dl>
-      </section>
-
-      <section class="card">
-        <h2 class="title">Connections</h2>
-        <div class="row">
-          <div>
-            <p class="name">GitHub</p>
-            <p class="muted">
-              {{ githubConnected
-                ? 'Connected. Deplay can list your repositories.'
-                : 'Not connected. It is requested when you import a repository.' }}
-            </p>
-          </div>
-          <span class="badge" :class="{ 'is-on': githubConnected }">
-            {{ githubConnected ? 'Connected' : 'Not connected' }}
-          </span>
-        </div>
-      </section>
-
-      <section class="card">
-        <h2 class="title">Limits</h2>
-        <dl class="facts">
-          <div>
-            <dt>Storage</dt>
-            <dd>Shared by websites and web services: {{ quota }}</dd>
-          </div>
-          <div>
-            <dt>Web services</dt>
-            <dd>{{ webServiceCount }} / {{ platform?.limits.maxWebServices ?? limitsConfig.maxWebServicesPerUser }}</dd>
-          </div>
-          <div>
-            <dt>Memory per web service</dt>
-            <dd>{{ limitsConfig.webServiceMemory }}</dd>
-          </div>
-          <div>
-            <dt>Concurrent builds</dt>
-            <dd>{{ platform?.limits.maxBuilds ?? limitsConfig.maxBuildsPerUser }} per account</dd>
-          </div>
-        </dl>
-      </section>
-
-      <CliTokens />
-
-      <WorkspaceUsage v-if="usage" :usage="usage" />
-    </template>
-
-    <section v-else class="card">
+    <section v-if="!(isLoaded && isSignedIn)" class="panel">
       <p class="muted">Sign in to see your settings.</p>
     </section>
+
+    <div v-else class="layout">
+      <nav class="tabs" aria-label="Settings sections">
+        <button
+          v-for="entry in TABS"
+          :key="entry.key"
+          type="button"
+          class="tab"
+          :class="{ 'is-active': entry.key === tab }"
+          :aria-current="entry.key === tab ? 'page' : undefined"
+          @click="select(entry.key)"
+        >
+          <AppIcon :name="entry.icon" :size="16" />
+          {{ entry.label }}
+        </button>
+      </nav>
+
+      <div class="body">
+        <!-- Compte -->
+        <template v-if="tab === 'account'">
+          <section class="hero" aria-label="Profile">
+            <img v-if="user?.imageUrl" :src="user.imageUrl" class="avatar" alt="" referrerpolicy="no-referrer">
+            <span v-else class="avatar" aria-hidden="true">{{ initials }}</span>
+            <div class="who">
+              <h2>{{ displayName }}</h2>
+              <p class="muted">{{ email || '—' }}</p>
+              <div class="chips">
+                <span v-if="memberSince" class="chip"><AppIcon name="calendar" :size="12" /> Member since {{ memberSince }}</span>
+                <span v-if="githubAccount" class="chip ok"><AppIcon name="github" :size="12" /> GitHub</span>
+                <span v-if="platform?.admin" class="chip accent"><AppIcon name="shield" :size="12" /> Administrator</span>
+              </div>
+            </div>
+            <div class="hero-actions">
+              <button type="button" class="btn btn-primary" @click="openProfile"><AppIcon name="edit" :size="14" /> Edit profile</button>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3>Account details</h3>
+            <dl class="facts">
+              <div>
+                <dt>Name</dt>
+                <dd>{{ user?.fullName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd class="wrap">{{ email || '—' }}</dd>
+              </div>
+              <div class="wide">
+                <dt>Account ID</dt>
+                <dd class="idrow">
+                  <code>{{ user?.id || '—' }}</code>
+                  <button type="button" class="btn btn-small" :disabled="!user?.id" @click="copyId">
+                    <AppIcon :name="copied ? 'check' : 'copy'" :size="13" />
+                    {{ copied ? 'Copied' : 'Copy' }}
+                  </button>
+                </dd>
+                <p class="hint">Your permanent identifier. It never changes, even if you change your email.</p>
+              </div>
+            </dl>
+          </section>
+
+          <section class="panel">
+            <h3>Security</h3>
+            <div class="line">
+              <div>
+                <p class="name">Password, two-factor authentication and sessions</p>
+                <p class="muted">Managed in your account profile.</p>
+              </div>
+              <button type="button" class="btn" @click="openProfile"><AppIcon name="shield" :size="14" /> Manage</button>
+            </div>
+            <div class="line">
+              <div>
+                <p class="name">Sign out</p>
+                <p class="muted">End this session on this device.</p>
+              </div>
+              <button type="button" class="btn btn-danger" @click="signOut"><AppIcon name="logout" :size="14" /> Sign out</button>
+            </div>
+          </section>
+        </template>
+
+        <!-- Connexions -->
+        <template v-else-if="tab === 'connections'">
+          <section class="panel">
+            <h3>Connected accounts</h3>
+            <div class="line">
+              <div class="provider">
+                <span class="ico"><AppIcon name="github" :size="20" /></span>
+                <div>
+                  <p class="name">GitHub</p>
+                  <p class="muted">
+                    {{ githubAccount
+                      ? `Connected${githubAccount.username ? ` as @${githubAccount.username}` : ''}. Deplay can list your repositories.`
+                      : 'Not connected. It is requested when you import a repository.' }}
+                  </p>
+                </div>
+              </div>
+              <div class="side">
+                <span class="status" :class="{ on: !!githubAccount }">{{ githubAccount ? 'Connected' : 'Not connected' }}</span>
+                <button type="button" class="btn btn-small" @click="openProfile">{{ githubAccount ? 'Manage' : 'Connect' }}</button>
+              </div>
+            </div>
+            <p class="hint">Deplay only reads the repositories you choose to import. Your GitHub token is never given to the command line or to a shell unless you ask for it.</p>
+          </section>
+        </template>
+
+        <!-- Forfait et limites -->
+        <template v-else-if="tab === 'limits'">
+          <section class="panel">
+            <div class="panel-head">
+              <h3>Resources</h3>
+              <NuxtLink to="/usage" class="more">Detailed usage <AppIcon name="arrowRight" :size="13" /></NuxtLink>
+            </div>
+            <div class="meters">
+              <component :is="meter.to ? 'NuxtLink' : 'div'" v-for="meter in meters" :key="meter.label" :to="meter.to" class="meter" :class="{ warn: (meter.percent ?? 0) >= 80 && (meter.percent ?? 0) < 100, full: (meter.percent ?? 0) >= 100 }">
+                <span class="m-top">
+                  <span class="ico"><AppIcon :name="meter.icon" :size="16" /></span>
+                  <span class="m-label">{{ meter.label }}</span>
+                  <b class="m-value">{{ meter.value }}</b>
+                </span>
+                <span v-if="meter.percent !== null" class="bar" role="progressbar" :aria-valuenow="meter.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="meter.label"><i :style="{ width: `${meter.percent}%` }" /></span>
+                <span class="m-hint">{{ meter.hint }}</span>
+              </component>
+            </div>
+          </section>
+
+          <section class="panel">
+            <h3>Per build and service</h3>
+            <dl class="facts">
+              <div v-for="item in perBuild" :key="item.label">
+                <dt>{{ item.label }}</dt>
+                <dd>{{ item.value }}</dd>
+              </div>
+            </dl>
+            <p class="hint">These limits apply to your account. Ask the platform owner if you need more.</p>
+          </section>
+        </template>
+
+        <!-- Jetons CLI -->
+        <template v-else>
+          <CliTokens />
+        </template>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -104,8 +247,8 @@ function formatQuota(bytes: number): string {
 .page {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  max-width: 760px;
+  gap: 20px;
+  max-width: 940px;
 }
 
 h1 {
@@ -114,30 +257,187 @@ h1 {
   letter-spacing: -0.02em;
 }
 
+h2,
+h3 {
+  margin: 0;
+}
+
 .subtitle,
-.muted {
-  margin-top: 2px;
+.muted,
+.hint {
   color: var(--muted);
   font-size: 13px;
+  line-height: 1.5;
 }
 
-.card {
+.subtitle {
+  margin-top: 2px;
+}
+
+.hint {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 196px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.tabs {
+  position: sticky;
+  top: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+  transition: color 0.15s, background 0.15s;
+}
+
+.tab:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tab.is-active {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.tab.is-active svg {
+  color: var(--primary);
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.panel,
+.hero {
   padding: 20px 22px;
-  background: var(--card);
+  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
 }
 
-.title {
+.panel h3 {
+  margin-bottom: 14px;
   font-size: 15px;
   font-weight: 600;
-  margin-bottom: 14px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.more {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12.5px;
+  color: var(--primary);
+}
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(59, 130, 246, 0.12), transparent 60%),
+    linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #3b82f6, #06b6d4);
+  color: #fff;
+  font-size: 22px;
+  font-weight: 700;
+  object-fit: cover;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+}
+
+.who {
+  flex: 1;
+  min-width: 0;
+}
+
+.who h2 {
+  font-size: 19px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.who .muted {
+  overflow-wrap: anywhere;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11.5px;
+}
+
+.chip.ok {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3);
+}
+
+.chip.accent {
+  color: var(--primary);
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
 }
 
 .facts {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 18px;
+  gap: 16px 20px;
+  margin: 0;
+}
+
+.facts .wide {
+  grid-column: 1 / -1;
 }
 
 .facts dt {
@@ -146,44 +446,234 @@ h1 {
 }
 
 .facts dd {
+  margin: 3px 0 0;
   font-size: 14px;
-  margin-top: 2px;
 }
 
-.facts dd.id {
+.wrap {
+  overflow-wrap: anywhere;
+}
+
+.idrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.idrow code {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  font-family: var(--font-mono);
   font-size: 12.5px;
   overflow-wrap: anywhere;
 }
 
-.row {
+.line {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+
+.line:first-of-type {
+  padding-top: 0;
+  border-top: 0;
 }
 
 .name {
+  font-size: 14px;
   font-weight: 600;
 }
 
-.badge {
-  flex-shrink: 0;
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  color: var(--muted);
-  border: 1px solid var(--border);
+.provider {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
 }
 
-.badge.is-on {
-  color: var(--primary);
-  border-color: var(--primary-border);
-  background: var(--primary-soft);
+.ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+.status {
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status.on {
+  color: #4ade80;
+  border-color: rgba(74, 222, 128, 0.3);
+  background: rgba(74, 222, 128, 0.08);
+}
+
+.meters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+a.meter:hover {
+  border-color: var(--border-strong);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.m-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.m-top .ico {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.m-label {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.m-value {
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.m-hint {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.bar {
+  display: block;
+  height: 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.bar i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: var(--primary);
+  transition: width 0.3s ease;
+}
+
+.meter.warn .bar i {
+  background: #f59e0b;
+}
+
+.meter.full .bar i {
+  background: #ef4444;
+}
+
+@media (max-width: 900px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+
+  /* Sections en pastilles défilantes, collées sous la barre du haut */
+  .tabs {
+    position: sticky;
+    top: calc(56px + env(safe-area-inset-top));
+    z-index: 5;
+    flex-direction: row;
+    gap: 6px;
+    margin: 0 -16px;
+    padding: 8px 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: rgba(8, 8, 10, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab {
+    flex: none;
+    height: 36px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+  }
+
+  .tab.is-active {
+    border-color: var(--primary-border);
+    background: var(--primary-soft);
+  }
 }
 
 @media (max-width: 640px) {
-  .facts {
+  .hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .hero-actions,
+  .hero-actions .btn {
+    width: 100%;
+  }
+
+  .facts,
+  .meters {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .line {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .line > .btn,
+  .side {
+    justify-content: space-between;
+  }
+
+  .line > .btn {
+    width: 100%;
   }
 }
 </style>

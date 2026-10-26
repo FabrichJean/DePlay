@@ -62,6 +62,7 @@ function formatDate(value: string | null): string {
 <template>
   <section class="card">
     <div class="head">
+      <span class="ico"><AppIcon name="key" :size="18" /></span>
       <div>
         <h2 class="title">CLI tokens</h2>
         <p class="muted">Deploy a local folder with <code>npx deplay-cli deploy</code>. A token gives access to your projects: keep it secret.</p>
@@ -88,17 +89,18 @@ function formatDate(value: string | null): string {
         {{ creating ? 'Creating…' : 'Create token' }}
       </button>
     </form>
-    <label class="shell-opt">
+    <label class="shell-opt" :class="{ on: allowShell }">
       <input v-model="allowShell" type="checkbox">
-      <span>Allow this token to open project shells (<code>deplay shell</code>). It then lets whoever holds it run code in your workspaces.</span>
+      <span><b>Shell access</b> Allow this token to open project shells (<code>deplay shell</code>). It then lets whoever holds it run code in your workspaces.</span>
     </label>
     <p v-if="error" class="error">{{ error }}</p>
 
     <ul v-if="tokens?.length" class="list">
       <li v-for="token in tokens" :key="token.id">
+        <span class="ico small"><AppIcon name="terminal" :size="15" /></span>
         <div class="meta">
-          <p class="name">{{ token.name }}</p>
-          <p class="muted"><code>{{ token.prefix }}…</code>{{ token.allowShell ? ' · shell access' : '' }} · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}</p>
+          <p class="name">{{ token.name }}<span v-if="token.allowShell" class="tag">shell</span></p>
+          <p class="muted"><code>{{ token.prefix }}…</code> · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}</p>
         </div>
         <button type="button" class="btn small danger" @click="revoke(token.id)" @blur="confirmingId = ''">
           {{ confirmingId === token.id ? 'Confirm revoke' : 'Revoke' }}
@@ -112,9 +114,45 @@ function formatDate(value: string | null): string {
 <style scoped>
 .card {
   padding: 20px 22px;
-  background: var(--card);
+  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.ico {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+}
+
+.ico.small {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.tag {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1px solid rgba(245, 158, 11, 0.4);
+  border-radius: 999px;
+  color: #f59e0b;
+  font-size: 11px;
+  font-weight: 500;
+  vertical-align: 1px;
 }
 
 .title {
@@ -232,14 +270,19 @@ code {
 .list li {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
   padding: 12px 0;
   border-top: 1px solid var(--border);
 }
 
+.list li .btn {
+  margin-left: auto;
+}
+
 .meta {
+  flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .name {
@@ -259,12 +302,26 @@ code {
 .shell-opt {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 10px;
   margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--muted);
   cursor: pointer;
+}
+
+.shell-opt.on {
+  border-color: rgba(245, 158, 11, 0.4);
+  background: rgba(245, 158, 11, 0.06);
+}
+
+.shell-opt b {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
 }
 
 .shell-opt input {
