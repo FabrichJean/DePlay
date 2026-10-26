@@ -72,6 +72,7 @@
         <a href="/docs#buckets" data-i18n="docs.nav.buckets">Buckets</a>
         <a href="/docs#services" data-i18n="docs.nav.services">Web services</a>
         <a href="/docs#env" data-i18n="docs.nav.env">Environment variables</a>
+        <a href="/docs#more" data-i18n="docs.nav.more">Going further</a>
         <a href="/docs#faq" data-i18n="docs.nav.faq">FAQ</a>
       </nav>
 
@@ -147,6 +148,14 @@
           Changing them triggers a new deployment.
         </p>
 
+        <h2 id="more" data-i18n="docs.more.title">Going further</h2>
+        <p data-i18n="docs.more.lede">Tools on every project page, below the deployment details.</p>
+        <p><strong style="color:var(--text)" data-i18n="docs.auto.title">Automatic deployment</strong><br><span data-i18n="docs.auto.body">Off by default. Turn it on in the project’s <strong style="color:var(--text)">Auto-deploy</strong> tab (projects imported from GitHub): Deplay gives you a payload URL and a secret, which you add once as a webhook in your repository (content type <code>application/json</code>, “Just the push event”). Each push to the project’s branch then starts a deployment. Every delivery is verified with the secret, and the latest ones are listed in the tab.</span></p>
+        <p><strong style="color:var(--text)" data-i18n="docs.rollback.title">Rollback</strong><br><span data-i18n="docs.rollback.body">The <strong style="color:var(--text)">Versions</strong> tab lists the deployments of a project. Click <em>Roll back</em> on an earlier one to put it back online without rebuilding. Deplay keeps the last 3 previous versions of a site and the last previous version of a web service; older ones cannot be restored.</span></p>
+        <p><strong style="color:var(--text)" data-i18n="docs.notif.title">Notifications</strong><br><span data-i18n="docs.notif.body">In Settings → Notifications, choose what you want to hear about (a deployment fails or succeeds, a site goes down or comes back, a scheduled task fails) and where: by e-mail, or to a Slack, Discord or generic webhook. Deplay checks every live site and service once a minute and counts it as down after 3 failures in a row. The Uptime tab shows availability over the last 24 hours.</span></p>
+        <p><strong style="color:var(--text)" data-i18n="docs.cron.title">Scheduled tasks</strong><br><span data-i18n="docs.cron.body">A web service can have up to 5 scheduled tasks (cron, UTC). A task calls a path of your service from the server itself, with the header <code>x-deplay-cron-secret</code>; compare it to the <code>DEPLAY_CRON_SECRET</code> environment variable. “Run now” and the last 30 runs are in the <strong style="color:var(--text)">Scheduled tasks</strong> tab.</span></p>
+        <p><strong style="color:var(--text)" data-i18n="docs.domain.title">Custom domains</strong><br><span data-i18n="docs.domain.body">In the <strong style="color:var(--text)">Domains</strong> tab, add your domain, create the TXT record shown (it proves you own it) and point the domain to Deplay (an A record, or a CNAME for a subdomain). Deplay then obtains a free HTTPS certificate and renews it by itself. If your DNS provider proxies traffic, turn that off until the certificate is issued.</span></p>
+
         <h2 id="faq" data-i18n="docs.faq.title">FAQ</h2>
         <p data-i18n="docs.faq.item1"><strong style="color:var(--text)">Does my private repository work?</strong><br>Yes, Deplay connects to your GitHub account and clones the repository during the build.</p>
         <p data-i18n="docs.faq.item2"><strong style="color:var(--text)">What happens when I delete a project?</strong><br>The web service's container is stopped and its public route removed within a minute.</p>
@@ -158,7 +167,7 @@
 
   <footer>
     <span>© 2026 Deplay — fabrich.site</span>
-    <a href="/" data-i18n="footer.home">Home</a>
+    <span class="flinks"><a href="/" data-i18n="footer.home">Home</a><a href="/terms" data-i18n="footer.terms">Terms</a><a href="/privacy" data-i18n="footer.privacy">Privacy</a><a href="/acceptable-use" data-i18n="footer.aup">Acceptable use</a></span>
   </footer>
   <script src="lang.js"></script>
 </body>
