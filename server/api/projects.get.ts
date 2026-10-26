@@ -1,5 +1,6 @@
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  const lim = await limitsFor(userId)
 
   const rows = await prisma.project.findMany({
     where: { ownerId: userId },
@@ -10,6 +11,6 @@ export default defineEventHandler(async (event) => {
 
   return {
     projects: rows.map((row) => toProject(row, activity.get(row.id))),
-    usage: buildWorkspaceUsage(rows, activity, limits.storageQuotaBytes),
+    usage: buildWorkspaceUsage(rows, activity, lim.storageQuotaBytes),
   }
 })

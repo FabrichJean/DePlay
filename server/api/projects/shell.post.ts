@@ -15,6 +15,7 @@ interface ShellProjectInput {
 // Il sert à préparer du code, puis à le déployer (« Deploy a folder »).
 export default defineEventHandler(async (event) => {
   const userId = requireSessionUser(event).userId
+  const lim = await limitsFor(userId)
 
   const body = (await readBody<ShellProjectInput>(event).catch(() => null)) ?? {}
   const errors: Record<string, string> = {}
@@ -32,8 +33,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const count = await prisma.project.count({ where: { ownerId: userId, type: 'shell' } })
-  if (count >= limits.maxShellProjectsPerUser) {
-    const message = `This account already has ${count} shell project${count > 1 ? 's' : ''} (limit ${limits.maxShellProjectsPerUser}).`
+  if (count >= lim.maxShellProjectsPerUser) {
+    const message = `This account already has ${count} shell project${count > 1 ? 's' : ''} (limit ${lim.maxShellProjectsPerUser}).`
     throw createError({ statusCode: 409, statusMessage: message, data: { errors: { name: message } } })
   }
 
