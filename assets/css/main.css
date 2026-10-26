@@ -363,8 +363,9 @@ body {
     border-width: 1px 0 0;
   }
 
+  /* Place pour la barre d'onglets fixe en bas */
   .content {
-    padding: 8px 16px 32px;
+    padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
   }
 }
 
