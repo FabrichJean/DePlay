@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
 
+const { data: platform } = usePlatform()
+const maxBuckets = computed(() => platform.value?.limits.maxBuckets ?? limitsConfig.maxBucketsPerUser)
+
 // Nouveau bucket : un espace de fichiers géré par un explorateur, sans build ni déploiement
 useHead({ title: 'New bucket · Deplay' })
 
@@ -47,7 +50,7 @@ async function submit() {
         <h1>New bucket</h1>
         <p class="muted">
           A place to keep files, with a file manager to upload (files, folders, drag and drop), organise, preview, download as zip and share by link.
-          Files up to {{ Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024) }} MB, {{ limitsConfig.maxBucketsPerUser }} buckets per account. What you store counts toward your account’s storage limit.
+          Files up to {{ Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024) }} MB, {{ maxBuckets }} buckets per account. What you store counts toward your account’s storage limit.
         </p>
       </header>
 

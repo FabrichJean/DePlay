@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import type { ProjectStatus } from '~/types/project'
 import limitsConfig from '~/config/limits.json'
+
+const { data: platform } = usePlatform()
+const maxServices = computed(() => platform.value?.limits.maxWebServices ?? limitsConfig.maxWebServicesPerUser)
 import { STATUS_META } from '~/constants/status'
 
 const { isLoaded, isSignedIn } = useAuth()
@@ -59,7 +62,7 @@ const visibleProjects = computed(() => {
     <header class="page-head">
       <div>
         <h1>Web services</h1>
-        <p class="subtitle">Long-running processes on a port, each with its own public address · {{ projects.length }} / {{ limitsConfig.maxWebServicesPerUser }} used</p>
+        <p class="subtitle">Long-running processes on a port, each with its own public address · {{ projects.length }} / {{ maxServices }} used</p>
       </div>
 
     </header>

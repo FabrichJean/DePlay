@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
 
+const { data: platform } = usePlatform()
+
 useHead({ title: 'Settings · Deplay' })
 
 const { isLoaded, isSignedIn } = useAuth()
@@ -15,7 +17,7 @@ const githubConnected = computed(() =>
   (user.value?.externalAccounts ?? []).some((account) => account.provider === 'github'),
 )
 
-const quota = formatQuota(limitsConfig.storageQuotaBytes)
+const quota = computed(() => formatQuota(platform.value?.limits.storageQuotaBytes ?? limitsConfig.storageQuotaBytes))
 
 function formatQuota(bytes: number): string {
   return `${Math.round(bytes / (1024 * 1024))} MB`
@@ -70,7 +72,7 @@ function formatQuota(bytes: number): string {
           </div>
           <div>
             <dt>Web services</dt>
-            <dd>{{ webServiceCount }} / {{ limitsConfig.maxWebServicesPerUser }}</dd>
+            <dd>{{ webServiceCount }} / {{ platform?.limits.maxWebServices ?? limitsConfig.maxWebServicesPerUser }}</dd>
           </div>
           <div>
             <dt>Memory per web service</dt>
@@ -78,7 +80,7 @@ function formatQuota(bytes: number): string {
           </div>
           <div>
             <dt>Concurrent builds</dt>
-            <dd>{{ limitsConfig.maxBuildsPerUser }} per account</dd>
+            <dd>{{ platform?.limits.maxBuilds ?? limitsConfig.maxBuildsPerUser }} per account</dd>
           </div>
         </dl>
       </section>
