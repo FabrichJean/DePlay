@@ -2,6 +2,7 @@
 # À placer dans /etc/sudoers.d/deplay (éditer avec : sudo visudo -f /etc/sudoers.d/deplay)
 #
 #   deplay ALL=(root) NOPASSWD: /opt/deplay/deploy/service-route.sh
+#   deplay ALL=(root) NOPASSWD: /opt/deplay/deploy/domain-route.sh      (domaines personnalisés : ajouté par deploy/setup-domains.sh)
 #
 # Les scripts valident eux-mêmes les noms, ports et chemins. Ne jamais donner
 # de droits plus larges (pas de ALL, pas de shell, pas de nginx directement).
