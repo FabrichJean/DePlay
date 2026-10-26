@@ -4,10 +4,11 @@ import { mailConfigured } from '../../worker/notify.mjs'
 // Seule route d'API qui répond aussi à un compte suspendu (pour lui expliquer pourquoi il est bloqué).
 export default defineEventHandler(async (event) => {
   const userId = (event.context.auth?.()?.userId as string | undefined) ?? event.context.apiToken?.userId ?? null
-  const [announcement, controls, admin] = await Promise.all([
+  const [announcement, controls, admin, news] = await Promise.all([
     getAnnouncement(),
     getControls(),
     userId ? isAdmin(event, userId) : false,
+    publicNews(),
   ])
   const suspension = userId ? suspensionOf(userId) : null
   const effective = await limitsFor(userId)
@@ -23,6 +24,8 @@ export default defineEventHandler(async (event) => {
     },
     suspended: suspension ? { reason: suspension.reason } : null,
     admin,
+    // Nouveautés de la barre latérale (publiées seulement), gérées dans l'administration
+    news,
     // L'envoi d'e-mails dépend de la configuration SMTP du serveur ; le webhook est toujours disponible
     notifications: { email: mailConfigured() },
     // Limites de ce compte (celles de config/limits.json, sauf décision de l'administration)
