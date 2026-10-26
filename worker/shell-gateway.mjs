@@ -19,6 +19,7 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { WebSocketServer } from 'ws'
 import { createPreview } from './shell-preview.mjs'
+import { readEnvVars } from './secrets.mjs'
 
 const run = promisify(execFile)
 
@@ -94,7 +95,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex')
 const RESERVED_ENV = new Set(['PATH', 'HOME', 'LANG', 'CI', 'HOSTNAME', 'NODE_OPTIONS', 'LD_PRELOAD', 'LD_LIBRARY_PATH', 'TERM'])
 function projectEnvironment(json) {
   const result = {}
-  for (const { key, value } of JSON.parse(json || '[]')) {
+  for (const { key, value } of readEnvVars(json)) {
     if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || RESERVED_ENV.has(key) || key.startsWith('npm_config_') || key.startsWith('GIT_')) continue
     result[key] = String(value)
   }
