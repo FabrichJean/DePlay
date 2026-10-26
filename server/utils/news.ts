@@ -42,15 +42,23 @@ export async function saveNews(items: NewsEntry[], by: string): Promise<void> {
   await prisma.platformSetting.upsert({ where: { key: 'news' }, create: { key: 'news', value: json, updatedBy: by }, update: { value: json, updatedBy: by } })
 }
 
-// Plus récent d'abord ; à date égale, l'ordre de la liste (les nouvelles entrées sont ajoutées en tête)
-export function sortNews(items: NewsEntry[]): NewsEntry[] {
-  return items.map((item, index) => ({ item, index })).sort((a, b) => b.item.date.localeCompare(a.item.date) || a.index - b.index).map(({ item }) => item)
-}
-
-// Ce que voient les utilisateurs : les entrées publiées, sans le champ « published »
+// L'ordre de la liste est celui que l'administration a choisi (glisser-déposer) ; les nouvelles entrées sont ajoutées en tête.
+// Ce que voient les utilisateurs : les entrées publiées dans cet ordre, sans le champ « published ».
 export async function publicNews(): Promise<PublicNews[]> {
   const { items } = await loadNews()
-  return sortNews(items).filter((item) => item.published).map(({ published: _published, ...rest }) => rest)
+  return items.filter((item) => item.published).map(({ published: _published, ...rest }) => rest)
+}
+
+// Nouvel ordre envoyé par l'administration : une permutation exacte des identifiants existants, sinon la liste a changé entre-temps
+export function applyOrder<T extends { id: string }>(items: T[], ids: unknown): T[] {
+  if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) fail('ids must be a list of identifiers.')
+  const wanted = ids as string[]
+  const known = new Set(items.map((item) => item.id))
+  if (wanted.length !== items.length || new Set(wanted).size !== wanted.length || wanted.some((id) => !known.has(id))) {
+    throw createError({ statusCode: 409, statusMessage: 'The list changed in the meantime. Refresh the page and try again.' })
+  }
+  const byId = new Map(items.map((item) => [item.id, item]))
+  return wanted.map((id) => byId.get(id) as T)
 }
 
 // ───────────── validation ─────────────
