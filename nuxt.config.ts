@@ -22,7 +22,7 @@ export default defineNuxtConfig({
   // sans préfixe de dossier.
   components: [{ path: '~/components', pathPrefix: false }],
 
-  css: ['~/assets/css/main.css'],
+  css: ['~/assets/css/main.css', '~/assets/css/admin.css'],
 
   // Côté serveur uniquement. Surchargé par NUXT_PROJECTS_STORAGE_DIR (voir .env)
   runtimeConfig: {

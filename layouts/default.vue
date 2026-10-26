@@ -2,6 +2,7 @@
 // Sans utilisateur connecté, la page s'affiche sans barre latérale
 const { isLoaded, isSignedIn } = useAuth()
 const { collapsed } = useSidebar()
+const { data: platform } = usePlatform()
 </script>
 
 <template>
@@ -13,8 +14,10 @@ const { collapsed } = useSidebar()
     <div class="main">
       <div class="frame">
         <AppTopbar />
+        <PlatformNotice />
         <main class="content">
-          <slot />
+          <AccountSuspended v-if="platform?.suspended" :reason="platform.suspended.reason" />
+          <slot v-else />
         </main>
       </div>
     </div>
