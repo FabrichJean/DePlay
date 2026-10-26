@@ -1,8 +1,11 @@
+import type { PublicNews } from '~/types/news'
+
 export interface PlatformState {
   announcement: { level: 'info' | 'warning' | 'danger', text: string } | null
   paused: { builds: boolean, shells: boolean, uploads: boolean, message: string }
   suspended: { reason: string } | null
   admin: boolean
+  news: PublicNews[]
   limits: { storageQuotaBytes: number, maxWebServices: number, maxShellProjects: number, maxBuckets: number, maxBuilds: number }
 }
 

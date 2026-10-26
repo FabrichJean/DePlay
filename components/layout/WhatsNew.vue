@@ -1,39 +1,23 @@
 <script setup lang="ts">
 import type { IconName } from '~/constants/icons'
 
-// Nouveautés dans la barre latérale : une carte compacte, on passe de l'une à l'autre avec les points, on ferme celle qu'on a lue
-interface NewsItem {
-  id: string
-  title: string
-  text: string
-  date: string
-  icon: IconName
-  /** Lien interne, externe, ou ouverture de la palette de commandes */
-  to?: string
-  external?: boolean
-  action?: 'palette'
-}
-
-const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
+// Nouveautés dans la barre latérale : une carte compacte, on passe de l'une à l'autre avec les points, on ferme celle qu'on a lue.
+// La liste vient de l'administration (onglet News) via /api/platform.
 const MAX = 5
 const FRESH_DAYS = 7
 
-// Du plus récent au plus ancien ; chaque entrée décrit quelque chose qui existe vraiment
-const NEWS: NewsItem[] = [
-  { id: '2026-10-26-domains', title: 'Custom domains with free HTTPS', text: 'Serve a project on your own domain. The certificate is issued and renewed for you.', date: '2026-10-26', icon: 'globe', to: `${siteBase}/docs#more`, external: true },
-  { id: '2026-10-26-deploy-tools', title: 'Auto-deploy, rollback and scheduled tasks', text: 'Deploy on every push, go back to an earlier version in one click, run cron jobs on web services.', date: '2026-10-26', icon: 'rocket', to: `${siteBase}/docs#more`, external: true },
-  { id: '2026-10-26-alerts', title: 'Alerts when something breaks', text: 'Get an e-mail, a Slack or Discord message when a build fails or a site goes down.', date: '2026-10-26', icon: 'bell', to: '/settings?tab=notifications' },
-  { id: '2026-10-24-console', title: 'New console and command palette', text: 'Press ⌘K to jump to any page or project.', date: '2026-10-24', icon: 'search', action: 'palette' },
-  { id: '2026-10-07-cli', title: 'Deploy from your terminal', text: 'One command from any folder: npx deplay-cli deploy.', date: '2026-10-07', icon: 'terminal', to: `${siteBase}/docs#cli`, external: true },
-]
+// <component :is="'NuxtLink'"> ne retrouve pas le composant par son nom : on le résout explicitement
+const NuxtLink = resolveComponent('NuxtLink')
 
+const { data: platform } = usePlatform()
 const { open: openPalette } = useCommandPalette()
 
 const dismissed = useCookie<string[]>('deplay-news-dismissed', { default: () => [], maxAge: 60 * 60 * 24 * 365 })
-const visible = computed(() => NEWS.filter((item) => !dismissed.value.includes(item.id)).slice(0, MAX))
+const visible = computed(() => (platform.value?.news ?? []).filter((item) => !dismissed.value.includes(item.id)).slice(0, MAX))
 
 const position = ref(0)
 const current = computed(() => visible.value[Math.min(position.value, visible.value.length - 1)])
+const index = computed(() => visible.value.findIndex((item) => item.id === current.value?.id))
 
 function dismiss() {
   if (!current.value) return
@@ -53,6 +37,10 @@ function formatDate(value: string): string {
 const now = ref(0)
 onMounted(() => { now.value = Date.now() })
 const fresh = computed(() => !!current.value && now.value > 0 && now.value - new Date(`${current.value.date}T12:00:00`).getTime() < FRESH_DAYS * 86_400_000)
+
+// Ce que fait un clic : ouvrir la palette, suivre un lien, ou rien
+const kind = computed(() => (current.value?.action === 'palette' ? 'palette' : current.value?.link ? 'link' : 'none'))
+const external = computed(() => !!current.value?.link.startsWith('http'))
 </script>
 
 <template>
@@ -68,21 +56,22 @@ const fresh = computed(() => !!current.value && now.value > 0 && now.value - new
     </header>
 
     <component
-      :is="current.action ? 'button' : 'NuxtLink'"
-      v-bind="current.action ? { type: 'button' } : { to: current.to, external: current.external }"
+      :is="kind === 'palette' ? 'button' : kind === 'link' ? NuxtLink : 'div'"
+      v-bind="kind === 'palette' ? { type: 'button' } : kind === 'link' ? { to: current.link, external, ...(current.newTab ? { target: '_blank', rel: 'noopener' } : {}) } : {}"
       class="item"
-      @click="current.action === 'palette' ? openPalette() : undefined"
+      :class="{ static: kind === 'none' }"
+      @click="kind === 'palette' ? openPalette() : undefined"
     >
-      <span class="chip"><AppIcon :name="current.icon" :size="16" /></span>
+      <span class="chip"><AppIcon :name="(current.icon as IconName)" :size="16" /></span>
       <span class="txt">
         <span class="meta"><b v-if="fresh">New</b>{{ formatDate(current.date) }}</span>
         <strong class="title">{{ current.title }}</strong>
-        <span class="desc">{{ current.text }}</span>
+        <span v-if="current.text" class="desc">{{ current.text }}</span>
       </span>
     </component>
 
     <button v-if="visible.length > 1" type="button" class="more" @click="next">
-      Next <span class="mono">{{ visible.findIndex((item) => item.id === current?.id) + 1 }}/{{ visible.length }}</span>
+      Next <span class="mono">{{ index + 1 }}/{{ visible.length }}</span>
       <AppIcon name="arrowRight" :size="12" />
     </button>
   </aside>
@@ -182,6 +171,14 @@ const fresh = computed(() => !!current.value && now.value > 0 && now.value - new
 
 .item:hover {
   background: rgba(255, 255, 255, 0.04);
+}
+
+.item.static {
+  cursor: default;
+}
+
+.item.static:hover {
+  background: none;
 }
 
 .chip {
