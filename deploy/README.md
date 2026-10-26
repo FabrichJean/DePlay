@@ -129,3 +129,12 @@ sudo /www/server/nginx/sbin/nginx -t
 - Sécurité : les chemins sont validés segment par segment (pas de `.`, `..`, `/`, `\`, caractères de contrôle, 255 octets au plus, 32 niveaux), les liens symboliques ne sont jamais suivis ni listés, les fichiers sont servis avec `X-Content-Type-Options: nosniff`, le texte et le HTML sont affichés en `text/plain` et le SVG avec un CSP `sandbox` (rien ne s'exécute jamais depuis un bucket), les types inconnus sont téléchargés. Chaque bucket n'est accessible qu'à son propriétaire (session ou jeton CLI).
 - Liens publics : `https://<plateforme>/s/<jeton aléatoire de 32 caractères>` (table `BucketShare`), durée au choix (1 h, 1 jour, 7 jours, 30 jours, sans expiration), 50 par bucket, révocables. Le lien suit le fichier quand il est renommé ou déplacé et disparaît avec lui. Ouverts à tous, limités à 240 requêtes par minute et par adresse, servis avec `Cross-Origin-Resource-Policy: cross-origin` (utilisables comme ressource d'une autre application) et un cache public de 60 s.
 - Sauvegarde : `storage/buckets/` fait partie des données à sauvegarder avec `prisma/dev.db` et `.env`.
+
+## Secrets, sauvegardes et durcissement
+
+- **`DEPLAY_SECRETS_KEY`** (`.env`, 32 octets en base64, `openssl rand -base64 32`) chiffre les variables d'environnement des projets en base. `update.sh` lance `prisma/encrypt-env.mjs` (idempotent) pour chiffrer l'existant. À garder en copie séparée.
+- **Sauvegardes** : `deploy/backup.sh` (base, `.env`, projets envoyés, buckets) chaque nuit par `deplay-backup.timer`, 14 jours dans `/var/backups/deplay` (700). Installation : copier les unités de `deploy/systemd/` dans `/etc/systemd/system/`, puis `systemctl daemon-reload && systemctl enable --now deplay-backup.timer`. Test : `systemctl start deplay-backup.service`.
+- **Base** : `prisma/dev.db` en 600 et `prisma/` en 750 (réappliqué par `update.sh`) : les autres sites du serveur ne doivent pas pouvoir la lire.
+- **CSRF** : `server/middleware/csrf.ts` refuse les écritures de l'API venues d'une autre origine (les jetons CLI `dpl_` sont exemptés).
+- **nginx** : `deplay-app.conf` ajoute les en-têtes de sécurité et limite le débit de l'API (zone `deplay_api`).
+- Bilan complet : [SECURITY.md](../SECURITY.md).
