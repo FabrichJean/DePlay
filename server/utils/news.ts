@@ -59,7 +59,7 @@ function fail(message: string): never {
   throw createError({ statusCode: 400, statusMessage: message })
 }
 
-function validLink(value: string): boolean {
+export function validLink(value: string): boolean {
   if (!value) return true
   // Chemin interne (pas « // », qui désignerait un autre site) ou adresse https
   if (value.startsWith('/')) return !value.startsWith('//') && !/[\s\\]/.test(value)

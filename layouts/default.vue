@@ -24,6 +24,7 @@ const { data: platform } = usePlatform()
 
     <MobileNav />
     <CommandPalette />
+    <AnnouncementHost v-if="!platform?.suspended" />
   </div>
 
   <slot v-else />
