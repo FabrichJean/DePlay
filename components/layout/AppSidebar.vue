@@ -578,48 +578,9 @@ async function signOut() {
   transform: rotate(0deg);
 }
 
+/* Sur mobile, la navigation est MobileNav (barre d'onglets en bas) */
 @media (max-width: 900px) {
   .sidebar {
-    position: static;
-    height: auto;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    padding: 16px;
-  }
-
-  .brand {
-    margin-bottom: 0;
-  }
-
-  .nav {
-    flex-direction: row;
-    gap: 4px;
-    overflow-x: auto;
-    width: 100%;
-  }
-
-  .nav-group {
-    flex-direction: row;
-  }
-
-  .nav-title,
-  .sub {
-    display: none;
-  }
-
-  .nav-link {
-    white-space: nowrap;
-  }
-
-  .account,
-  .palette-btn,
-  .cards,
-  .news,
-  .foot-links,
-  .ws-gear,
-  .spacer {
     display: none;
   }
 }

@@ -22,6 +22,7 @@ const { data: platform } = usePlatform()
       </div>
     </div>
 
+    <MobileNav />
     <CommandPalette />
   </div>
 
