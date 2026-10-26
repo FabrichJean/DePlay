@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — Deplay</title>
+<meta name="description" content="What data Deplay collects, why, and your rights.">
+<script>try{var t=localStorage.getItem('deplay-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .legal{display:grid;grid-template-columns:200px 1fr;gap:56px;padding:40px 0 100px}
+  .legal-nav{position:sticky;top:90px;align-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .legal-nav a{font-size:13px;color:var(--muted);padding:7px 0}
+  .legal-nav a:hover,.legal-nav a.is-active{color:var(--text)}
+  .legal h1{font-size:34px;font-weight:800;letter-spacing:-0.02em;margin:0 0 6px}
+  .legal .upd{font-size:12.5px;color:var(--subtle);margin:0 0 26px}
+  .legal .lede{font-size:15px;color:var(--soft);max-width:640px;margin:0 0 6px}
+  .legal h2{font-size:18px;font-weight:700;margin:34px 0 10px;scroll-margin-top:84px}
+  .legal p,.legal li{font-size:14px;line-height:1.75;color:var(--muted);max-width:660px}
+  .legal p{margin:0 0 12px}
+  .legal ul{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:7px}
+  .legal strong{color:var(--text);font-weight:600}
+  .legal a{color:var(--accent-light);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+  .legal a:hover{text-decoration-color:var(--accent-light)}
+  .legal .legal-nav a{color:var(--muted);text-decoration:none}
+  .legal .legal-nav a:hover,.legal .legal-nav a.is-active{color:var(--text)}
+  .legal [hidden]{display:none}
+  @media (max-width:720px){ .legal{grid-template-columns:1fr;gap:24px} .legal-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:16px} }
+</style>
+</head>
+<body data-title-key="legal.privacy.title">
+<div class="wrap">
+  <header>
+    <a href="/" class="brand" aria-label="Deplay — home">
+      <svg width="24" height="24" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dpl" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl)"/></svg>
+      Deplay
+    </a>
+    <nav>
+      <div class="nav-links">
+        <a href="/runtimes" data-i18n="nav.runtimes">Runtimes</a>
+        <a href="/#cli" data-i18n="nav.cli">Command line</a>
+        <a href="/docs" data-i18n="nav.docs">Docs</a>
+      </div>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle theme">
+        <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <div class="lang-switch" id="langSwitch">
+        <button type="button" class="lang-current" id="langToggle" aria-haspopup="listbox" aria-expanded="false">
+          <span class="flag" id="langFlag">🇬🇧</span>
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <ul class="lang-menu" role="listbox">
+          <li><button type="button" class="lang-btn is-active" data-lang="en" role="option"><span class="flag">🇬🇧</span> English</button></li>
+          <li><button type="button" class="lang-btn" data-lang="fr" role="option"><span class="flag">🇫🇷</span> Français</button></li>
+        </ul>
+      </div>
+      <a href="https://ondeplay.fabrich.site/sign-in" data-app="/sign-in" class="nav-cta" data-i18n="nav.cta">Open Deplay</a>
+    </nav>
+  </header>
+
+
+  <main>
+    <div class="legal">
+      <nav class="legal-nav" aria-label="Legal"><a href="/terms" data-i18n="legal.nav.terms">Terms of Service</a><a href="/privacy" class="is-active" data-i18n="legal.nav.privacy">Privacy Policy</a><a href="/acceptable-use" data-i18n="legal.nav.acceptable-use">Acceptable Use & Abuse Reporting</a></nav>
+      <div>
+<article data-lang-only="en">
+<h1>Privacy Policy</h1>
+<p class="upd">Last updated: October 26, 2026</p>
+<p class="lede">What data Deplay collects, why, and your rights.</p>
+<h2 id="en-1-who-is-responsible">1. Who is responsible</h2>
+<p>Fabrich operates Deplay and decides how your personal data is used (the “controller”). Contact for anything about your data: <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>. This policy explains what we collect, why, who receives it, how long we keep it and your rights.</p>
+<h2 id="en-2-what-we-collect">2. What we collect</h2>
+<ul><li><strong>Account data</strong>, handled by our sign-in provider Clerk: name, e-mail address, profile picture, the sign-in method (e-mail or GitHub) and your sessions. Deplay keeps your account identifier (a “user_…” code) to link your projects to you.</li><li><strong>GitHub connection</strong>, only if you connect it: Clerk holds the GitHub access token. Deplay uses it to list your repositories and to clone the ones you import. The token is handed to the build only for the time of the clone and is erased from our database as soon as the build reads it.</li><li><strong>Your content</strong>: uploaded files, the repositories cloned for builds, build and service logs, environment variables (encrypted at rest), files in buckets and shell workspaces, scheduled-task settings and their last 30 runs, domain names you attach, and the settings of your notifications. Command-line tokens are stored only as a one-way hash.</li><li><strong>Technical data</strong>: web server logs (IP address, date, address requested, browser) for the platform and for each published site (used to count visits), the IP address and account of shell sessions and public preview links (to protect against abuse), uptime check results (kept up to 8 days in hourly totals), and an audit log of administrator actions.</li><li><strong>Notifications</strong>: if you turn on e-mail notifications we use your verified primary e-mail address; if you give a webhook address, it is stored encrypted. We keep a record of the notifications sent (title and delivery result) for 30 days.</li></ul>
+<h2 id="en-3-cookies-and-similar-technologies">3. Cookies and similar technologies</h2>
+<p>We use only what is needed to run the service: Clerk’s session cookies to keep you signed in, and a small cookie that remembers whether your sidebar is collapsed. The public site remembers your language and theme in your browser’s local storage. We do not use advertising or analytics trackers. The public site and the platform load their fonts from Google Fonts, which means your browser contacts Google’s servers when you open them.</p>
+<h2 id="en-4-why-we-use-your-data-legal-bases">4. Why we use your data (legal bases)</h2>
+<ul><li>To provide the service you asked for (contract): account, projects, builds, hosting, storage, notifications, domains.</li><li>To keep the platform secure and prevent abuse (legitimate interest): logs, rate limits, audit log, suspension.</li><li>To meet legal obligations, for example answering a valid request from an authority.</li><li>With your consent when you give it, for example when you turn on e-mail notifications; you can withdraw it at any time in Settings.</li></ul>
+<h2 id="en-5-who-receives-your-data">5. Who receives your data</h2>
+<ul><li><strong>Clerk</strong> (sign-in and account data) and <strong>GitHub</strong> (if you connect it) process data under their own policies.</li><li><strong>Our server host</strong>: Deplay runs on a virtual private server rented from a third-party hosting provider, which stores the data described above.</li><li><strong>Let’s Encrypt</strong>: when you add a custom domain, the certificate request, and the domain name in it, is published in public certificate-transparency logs. Do not add a domain whose name you want to keep private.</li><li><strong>Your e-mail provider and the service behind your webhook</strong> (for example Slack or Discord) receive the notifications you enable, including project names and error messages.</li><li><strong>Visitors of your sites</strong>: what you publish is public. Anyone can see it.</li><li>We do not sell your data and we do not share it for advertising. We may disclose data if the law requires it.</li></ul>
+<h2 id="en-6-international-transfers">6. International transfers</h2>
+<p>Some providers (Clerk, GitHub, e-mail and server hosts) may process data outside your country, including outside the European Economic Area. They rely on legal safeguards such as standard contractual clauses or equivalent mechanisms.</p>
+<h2 id="en-7-how-long-we-keep-it">7. How long we keep it</h2>
+<ul><li>Account and project data: while your account and the project exist. Deleting a project removes its files, builds, kept versions, logs, scheduled tasks, domains and settings from our systems right away.</li><li>Backups: a nightly backup is kept 14 days, so deleted data can remain in backups for up to 14 days before it disappears.</li><li>Web server logs are rotated by size and only the most recent files are kept. Shell and security logs are kept by the system for a limited time.</li><li>Notifications: 30 days. Webhook deliveries from GitHub: 30 days. Uptime results: 8 days. Scheduled-task runs: the last 30 per task.</li><li>The audit log of administrator actions is kept as long as needed for security and accountability.</li></ul>
+<h2 id="en-8-security">8. Security</h2>
+<p>Environment variables and webhook addresses are encrypted at rest; command-line tokens are hashed; connections use HTTPS; builds and services run in isolated containers; access to the administration is restricted and logged. No system is perfectly secure. If a breach affects your personal data in a way that creates a risk for you, we will tell you and the competent authority as the law requires.</p>
+<h2 id="en-9-your-rights">9. Your rights</h2>
+<p>You can ask us for access to your data, correction, deletion, a copy in a usable format, to limit or object to some uses, and withdraw consent. Write to <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>; we answer within 30 days. You can also complain to your data-protection authority.</p>
+<p>To delete your account and its data: delete your projects in Deplay (this removes their data immediately), then delete your account from your profile (Settings → Edit profile → Security). Or write to us and we will do it for you, within 30 days.</p>
+<h2 id="en-10-children">10. Children</h2>
+<p>Deplay is not meant for people under 16. If you think a child gave us personal data, write to us and we will delete it.</p>
+<h2 id="en-11-changes">11. Changes</h2>
+<p>We may update this policy. The date at the top shows the latest version, and we announce important changes on the platform.</p>
+</article>
+<article data-lang-only="fr" hidden>
+<h1>Politique de confidentialité</h1>
+<p class="upd">Dernière mise à jour : 26 octobre 2026</p>
+<p class="lede">Quelles données Deplay collecte, pourquoi, et vos droits.</p>
+<h2 id="fr-1-qui-est-responsable">1. Qui est responsable</h2>
+<p>Fabrich exploite Deplay et décide de l’usage de vos données personnelles (le « responsable de traitement »). Contact pour tout ce qui concerne vos données : <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>. Cette politique explique ce que nous collectons, pourquoi, qui le reçoit, combien de temps nous le gardons et quels sont vos droits.</p>
+<h2 id="fr-2-ce-que-nous-collectons">2. Ce que nous collectons</h2>
+<ul><li><strong>Données de compte</strong>, gérées par notre prestataire de connexion Clerk : nom, adresse e-mail, photo de profil, méthode de connexion (e-mail ou GitHub) et sessions. Deplay conserve l’identifiant de votre compte (un code « user_… ») pour relier vos projets à vous.</li><li><strong>Connexion GitHub</strong>, seulement si vous la faites : Clerk conserve le jeton d’accès GitHub. Deplay l’utilise pour lister vos dépôts et cloner ceux que vous importez. Le jeton est remis au build le temps du clonage et effacé de notre base dès que le build l’a lu.</li><li><strong>Votre contenu</strong> : fichiers envoyés, dépôts clonés pour les builds, journaux de build et de service, variables d’environnement (chiffrées au repos), fichiers des buckets et des espaces de shell, réglages des tâches planifiées et leurs 30 dernières exécutions, noms de domaine que vous rattachez, réglages de vos notifications. Les jetons de ligne de commande ne sont stockés que sous forme d’empreinte à sens unique.</li><li><strong>Données techniques</strong> : journaux du serveur web (adresse IP, date, adresse demandée, navigateur) pour la plateforme et pour chaque site publié (utilisés pour compter les visites), adresse IP et compte des sessions de shell et des liens d’aperçu publics (pour se protéger des abus), résultats des vérifications de disponibilité (gardés jusqu’à 8 jours, en totaux par heure) et journal d’audit des actions de l’administrateur.</li><li><strong>Notifications</strong> : si vous activez les notifications par e-mail, nous utilisons votre adresse principale vérifiée ; si vous donnez une adresse de webhook, elle est stockée chiffrée. Nous gardons 30 jours la trace des notifications envoyées (titre et résultat de l’envoi).</li></ul>
+<h2 id="fr-3-cookies-et-technologies-semblables">3. Cookies et technologies semblables</h2>
+<p>Nous n’utilisons que ce qui est nécessaire au fonctionnement : les cookies de session de Clerk pour vous garder connecté, et un petit cookie qui retient si votre barre latérale est repliée. Le site public retient votre langue et votre thème dans le stockage local de votre navigateur. Nous n’utilisons ni traceurs publicitaires ni outils d’analyse. Le site public et la plateforme chargent leurs polices depuis Google Fonts : votre navigateur contacte donc les serveurs de Google quand vous les ouvrez.</p>
+<h2 id="fr-4-pourquoi-nous-utilisons-vos-donn-es-bases-l-gales">4. Pourquoi nous utilisons vos données (bases légales)</h2>
+<ul><li>Pour fournir le service que vous avez demandé (contrat) : compte, projets, builds, hébergement, stockage, notifications, domaines.</li><li>Pour garder la plateforme sûre et prévenir les abus (intérêt légitime) : journaux, limites de débit, journal d’audit, suspension.</li><li>Pour respecter des obligations légales, par exemple répondre à une demande valable d’une autorité.</li><li>Avec votre consentement quand vous le donnez, par exemple en activant les notifications par e-mail ; vous pouvez le retirer à tout moment dans les Réglages.</li></ul>
+<h2 id="fr-5-qui-re-oit-vos-donn-es">5. Qui reçoit vos données</h2>
+<ul><li><strong>Clerk</strong> (connexion et données de compte) et <strong>GitHub</strong> (si vous le connectez) traitent des données selon leurs propres politiques.</li><li><strong>L’hébergeur du serveur</strong> : Deplay tourne sur un serveur privé virtuel loué auprès d’un hébergeur tiers, qui stocke les données décrites ci-dessus.</li><li><strong>Let’s Encrypt</strong> : quand vous ajoutez un domaine personnalisé, la demande de certificat, et le nom de domaine qu’elle contient, est publiée dans des journaux publics de transparence des certificats. N’ajoutez pas un domaine dont vous voulez garder le nom privé.</li><li><strong>Votre fournisseur d’e-mail et le service derrière votre webhook</strong> (par exemple Slack ou Discord) reçoivent les notifications que vous activez, avec les noms de projet et les messages d’erreur.</li><li><strong>Les visiteurs de vos sites</strong> : ce que vous publiez est public. Chacun peut le voir.</li><li>Nous ne vendons pas vos données et ne les partageons pas à des fins publicitaires. Nous pouvons communiquer des données si la loi l’exige.</li></ul>
+<h2 id="fr-6-transferts-internationaux">6. Transferts internationaux</h2>
+<p>Certains prestataires (Clerk, GitHub, services d’e-mail et d’hébergement) peuvent traiter des données hors de votre pays, y compris hors de l’Espace économique européen. Ils s’appuient sur des garanties juridiques comme les clauses contractuelles types ou des mécanismes équivalents.</p>
+<h2 id="fr-7-combien-de-temps-nous-les-gardons">7. Combien de temps nous les gardons</h2>
+<ul><li>Données de compte et de projet : tant que votre compte et le projet existent. Supprimer un projet efface tout de suite ses fichiers, builds, versions conservées, journaux, tâches planifiées, domaines et réglages de nos systèmes.</li><li>Sauvegardes : une sauvegarde est faite chaque nuit et gardée 14 jours ; des données supprimées peuvent donc rester dans les sauvegardes jusqu’à 14 jours avant de disparaître.</li><li>Les journaux du serveur web tournent par taille et seuls les fichiers les plus récents sont gardés. Les journaux de shell et de sécurité sont gardés par le système pour une durée limitée.</li><li>Notifications : 30 jours. Livraisons de webhook GitHub : 30 jours. Résultats de disponibilité : 8 jours. Exécutions de tâches planifiées : les 30 dernières par tâche.</li><li>Le journal d’audit des actions de l’administrateur est gardé aussi longtemps que nécessaire pour la sécurité et la responsabilité.</li></ul>
+<h2 id="fr-8-s-curit">8. Sécurité</h2>
+<p>Les variables d’environnement et adresses de webhook sont chiffrées au repos ; les jetons de ligne de commande sont hachés ; les connexions utilisent HTTPS ; les builds et services tournent dans des conteneurs isolés ; l’accès à l’administration est restreint et journalisé. Aucun système n’est parfaitement sûr. Si une violation touche vos données personnelles d’une façon qui crée un risque pour vous, nous vous le dirons, ainsi qu’à l’autorité compétente, comme la loi l’exige.</p>
+<h2 id="fr-9-vos-droits">9. Vos droits</h2>
+<p>Vous pouvez nous demander l’accès à vos données, leur rectification, leur suppression, une copie dans un format réutilisable, la limitation de certains usages ou votre opposition, et retirer votre consentement. Écrivez à <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> ; nous répondons sous 30 jours. Vous pouvez aussi saisir l’autorité de protection des données de votre pays.</p>
+<p>Pour supprimer votre compte et ses données : supprimez vos projets dans Deplay (cela efface leurs données tout de suite), puis supprimez votre compte depuis votre profil (Réglages → Edit profile → Security). Ou écrivez-nous et nous le ferons pour vous, sous 30 jours.</p>
+<h2 id="fr-10-enfants">10. Enfants</h2>
+<p>Deplay n’est pas destiné aux moins de 16 ans. Si vous pensez qu’un enfant nous a donné des données personnelles, écrivez-nous et nous les supprimerons.</p>
+<h2 id="fr-11-modifications">11. Modifications</h2>
+<p>Nous pouvons mettre à jour cette politique. La date en haut indique la dernière version, et nous annonçons les changements importants sur la plateforme.</p>
+</article>
+      </div>
+    </div>
+  </main>
+</div>
+
+  <footer>
+    <span>© 2026 Deplay — fabrich.site</span>
+    <span class="flinks"><a href="/" data-i18n="footer.home">Home</a><a href="/terms" data-i18n="footer.terms">Terms</a><a href="/privacy" data-i18n="footer.privacy">Privacy</a><a href="/acceptable-use" data-i18n="footer.aup">Acceptable use</a></span>
+  </footer>
+  <script src="lang.js"></script>
+</body>
+</html>

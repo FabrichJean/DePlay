@@ -66,6 +66,12 @@ const appearance = {
       <div class="clerk">
         <SignIn v-if="mode === 'sign-in'" :appearance="appearance" />
         <SignUp v-else :appearance="appearance" />
+        <p class="agree">
+          By continuing, you accept the
+          <NuxtLink :to="`${siteUrl}/terms`" external>Terms</NuxtLink>,
+          the <NuxtLink :to="`${siteUrl}/privacy`" external>Privacy Policy</NuxtLink>
+          and the <NuxtLink :to="`${siteUrl}/acceptable-use`" external>Acceptable Use Policy</NuxtLink>.
+        </p>
       </div>
     </main>
   </div>
@@ -228,5 +234,21 @@ h1 span {
   .brand {
     display: none;
   }
+}
+
+.agree {
+  margin: 18px 0 0;
+  max-width: 400px;
+  color: #8b8b93;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: center;
+}
+
+.agree a {
+  color: #c9ccd3;
+  text-decoration: underline;
+  text-decoration-color: #2a2a30;
+  text-underline-offset: 3px;
 }
 </style>
