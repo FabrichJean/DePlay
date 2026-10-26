@@ -43,6 +43,7 @@ export function toProject(row: ProjectRow, activity?: ProjectActivity): Project 
     description: row.description,
     kind: row.kind as ProjectKind,
     status: row.status as ProjectStatus,
+    suspendedReason: row.status === 'suspended' ? row.suspendedReason : '',
     type: row.type === 'webservice' ? 'webservice' : row.type === 'shell' ? 'shell' : row.type === 'bucket' ? 'bucket' : 'website',
     source: row.source === 'upload' ? 'upload' : 'git',
     // L'adresse change à chaque capture : le paramètre v force le navigateur à recharger l'image

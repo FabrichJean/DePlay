@@ -1,7 +1,7 @@
 import type { IconName } from '../constants/icons'
 
 export type ProjectKind = 'none' | 'react' | 'bolt'
-export type ProjectStatus = 'live' | 'building' | 'attention'
+export type ProjectStatus = 'live' | 'building' | 'attention' | 'suspended'
 
 export interface ProjectStats {
   deployments: number
@@ -17,6 +17,8 @@ export interface Project {
   description: string
   kind: ProjectKind
   status: ProjectStatus
+  /** Motif de la suspension par l'administration (vide si le projet n'est pas suspendu) */
+  suspendedReason: string
   /** Capture d'écran du site publié (vide si aucune) */
   thumbnailUrl: string | null
   /** Site statique, web service (processus sur un port) ou shell (dossier de travail avec terminal, sans déploiement) */
