@@ -13,6 +13,7 @@ class TooLargeError extends Error {}
 // Les dossiers manquants sont créés. Un fichier qui existe déjà donne une 409 (code « exists ») sauf avec overwrite=1.
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  await assertNotPaused('uploads')
   const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
   const query = getQuery(event)
   const segments = parsePath(query.path, { allowEmpty: false })
