@@ -92,8 +92,13 @@ function onDrop(event: DragEvent) {
   if (event.dataTransfer?.files?.length) upload(event.dataTransfer.files)
 }
 
-async function move(mediaId: string, direction: 'up' | 'down') {
-  if (await run(`/api/admin/announcements/${id}/media/${mediaId}`, { method: 'PATCH', body: { move: direction } })) await refresh()
+// Nouvel ordre du diaporama : appliqué tout de suite, puis enregistré ; en cas d'échec on relit la liste
+async function saveOrder(ids: string[]) {
+  if (!data.value) return
+  const byId = new Map<string, any>(data.value.media.map((item: any) => [item.id, item]))
+  data.value = { ...data.value, media: ids.map((mediaId) => byId.get(mediaId)) }
+  const result = await run(`/api/admin/announcements/${id}/media/order`, { method: 'PUT', body: { ids }, success: 'Order saved.' })
+  if (!result) await refresh()
 }
 async function saveAlt(mediaId: string, alt: string, previous: string) {
   if (alt === previous) return
@@ -208,21 +213,22 @@ async function reloadAll() {
       <h3>Images, GIFs and videos <span class="adm-muted" style="font-weight: 400">· {{ data.media.length }} of {{ data.limits.maxMedia }}</span></h3>
       <p class="adm-muted" style="font-size: 12.5px; margin: 4px 0 12px">Several files make a slideshow, in the order below. PNG, JPEG, WebP up to {{ data.limits.imageMb }} MB, GIF up to {{ data.limits.gifMb }} MB, MP4 or WebM up to {{ data.limits.videoMb }} MB. Add a short description for people who use a screen reader.</p>
 
-      <ul v-if="data.media.length" class="files">
-        <li v-for="(item, position) in data.media" :key="item.id">
-          <div class="thumb"><img v-if="item.kind === 'image'" :src="item.url" :alt="item.alt"><video v-else :src="`${item.url}#t=0.1`" muted preload="metadata" /></div>
-          <div class="info">
-            <strong>{{ position + 1 }}. {{ item.name || item.kind }}</strong>
-            <span class="adm-muted adm-mono" style="font-size: 11.5px">{{ item.mime }} · {{ size(item.bytes) }}</span>
-            <input class="adm-input" :value="item.alt" maxlength="200" placeholder="Description (optional)" :aria-label="`Description of file ${position + 1}`" @change="saveAlt(item.id, ($event.target as HTMLInputElement).value, item.alt)">
+      <SortableList v-if="data.media.length" :items="data.media" :label="(item: any) => item.name || item.kind" :disabled="busy" class="files" @reorder="saveOrder">
+        <template #default="{ item, index: position }">
+          <div class="file">
+            <div class="thumb"><img v-if="item.kind === 'image'" :src="item.url" :alt="item.alt" draggable="false"><video v-else :src="`${item.url}#t=0.1`" muted preload="metadata" /><span class="pos">{{ position + 1 }}</span></div>
+            <div class="info">
+              <strong>{{ item.name || item.kind }}</strong>
+              <span class="adm-muted adm-mono" style="font-size: 11.5px">{{ item.mime }} · {{ size(item.bytes) }}</span>
+              <input class="adm-input" :value="item.alt" maxlength="200" placeholder="Description (optional)" :aria-label="`Description of file ${position + 1}`" @change="saveAlt(item.id, ($event.target as HTMLInputElement).value, item.alt)">
+            </div>
+            <div class="adm-actions">
+              <button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="removeMedia(item.id)">Remove</button>
+            </div>
           </div>
-          <div class="adm-actions">
-            <button type="button" class="btn btn-small" :disabled="busy || position === 0" aria-label="Move up" @click="move(item.id, 'up')">↑</button>
-            <button type="button" class="btn btn-small" :disabled="busy || position === data.media.length - 1" aria-label="Move down" @click="move(item.id, 'down')">↓</button>
-            <button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="removeMedia(item.id)">Remove</button>
-          </div>
-        </li>
-      </ul>
+        </template>
+      </SortableList>
+      <p v-if="data.media.length > 1" class="adm-muted" style="font-size: 12px; margin: -2px 0 12px">Drag the handle on the left to change the order of the slideshow. With the keyboard: focus the handle, press space, use the arrow keys, then space again.</p>
 
       <div class="drop" :class="{ full: data.media.length >= data.limits.maxMedia }" @dragover.prevent @drop.prevent="onDrop">
         <input ref="fileInput" type="file" multiple accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm" class="pick" :disabled="!!uploading || data.media.length >= data.limits.maxMedia" @change="onPick">
@@ -293,10 +299,11 @@ async function reloadAll() {
 </template>
 
 <style scoped>
-.files { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.files li { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); }
-.thumb { width: 120px; height: 68px; overflow: hidden; border-radius: 6px; background: #050506; }
-.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.files { margin-bottom: 12px; }
+.file { display: grid; grid-template-columns: 120px minmax(0, 1fr) auto; align-items: center; gap: 14px; }
+.thumb { position: relative; width: 120px; height: 68px; overflow: hidden; border-radius: 6px; background: #050506; }
+.thumb img, .thumb video { width: 100%; height: 100%; object-fit: cover; display: block; user-select: none; -webkit-user-drag: none; }
+.pos { position: absolute; left: 5px; top: 5px; display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px; background: rgba(0, 0, 0, 0.7); color: #fff; font-family: var(--font-mono); font-size: 11px; }
 .info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .info strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .drop { position: relative; display: grid; place-items: center; min-height: 84px; padding: 16px; border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: 13px; text-align: center; }
@@ -306,5 +313,5 @@ async function reloadAll() {
 .seg { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
 .seg button.on { background: var(--card-hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
-@media (max-width: 720px) { .files li { grid-template-columns: minmax(0, 1fr); } .thumb { width: 100%; height: 140px; } }
+@media (max-width: 720px) { .file { grid-template-columns: minmax(0, 1fr); } .thumb { width: 100%; height: 140px; } }
 </style>
