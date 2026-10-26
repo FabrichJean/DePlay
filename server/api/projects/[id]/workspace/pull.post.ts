@@ -10,6 +10,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(project, userId)
+  assertActive(project)
   if (project.type === 'shell' || project.type === 'bucket') {
     throw createError({ statusCode: 400, statusMessage: project.type === 'bucket' ? 'A bucket is not deployed: manage its files from the Buckets page.' : 'A shell project is not deployed. Use “Deploy a folder” in its shell to deploy a folder as a new project.' })
   }

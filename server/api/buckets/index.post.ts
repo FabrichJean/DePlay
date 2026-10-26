@@ -5,6 +5,7 @@ const NAME_PATTERN = /^[a-z0-9-]{3,40}$/
 // Crée un bucket : un projet de type « bucket » et son dossier de fichiers
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  const lim = await limitsFor(userId)
 
   const body = (await readBody<{ name?: string }>(event).catch(() => null)) ?? {}
   const name = body.name?.trim() ?? ''
@@ -16,8 +17,8 @@ export default defineEventHandler(async (event) => {
   }
 
   const count = await prisma.project.count({ where: { ownerId: userId, type: 'bucket' } })
-  if (count >= limits.maxBucketsPerUser) {
-    const message = `This account already has ${count} bucket${count > 1 ? 's' : ''} (limit ${limits.maxBucketsPerUser}).`
+  if (count >= lim.maxBucketsPerUser) {
+    const message = `This account already has ${count} bucket${count > 1 ? 's' : ''} (limit ${lim.maxBucketsPerUser}).`
     throw createError({ statusCode: 409, statusMessage: message, data: { errors: { name: message } } })
   }
 
