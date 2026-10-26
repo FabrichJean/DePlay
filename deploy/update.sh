@@ -52,7 +52,10 @@ echo "version : $(git log -1 --oneline)"
 echo "==> droits"
 chown -R deplay:deplay "$APP"
 chown -R root:root "$APP/deploy" "$APP/config"
-chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh" "$APP/deploy/firewall/deplay-egress.sh"
+chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh" "$APP/deploy/firewall/deplay-egress.sh" "$APP/deploy/backup.sh"
+# La base contient des secrets (variables, jetons) : lisible par deplay seulement
+chmod 750 "$APP/prisma"
+chmod 600 "$APP"/prisma/dev.db* 2>/dev/null || true
 
 if [ "$NO_DEP" -eq 1 ]; then
   echo "==> dépendances : ignorées (--no-dep)"
@@ -69,6 +72,14 @@ $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx nuxi buil
 
 echo "==> migrations"
 $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx prisma migrate deploy"
+
+echo "==> variables chiffrées"
+# Chiffre les variables d'environnement encore en clair (sans effet si DEPLAY_SECRETS_KEY n'est pas définie : voir deploy/env.example)
+if grep -q '^DEPLAY_SECRETS_KEY=' "$APP/.env"; then
+  $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH node prisma/encrypt-env.mjs"
+else
+  echo "attention : DEPLAY_SECRETS_KEY manque dans .env, les variables des projets restent en clair" >&2
+fi
 
 echo "==> site public"
 # Landing servie par nginx (deploy/nginx/deplay-landing.conf) : copie des fichiers statiques

@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
   if (!isRuntime(runtime)) errors.runtime = 'Choose a supported runtime.'
   const startCommand = body.startCommand?.trim() ?? ''
   if (!startCommand) errors.startCommand = 'Enter the command that starts the service.'
-  const envVariables = body.copyEnv ? normalizeEnvVariables(JSON.parse(source.envVars || '[]')) : []
+  const envVariables = body.copyEnv ? normalizeEnvVariables(readProjectEnv(source.envVars)) : []
   const envError = envVariablesError(envVariables)
   if (envError) errors.env = envError
   if (Object.keys(errors).length) {
@@ -80,7 +80,7 @@ export default defineEventHandler(async (event) => {
       ownerId: userId,
       fileCount: files.length,
       sourceBytes: totalBytes,
-      envVars: JSON.stringify(envVariables),
+      envVars: sealProjectEnv(envVariables),
       status: 'building',
     },
   }).catch((error) => {
