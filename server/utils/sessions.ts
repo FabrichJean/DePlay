@@ -171,4 +171,6 @@ export async function pruneSessions(): Promise<void> {
   const year = new Date(Date.now() - 365 * 24 * 60 * 60_000)
   const stale = new Date(Date.now() - 90 * 24 * 60 * 60_000)
   await prisma.authSession.deleteMany({ where: { OR: [{ endedAt: { lt: year } }, { status: 'active', lastSeenAt: { lt: stale } }] } })
+  // Le journal brut des annonces (affichages, fermetures, clics) suit la même durée ; le résumé par compte reste avec l'annonce
+  await prisma.announcementEvent.deleteMany({ where: { at: { lt: year } } })
 }

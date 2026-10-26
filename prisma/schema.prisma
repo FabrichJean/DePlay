@@ -403,3 +403,80 @@ model AuthSession {
   @@index([startedAt])
   @@index([endedAt])
 }
+
+// Annonces de l'administration affichées en fenêtre aux utilisateurs connectés (texte, lien, plusieurs images / vidéos / GIF)
+model Announcement {
+  id          String    @id @default(cuid())
+  title       String
+  body        String    @default("")
+  linkUrl     String    @default("")
+  linkLabel   String    @default("")
+  newTab      Boolean   @default(false)
+  /// « draft », « published » ou « ended » (retirée par l'administration ; l'historique reste)
+  status      String    @default("draft")
+  publishedAt DateTime?
+  /// Fenêtre d'affichage facultative : l'annonce n'est montrée qu'entre ces deux dates
+  startsAt    DateTime?
+  endsAt      DateTime?
+  createdBy   String    @default("")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([status])
+}
+
+model AnnouncementMedia {
+  id             String   @id @default(cuid())
+  announcementId String
+  /// Ordre d'affichage dans la fenêtre (0 en premier)
+  position       Int      @default(0)
+  /// « image » (GIF compris) ou « video »
+  kind           String
+  mime           String
+  /// Nom du fichier sur le disque (storage/announcements/<id>/<fichier>)
+  file           String
+  bytes          Int
+  /// Nom d'origine, nettoyé, pour l'administration
+  name           String   @default("")
+  /// Description lue par les lecteurs d'écran
+  alt            String   @default("")
+  createdAt      DateTime @default(now())
+
+  @@index([announcementId, position])
+}
+
+// Résumé par compte : quand il a vu l'annonce, combien de fois, et ce qu'il en a fait
+model AnnouncementView {
+  id             String    @id @default(cuid())
+  announcementId String
+  userId         String
+  firstViewedAt  DateTime
+  lastViewedAt   DateTime
+  views          Int       @default(1)
+  closedAt       DateTime?
+  clickedAt      DateTime?
+  /// Comment la fenêtre a été fermée : button, escape ou backdrop
+  closeVia       String    @default("")
+  /// Délai entre l'affichage et la première action, en millisecondes
+  actionMs       Int?
+  /// Nombre de diapositives vues (le plus grand nombre atteint)
+  slidesSeen     Int       @default(0)
+
+  @@unique([announcementId, userId])
+  @@index([announcementId, firstViewedAt])
+}
+
+// Journal brut : une ligne par affichage, fermeture ou clic
+model AnnouncementEvent {
+  id             String   @id @default(cuid())
+  announcementId String
+  userId         String
+  /// « viewed », « closed » ou « clicked »
+  event          String
+  detail         String   @default("")
+  ms             Int?
+  at             DateTime @default(now())
+
+  @@index([announcementId, at])
+  @@index([at])
+}
