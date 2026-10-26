@@ -46,6 +46,8 @@ const footerLinks = [
   { label: 'Docs', to: `${siteBase}/docs` },
   { label: 'Runtimes', to: `${siteBase}/runtimes` },
   { label: 'CLI', to: `${siteBase}/docs#cli` },
+  { label: 'Terms', to: `${siteBase}/terms` },
+  { label: 'Privacy', to: `${siteBase}/privacy` },
 ]
 
 // Stockage du compte (déjà chargé par la page, partagé par la clé « projects »)
@@ -449,7 +451,8 @@ async function signOut() {
 
 .foot-links {
   display: flex;
-  gap: 14px;
+  flex-wrap: wrap;
+  gap: 4px 14px;
   padding: 0 4px 8px;
   font-size: 12px;
   color: var(--subtle);
