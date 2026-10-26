@@ -15,7 +15,7 @@ ffmpeg -loglevel error -stats -y \
 [1:a]aresample=44100,pan=stereo|c0=c0|c1=c0,asplit=2[voice][key];\
 [2:a]volume=0.55[bed];\
 [bed][key]sidechaincompress=threshold=0.012:ratio=10:attack=15:release=400:makeup=1[ducked];\
-[ducked][voice]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-15:TP=-2:LRA=9,alimiter=limit=0.79[a]" \
+[ducked][voice]amix=inputs=2:duration=longest:normalize=0,loudnorm=I=-15:TP=-2:LRA=9,alimiter=limit=0.79:level=disabled[a]" \
   -map "[v]" -map "[a]" -t "$total" \
   -c:v libx264 -preset slow -crf 18 -movflags +faststart -c:a aac -b:a 192k \
   "out/deplay-short-$lang.mp4"
