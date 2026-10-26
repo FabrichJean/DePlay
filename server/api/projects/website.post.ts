@@ -48,6 +48,8 @@ async function parseRequest(event: Parameters<typeof readBody>[0]): Promise<Pars
 
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  const lim = await limitsFor(userId)
+  await assertNotPaused('builds')
 
   const { body, files, fileCount, totalBytes } = await parseRequest(event)
   const isUpload = body.source === 'upload'
@@ -61,8 +63,8 @@ export default defineEventHandler(async (event) => {
     if (!isRuntime(body.runtime ?? 'node')) errors.runtime = 'Choose a supported runtime.'
     if (!body.startCommand?.trim()) errors.startCommand = 'Enter the command that starts the service.'
     const services = await prisma.project.count({ where: { ownerId: userId, type: 'webservice' } })
-    if (services >= limits.maxWebServicesPerUser) {
-      const message = `This account already has ${services} web service${services > 1 ? 's' : ''} (limit ${limits.maxWebServicesPerUser}).`
+    if (services >= lim.maxWebServicesPerUser) {
+      const message = `This account already has ${services} web service${services > 1 ? 's' : ''} (limit ${lim.maxWebServicesPerUser}).`
       throw createError({ statusCode: 409, statusMessage: message, data: { errors: { type: message } } })
     }
   }
@@ -87,8 +89,8 @@ export default defineEventHandler(async (event) => {
   // Quota par compte : les fichiers uploadés comptent dès l'envoi
   if (isUpload) {
     const used = await storageUsed(userId)
-    if (used + totalBytes > limits.storageQuotaBytes) {
-      const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(limits.storageQuotaBytes)}.`
+    if (used + totalBytes > lim.storageQuotaBytes) {
+      const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(lim.storageQuotaBytes)}.`
       throw createError({ statusCode: 413, statusMessage: message, data: { errors: { files: message } } })
     }
   }

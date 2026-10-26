@@ -265,24 +265,27 @@ export async function withBucketLock<T>(bucketId: string, work: () => Promise<T>
   }
 }
 
-export async function loadBucket(event: H3Event, userId: string, id: string | undefined): Promise<ProjectRow> {
+export async function loadBucket(event: H3Event, userId: string, id: string | undefined, { allowSuspended = false } = {}): Promise<ProjectRow> {
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project || project.type !== 'bucket') throw createError({ statusCode: 404, statusMessage: 'Bucket not found' })
   assertOwner(project, userId)
+  // Un bucket suspendu par l'administration ne se lit ni ne s'écrit plus (sa fiche reste visible pour expliquer pourquoi)
+  if (!allowSuspended) assertActive(project)
   return project
 }
 
 // Refuse si ajouter ces octets dépasse le quota du compte (le contenu des buckets compte comme les sites)
 export async function assertQuota(project: ProjectRow, extraBytes: number, extraFiles = 0): Promise<void> {
-  if (extraFiles > 0 && project.fileCount + extraFiles > limits.maxBucketFiles) {
-    throw createError({ statusCode: 413, statusMessage: `A bucket holds ${limits.maxBucketFiles} files at most.`, data: { code: 'too-many-files' } })
+  const lim = await limitsFor(project.ownerId)
+  if (extraFiles > 0 && project.fileCount + extraFiles > lim.maxBucketFiles) {
+    throw createError({ statusCode: 413, statusMessage: `A bucket holds ${lim.maxBucketFiles} files at most.`, data: { code: 'too-many-files' } })
   }
   if (extraBytes <= 0) return
   const used = await storageUsed(project.ownerId, project.id)
-  if (used + project.sourceBytes + extraBytes > limits.storageQuotaBytes) {
+  if (used + project.sourceBytes + extraBytes > lim.storageQuotaBytes) {
     throw createError({
       statusCode: 413,
-      statusMessage: `Storage limit reached: ${formatMegabytes(used + project.sourceBytes)} used of ${formatMegabytes(limits.storageQuotaBytes)}.`,
+      statusMessage: `Storage limit reached: ${formatMegabytes(used + project.sourceBytes)} used of ${formatMegabytes(lim.storageQuotaBytes)}.`,
       data: { code: 'quota' },
     })
   }

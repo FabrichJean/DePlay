@@ -2,6 +2,9 @@
 // puis crée un déploiement en attente, que le worker traite comme un redeploy.
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
+  const lim = await limitsFor(userId)
+  await assertNotPaused('uploads')
+  await assertNotPaused('builds')
 
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
@@ -9,6 +12,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
   assertOwner(project, userId)
+  assertActive(project)
 
   if (project.source !== 'upload' || project.type !== 'website') {
     throw createError({ statusCode: 400, statusMessage: 'Only uploaded websites can receive new files' })
@@ -32,8 +36,8 @@ export default defineEventHandler(async (event) => {
 
   // Quota : l'ancienne version de ce projet est remplacée, elle ne compte donc pas
   const used = (await storageUsed(userId, project.id)) + project.outputBytes
-  if (used + totalBytes > limits.storageQuotaBytes) {
-    const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(limits.storageQuotaBytes)}.`
+  if (used + totalBytes > lim.storageQuotaBytes) {
+    const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(lim.storageQuotaBytes)}.`
     throw createError({ statusCode: 413, statusMessage: message })
   }
 
