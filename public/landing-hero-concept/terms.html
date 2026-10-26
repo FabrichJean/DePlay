@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms of Service — Deplay</title>
+<meta name="description" content="The rules for using Deplay.">
+<script>try{var t=localStorage.getItem('deplay-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="stylesheet" href="site.css">
+<style>
+  .legal{display:grid;grid-template-columns:200px 1fr;gap:56px;padding:40px 0 100px}
+  .legal-nav{position:sticky;top:90px;align-self:start;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+  .legal-nav a{font-size:13px;color:var(--muted);padding:7px 0}
+  .legal-nav a:hover,.legal-nav a.is-active{color:var(--text)}
+  .legal h1{font-size:34px;font-weight:800;letter-spacing:-0.02em;margin:0 0 6px}
+  .legal .upd{font-size:12.5px;color:var(--subtle);margin:0 0 26px}
+  .legal .lede{font-size:15px;color:var(--soft);max-width:640px;margin:0 0 6px}
+  .legal h2{font-size:18px;font-weight:700;margin:34px 0 10px;scroll-margin-top:84px}
+  .legal p,.legal li{font-size:14px;line-height:1.75;color:var(--muted);max-width:660px}
+  .legal p{margin:0 0 12px}
+  .legal ul{margin:0 0 12px;padding-left:20px;display:flex;flex-direction:column;gap:7px}
+  .legal strong{color:var(--text);font-weight:600}
+  .legal a{color:var(--accent-light);text-decoration:underline;text-decoration-color:var(--border-strong);text-underline-offset:3px}
+  .legal a:hover{text-decoration-color:var(--accent-light)}
+  .legal .legal-nav a{color:var(--muted);text-decoration:none}
+  .legal .legal-nav a:hover,.legal .legal-nav a.is-active{color:var(--text)}
+  .legal [hidden]{display:none}
+  @media (max-width:720px){ .legal{grid-template-columns:1fr;gap:24px} .legal-nav{position:static;flex-direction:row;flex-wrap:wrap;gap:16px} }
+</style>
+</head>
+<body data-title-key="legal.terms.title">
+<div class="wrap">
+  <header>
+    <a href="/" class="brand" aria-label="Deplay — home">
+      <svg width="24" height="24" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dpl" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl)"/></svg>
+      Deplay
+    </a>
+    <nav>
+      <div class="nav-links">
+        <a href="/runtimes" data-i18n="nav.runtimes">Runtimes</a>
+        <a href="/#cli" data-i18n="nav.cli">Command line</a>
+        <a href="/docs" data-i18n="nav.docs">Docs</a>
+      </div>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle theme">
+        <svg class="i-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="i-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+      <div class="lang-switch" id="langSwitch">
+        <button type="button" class="lang-current" id="langToggle" aria-haspopup="listbox" aria-expanded="false">
+          <span class="flag" id="langFlag">🇬🇧</span>
+          <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <ul class="lang-menu" role="listbox">
+          <li><button type="button" class="lang-btn is-active" data-lang="en" role="option"><span class="flag">🇬🇧</span> English</button></li>
+          <li><button type="button" class="lang-btn" data-lang="fr" role="option"><span class="flag">🇫🇷</span> Français</button></li>
+        </ul>
+      </div>
+      <a href="https://ondeplay.fabrich.site/sign-in" data-app="/sign-in" class="nav-cta" data-i18n="nav.cta">Open Deplay</a>
+    </nav>
+  </header>
+
+
+  <main>
+    <div class="legal">
+      <nav class="legal-nav" aria-label="Legal"><a href="/terms" class="is-active" data-i18n="legal.nav.terms">Terms of Service</a><a href="/privacy" data-i18n="legal.nav.privacy">Privacy Policy</a><a href="/acceptable-use" data-i18n="legal.nav.acceptable-use">Acceptable Use & Abuse Reporting</a></nav>
+      <div>
+<article data-lang-only="en">
+<h1>Terms of Service</h1>
+<p class="upd">Last updated: October 26, 2026</p>
+<p class="lede">The rules for using Deplay.</p>
+<h2 id="en-1-who-we-are-and-what-deplay-is">1. Who we are and what Deplay is</h2>
+<p>Deplay (“the service”) is a small hosting platform operated by Fabrich (“we”, “us”). It builds and publishes static websites and web services (Node.js or Python) from a GitHub repository or uploaded files, and offers a shell, file storage (“buckets”), scheduled tasks, custom domains and a command-line tool. You can reach us at <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>.</p>
+<p>Deplay is run by one person for personal use and a few independent developers. It is provided as it is, without a service-level agreement. By creating an account or using the service you accept these terms, the <a href="/privacy">Privacy Policy</a> and the <a href="/acceptable-use">Acceptable Use Policy</a>.</p>
+<h2 id="en-2-your-account">2. Your account</h2>
+<p>You need an account to use the platform. Sign-in is handled by our authentication provider (Clerk), with an e-mail address or a GitHub account. You must be at least 16 years old, give accurate information and keep your sign-in methods and command-line tokens secret. You are responsible for everything done with your account and tokens. Tell us at once if you think they were stolen.</p>
+<p>You may not share an account between several people in a way that hides who is responsible, and you may not create accounts to get around a suspension or a limit.</p>
+<h2 id="en-3-your-content">3. Your content</h2>
+<p>You keep all rights to what you upload, push or run on Deplay (“your content”): source code, files, websites, services, data in buckets and shells. You give us only the licence needed to run the service for you: to store, copy, build, run, back up and serve your content, and to show it publicly when you publish it.</p>
+<p>You are responsible for your content and for what your sites and services do. You promise that you have the rights to publish it, and that it does not break the law, the rights of others or the <a href="/acceptable-use">Acceptable Use Policy</a>. Published sites and services are public by design: anyone can see what you serve.</p>
+<h2 id="en-4-limits-and-fair-use">4. Limits and fair use</h2>
+<p>Each account has limits (storage, number of web services, shells and buckets, concurrent builds, memory and CPU per service, scheduled tasks, custom domains). They are shown in the site and in Settings. We may change limits, and we may apply stricter limits to one account when needed to protect the platform or other users.</p>
+<p>Builds, services, shells and scheduled tasks run in isolated containers with fixed resources. Do not use them for purposes unrelated to your projects (for example cryptocurrency mining, large file sharing, open proxies or relays), and do not try to get around the limits or the isolation.</p>
+<h2 id="en-5-running-code-and-sensitive-data">5. Running code and sensitive data</h2>
+<p>Deplay runs code you provide. We isolate it (unprivileged containers, read-only system, no network access to the server’s internal services) but no isolation is perfect, and we cannot promise it. Do not store or process highly sensitive data on Deplay, such as payment card numbers, health records or government identifiers, unless you have assessed that this fits your own legal obligations.</p>
+<p>Environment variables are encrypted at rest. They are still available to your code, to the builds and shells you start, and to you. Keep secrets out of your repositories.</p>
+<h2 id="en-6-availability-and-backups">6. Availability and backups</h2>
+<p>We do our best to keep the service running, but we do not guarantee that it will always be available, error-free or that it will keep your data. We may pause or restrict parts of the platform for maintenance or protection. A nightly backup is kept for 14 days on the same server; it is a safety net for us, not a service we promise to you. Keep your own copies of everything that matters.</p>
+<h2 id="en-7-custom-domains-notifications-scheduled-tasks-and-automatic-deployment">7. Custom domains, notifications, scheduled tasks and automatic deployment</h2>
+<p>A custom domain must be yours (or you must have the right to use it). You prove it with a DNS record. Certificates are issued by Let’s Encrypt for the domain you add; certificate issuance is public (see the Privacy Policy). You are responsible for your DNS settings and for removing records you no longer need.</p>
+<p>Notifications by e-mail or webhook are provided as a convenience; they can be delayed or fail, so do not rely on them as your only monitoring. A webhook address you give us receives the messages you choose. Scheduled tasks call a path of your own web service; you are responsible for what that path does. Automatic deployment is off until you turn it on, and works only if you add the webhook in your GitHub repository yourself.</p>
+<h2 id="en-8-suspension-and-termination">8. Suspension and termination</h2>
+<p>You can delete your projects at any time, and delete your account (see the Privacy Policy). We may remove content, suspend a project or an account, or end access if you break these terms or the Acceptable Use Policy, if we receive a valid report or legal request, if your use puts the platform or others at risk, or if it is needed to protect the service. When we can, we tell you why and give you a chance to fix the problem; when there is a security or legal emergency we act first and explain afterwards.</p>
+<p>We may stop the service, or part of it, with reasonable notice when we can.</p>
+<h2 id="en-9-free-service-and-changes">9. Free service and changes</h2>
+<p>The service is currently free. We may introduce paid plans or change limits. If we do, we will tell you in advance, and you will be able to export or delete your data first.</p>
+<h2 id="en-10-liability">10. Liability</h2>
+<p>To the extent allowed by law, the service is provided “as is” and “as available”, and we are not liable for indirect or consequential loss, loss of data, loss of profit or loss of business caused by using or not being able to use the service. Our total liability for any claim is limited to the amount you paid us in the twelve months before it, which today is zero. Nothing in these terms excludes liability that cannot be excluded by law, nor takes away the rights that mandatory consumer protection laws give you where you live.</p>
+<p>You agree to be responsible for claims caused by your content or by your use of the service in breach of these terms, to the extent allowed by law.</p>
+<h2 id="en-11-changes-to-these-terms">11. Changes to these terms</h2>
+<p>We may update these terms. The date at the top shows the latest version. For important changes we will announce them on the platform. If you keep using the service after a change, you accept the new version; if you do not accept it, delete your projects and stop using the service.</p>
+<h2 id="en-12-law-and-contact">12. Law and contact</h2>
+<p>These terms are governed by the law that applies where the operator is established, without removing the mandatory consumer protection rules of the country where you live. Before any court action, please write to us at <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>: most problems can be solved by talking.</p>
+</article>
+<article data-lang-only="fr" hidden>
+<h1>Conditions d’utilisation</h1>
+<p class="upd">Dernière mise à jour : 26 octobre 2026</p>
+<p class="lede">Les règles d’utilisation de Deplay.</p>
+<h2 id="fr-1-qui-nous-sommes-et-ce-qu-est-deplay">1. Qui nous sommes et ce qu’est Deplay</h2>
+<p>Deplay (« le service ») est une petite plateforme d’hébergement exploitée par Fabrich (« nous »). Elle construit et publie des sites statiques et des services web (Node.js ou Python) à partir d’un dépôt GitHub ou de fichiers envoyés, et propose un shell, du stockage de fichiers (« buckets »), des tâches planifiées, des domaines personnalisés et un outil en ligne de commande. Vous pouvez nous écrire à <a href="mailto:contact@fabrich.site">contact@fabrich.site</a>.</p>
+<p>Deplay est géré par une seule personne, pour un usage personnel et quelques développeurs indépendants. Le service est fourni tel quel, sans engagement de niveau de service. En créant un compte ou en utilisant le service, vous acceptez ces conditions, la <a href="/privacy">politique de confidentialité</a> et la <a href="/acceptable-use">politique d’usage acceptable</a>.</p>
+<h2 id="fr-2-votre-compte">2. Votre compte</h2>
+<p>Un compte est nécessaire pour utiliser la plateforme. La connexion est gérée par notre prestataire d’authentification (Clerk), avec une adresse e-mail ou un compte GitHub. Vous devez avoir au moins 16 ans, donner des informations exactes et garder secrets vos moyens de connexion et vos jetons de ligne de commande. Vous êtes responsable de tout ce qui est fait avec votre compte et vos jetons. Prévenez-nous aussitôt si vous pensez qu’ils ont été volés.</p>
+<p>Vous ne pouvez pas partager un compte entre plusieurs personnes d’une façon qui cache qui est responsable, ni créer des comptes pour contourner une suspension ou une limite.</p>
+<h2 id="fr-3-votre-contenu">3. Votre contenu</h2>
+<p>Vous gardez tous vos droits sur ce que vous envoyez, poussez ou exécutez sur Deplay (« votre contenu ») : code source, fichiers, sites, services, données des buckets et des shells. Vous nous accordez seulement la licence nécessaire pour faire fonctionner le service pour vous : stocker, copier, construire, exécuter, sauvegarder et servir votre contenu, et l’afficher publiquement quand vous le publiez.</p>
+<p>Vous êtes responsable de votre contenu et de ce que font vos sites et services. Vous garantissez avoir le droit de le publier et qu’il ne viole ni la loi, ni les droits d’autrui, ni la <a href="/acceptable-use">politique d’usage acceptable</a>. Les sites et services publiés sont publics par nature : chacun peut voir ce que vous servez.</p>
+<h2 id="fr-4-limites-et-usage-raisonnable">4. Limites et usage raisonnable</h2>
+<p>Chaque compte a des limites (stockage, nombre de services web, de shells et de buckets, builds simultanés, mémoire et processeur par service, tâches planifiées, domaines personnalisés). Elles sont indiquées sur le site et dans les Réglages. Nous pouvons les modifier, et appliquer des limites plus strictes à un compte lorsque c’est nécessaire pour protéger la plateforme ou les autres utilisateurs.</p>
+<p>Les builds, services, shells et tâches planifiées tournent dans des conteneurs isolés, avec des ressources fixes. Ne les utilisez pas pour autre chose que vos projets (par exemple minage de cryptomonnaie, partage massif de fichiers, proxys ou relais ouverts) et n’essayez pas de contourner les limites ni l’isolation.</p>
+<h2 id="fr-5-ex-cution-de-code-et-donn-es-sensibles">5. Exécution de code et données sensibles</h2>
+<p>Deplay exécute du code que vous fournissez. Nous l’isolons (conteneurs sans privilèges, système en lecture seule, pas d’accès réseau aux services internes du serveur), mais aucune isolation n’est parfaite et nous ne pouvons pas la garantir. Ne stockez pas et ne traitez pas de données très sensibles sur Deplay, comme des numéros de carte bancaire, des dossiers médicaux ou des pièces d’identité, sauf si vous avez vérifié que cela convient à vos propres obligations légales.</p>
+<p>Les variables d’environnement sont chiffrées au repos. Elles restent accessibles à votre code, aux builds et shells que vous lancez, et à vous. Ne mettez pas de secrets dans vos dépôts.</p>
+<h2 id="fr-6-disponibilit-et-sauvegardes">6. Disponibilité et sauvegardes</h2>
+<p>Nous faisons de notre mieux pour que le service fonctionne, mais nous ne garantissons ni qu’il soit toujours disponible, ni qu’il soit sans erreur, ni qu’il conserve vos données. Nous pouvons suspendre ou restreindre une partie de la plateforme pour la maintenance ou la protection. Une sauvegarde est faite chaque nuit et gardée 14 jours sur le même serveur : c’est un filet de sécurité pour nous, pas un service que nous vous promettons. Gardez vos propres copies de tout ce qui compte.</p>
+<h2 id="fr-7-domaines-personnalis-s-notifications-t-ches-planifi-es-et-d-ploiement-automatique">7. Domaines personnalisés, notifications, tâches planifiées et déploiement automatique</h2>
+<p>Un domaine personnalisé doit être le vôtre (ou vous devez avoir le droit de l’utiliser). Vous le prouvez par un enregistrement DNS. Les certificats sont émis par Let’s Encrypt pour le domaine que vous ajoutez ; l’émission d’un certificat est publique (voir la politique de confidentialité). Vous êtes responsable de vos réglages DNS et de retirer les enregistrements dont vous n’avez plus besoin.</p>
+<p>Les notifications par e-mail ou webhook sont une commodité : elles peuvent arriver en retard ou échouer, ne les utilisez pas comme seule surveillance. Une adresse de webhook que vous nous donnez reçoit les messages que vous choisissez. Une tâche planifiée appelle un chemin de votre propre service web ; vous êtes responsable de ce que fait ce chemin. Le déploiement automatique est désactivé tant que vous ne l’activez pas, et ne fonctionne que si vous ajoutez vous-même le webhook dans votre dépôt GitHub.</p>
+<h2 id="fr-8-suspension-et-fin-de-l-acc-s">8. Suspension et fin de l’accès</h2>
+<p>Vous pouvez supprimer vos projets à tout moment, et supprimer votre compte (voir la politique de confidentialité). Nous pouvons retirer du contenu, suspendre un projet ou un compte, ou mettre fin à l’accès si vous ne respectez pas ces conditions ou la politique d’usage acceptable, si nous recevons un signalement valable ou une demande légale, si votre usage met la plateforme ou des tiers en danger, ou si c’est nécessaire pour protéger le service. Quand c’est possible, nous vous disons pourquoi et vous laissons corriger ; en cas d’urgence de sécurité ou juridique, nous agissons d’abord et nous expliquons ensuite.</p>
+<p>Nous pouvons arrêter le service, ou une partie, avec un préavis raisonnable quand c’est possible.</p>
+<h2 id="fr-9-service-gratuit-et-changements">9. Service gratuit et changements</h2>
+<p>Le service est actuellement gratuit. Nous pourrons introduire des offres payantes ou changer les limites. Si c’est le cas, nous vous préviendrons à l’avance, et vous pourrez d’abord exporter ou supprimer vos données.</p>
+<h2 id="fr-10-responsabilit">10. Responsabilité</h2>
+<p>Dans la mesure permise par la loi, le service est fourni « tel quel » et « selon disponibilité », et nous ne sommes pas responsables des pertes indirectes, de la perte de données, de bénéfices ou d’activité causées par l’usage ou l’impossibilité d’utiliser le service. Notre responsabilité totale pour une réclamation est limitée au montant que vous nous avez payé dans les douze mois qui précèdent, soit aujourd’hui zéro. Rien dans ces conditions n’exclut une responsabilité qui ne peut pas être exclue par la loi, ni ne retire les droits que les lois impératives de protection des consommateurs vous donnent là où vous vivez.</p>
+<p>Vous acceptez d’être responsable des réclamations causées par votre contenu ou par un usage du service contraire à ces conditions, dans la mesure permise par la loi.</p>
+<h2 id="fr-11-modification-des-conditions">11. Modification des conditions</h2>
+<p>Nous pouvons mettre à jour ces conditions. La date en haut indique la dernière version. Pour les changements importants, nous les annoncerons sur la plateforme. Si vous continuez à utiliser le service après un changement, vous acceptez la nouvelle version ; sinon, supprimez vos projets et cessez d’utiliser le service.</p>
+<h2 id="fr-12-droit-applicable-et-contact">12. Droit applicable et contact</h2>
+<p>Ces conditions sont régies par le droit applicable là où l’exploitant est établi, sans retirer les règles impératives de protection des consommateurs du pays où vous vivez. Avant toute action en justice, écrivez-nous à <a href="mailto:contact@fabrich.site">contact@fabrich.site</a> : la plupart des problèmes se règlent en discutant.</p>
+</article>
+      </div>
+    </div>
+  </main>
+</div>
+
+  <footer>
+    <span>© 2026 Deplay — fabrich.site</span>
+    <span class="flinks"><a href="/" data-i18n="footer.home">Home</a><a href="/terms" data-i18n="footer.terms">Terms</a><a href="/privacy" data-i18n="footer.privacy">Privacy</a><a href="/acceptable-use" data-i18n="footer.aup">Acceptable use</a></span>
+  </footer>
+  <script src="lang.js"></script>
+</body>
+</html>
