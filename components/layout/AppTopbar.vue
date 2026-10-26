@@ -41,12 +41,15 @@ onMounted(() => document.addEventListener('click', closeMenu))
 onBeforeUnmount(() => document.removeEventListener('click', closeMenu))
 watch(() => route.fullPath, () => { menuOpen.value = false })
 
+// Feuille « nouveau projet » de MobileNav
+const mobileSheet = useState<string | null>('mobile-sheet', () => null)
+
 const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 </script>
 
 <template>
   <header class="topbar">
-    <button type="button" class="icon-btn" aria-label="Toggle sidebar" @click="toggle">
+    <button type="button" class="icon-btn toggle" aria-label="Toggle sidebar" @click="toggle">
       <AppIcon name="sidebar" :size="16" />
     </button>
 
@@ -60,7 +63,8 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 
     <div class="actions">
       <button type="button" class="icon-btn" aria-label="Search" @click="openPalette"><AppIcon name="search" :size="15" /></button>
-      <NuxtLink :to="docsUrl" external class="icon-btn" aria-label="Documentation"><AppIcon name="book" :size="15" /></NuxtLink>
+      <button type="button" class="icon-btn add" aria-label="New project" @click="mobileSheet = 'new'"><AppIcon name="plus" :size="16" /></button>
+      <NuxtLink :to="docsUrl" external class="icon-btn docs" aria-label="Documentation"><AppIcon name="book" :size="15" /></NuxtLink>
       <div ref="menuRoot" class="newwrap" @keydown.esc="menuOpen = false">
         <button type="button" class="btn btn-primary new" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <AppIcon name="plus" :size="14" />
@@ -193,8 +197,58 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
   color: var(--muted);
 }
 
-@media (max-width: 720px) {
-  .new {
+@media (max-width: 900px) {
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    gap: 10px;
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    background: rgba(8, 8, 10, 0.88);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+  }
+
+  .toggle,
+  .docs,
+  .new,
+  .crumb-home,
+  .sep,
+  .crumbs span:not(.last) {
+    display: none;
+  }
+
+  /* Le fil d'Ariane devient le titre de la page */
+  .crumbs {
+    flex: 1;
+    min-width: 0;
+    height: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .crumbs .last {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+  }
+
+  .actions {
+    gap: 6px;
+  }
+
+  .add {
+    background: var(--primary);
+    border-color: transparent;
+    color: #fff;
+  }
+}
+
+@media (min-width: 901px) {
+  .add {
     display: none;
   }
 }
