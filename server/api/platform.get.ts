@@ -1,3 +1,5 @@
+import { mailConfigured } from '../../worker/notify.mjs'
+
 // État de la plateforme vu par l'utilisateur connecté : annonce de l'administration, pauses en cours, suspension de son compte.
 // Seule route d'API qui répond aussi à un compte suspendu (pour lui expliquer pourquoi il est bloqué).
 export default defineEventHandler(async (event) => {
@@ -21,6 +23,8 @@ export default defineEventHandler(async (event) => {
     },
     suspended: suspension ? { reason: suspension.reason } : null,
     admin,
+    // L'envoi d'e-mails dépend de la configuration SMTP du serveur ; le webhook est toujours disponible
+    notifications: { email: mailConfigured() },
     // Limites de ce compte (celles de config/limits.json, sauf décision de l'administration)
     limits: {
       storageQuotaBytes: effective.storageQuotaBytes,
