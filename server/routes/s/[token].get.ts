@@ -29,6 +29,8 @@ export default defineEventHandler(async (event) => {
   }
   const project = await prisma.project.findUnique({ where: { id: share.projectId } })
   if (!project || project.type !== 'bucket') throw notFound()
+  // Un bucket suspendu par l'administration ne sert plus ses liens publics
+  if (project.status === 'suspended' && project.suspendedAt) throw notFound()
 
   const segments = parsePath(share.path, { allowEmpty: false })
   const info = await entryStat(project.id, segments)

@@ -545,6 +545,8 @@ function probePort(hostPort) {
 
 // Crée un lien pour un port de la session : renvoie { link } ou { error }
 async function createPreviewLink(session, port, ip, { warning = true, name = '', ttlMinutes = null } = {}) {
+  const account = await prisma.account.findUnique({ where: { userId: session.ownerId }, select: { linksDisabled: true } }).catch(() => null)
+  if (account?.linksDisabled) return { error: 'Public links are turned off for this account.' }
   if (!warning && !ALLOW_NO_WARNING) return { error: 'Links without the warning page are turned off on this server.' }
   if (!PREVIEW_PORTS.includes(port)) return { error: `Port ${port} cannot be shared. Available: ${PREVIEW_PORTS.join(', ')}.` }
   if (preview.list(session).length >= MAX_LINKS_PER_SESSION) return { error: `At most ${MAX_LINKS_PER_SESSION} public links per session. Stop one first.` }
@@ -630,7 +632,7 @@ function ipOf(req) {
 
 function stateOf(ip) {
   let state = ipState.get(ip)
-  if (!state) { state = { hits: [], open: 0, failures: [], bannedUntil: 0 }; ipState.set(ip, state) }
+  if (!state) { state = { hits: [], open: 0, failures: [], bannedUntil: 0, manual: false }; ipState.set(ip, state) }
   return state
 }
 
@@ -824,10 +826,112 @@ async function sweepTickets() {
 }
 setInterval(sweepTickets, 5 * 60_000).unref()
 
+
+// ───────────── administration ─────────────
+// L'application n'appelle pas ce serveur : elle écrit des ordres en base (kill-session, stop-link, ban-ip…) que l'on lit toutes les 2 secondes,
+// et lit l'état publié ici toutes les 5 secondes (RuntimeSnapshot « shell »).
+const startedAt = new Date().toISOString()
+
+async function publishSnapshot() {
+  const now = Date.now()
+  const data = JSON.stringify({
+    startedAt,
+    maxSessions: MAX_SESSIONS,
+    starting: starting.size,
+    sessions: [...sessions.values()].map((session) => ({
+      projectId: session.project.id,
+      projectName: session.project.name,
+      ownerId: session.ownerId,
+      container: session.name,
+      startedAt: new Date(session.started).toISOString(),
+      lastInputAt: new Date(session.lastInput).toISOString(),
+      tabs: session.tabs.size,
+      links: preview.list(session).map((link) => ({ slug: link.slug, port: link.port, url: preview.publicView(link).url, expiresAt: link.expiresAt ? new Date(link.expiresAt).toISOString() : null, warning: link.warning, requests: link.hits.filter((time) => now - time < 10_000).length })),
+    })),
+    bannedIps: [...ipState].filter(([, state]) => state.bannedUntil > now).map(([ip, state]) => ({ ip, until: new Date(state.bannedUntil).toISOString(), manual: Boolean(state.manual) })),
+    openByIp: [...ipState].filter(([, state]) => state.open > 0).map(([ip, state]) => ({ ip, open: state.open })),
+  })
+  await prisma.runtimeSnapshot.upsert({ where: { key: 'shell' }, create: { key: 'shell', data }, update: { data, updatedAt: new Date() } })
+}
+
+async function processCommands() {
+  const commands = await prisma.controlCommand.findMany({ where: { target: 'shell', doneAt: null }, orderBy: { createdAt: 'asc' }, take: 20 })
+  for (const command of commands) {
+    let ok = false
+    let result = ''
+    try {
+      const args = JSON.parse(command.args || '{}')
+      if (command.action === 'kill-session') {
+        const session = sessions.get(String(args.projectId ?? ''))
+        if (session) {
+          log(`audit: session closed by the administration project=${session.project.name} owner=${session.ownerId} by=${command.requestedBy}`)
+          endSession(session, 'Closed by the platform administration.')
+          ok = true
+          result = 'session closed'
+        } else {
+          result = 'No shell is open on this project.'
+        }
+      } else if (command.action === 'kill-owner') {
+        const projectId = sessionByOwner.get(String(args.ownerId ?? ''))
+        const session = projectId ? sessions.get(projectId) : null
+        if (session) endSession(session, 'Closed by the platform administration.')
+        ok = true
+        result = session ? 'session closed' : 'no open session'
+      } else if (command.action === 'stop-link') {
+        const slug = String(args.slug ?? '')
+        const link = preview.links.get(slug)
+        if (link) {
+          preview.remove(slug)
+          broadcastLinks(link.session)
+          log(`audit: link closed by the administration slug=${slug} owner=${link.session.ownerId} by=${command.requestedBy}`)
+          ok = true
+          result = 'link closed'
+        } else {
+          result = 'This link is not active.'
+        }
+      } else if (command.action === 'ban-ip') {
+        const ip = String(args.ip ?? '')
+        const minutes = Math.max(1, Math.min(Number(args.minutes) || 60, 7 * 24 * 60))
+        const state = stateOf(ip)
+        state.bannedUntil = Date.now() + minutes * 60_000
+        state.manual = true
+        log(`audit: ${ip} blocked for ${minutes} min by the administration by=${command.requestedBy}`)
+        ok = true
+        result = `blocked for ${minutes} minutes`
+      } else if (command.action === 'unban-ip') {
+        const state = ipState.get(String(args.ip ?? ''))
+        if (state && state.bannedUntil > Date.now()) {
+          state.bannedUntil = 0
+          state.manual = false
+          state.failures = []
+          ok = true
+          result = 'unblocked'
+        } else {
+          result = 'This address is not blocked.'
+        }
+      } else {
+        result = `unknown command "${command.action}"`
+      }
+    } catch (error) {
+      result = error.message
+    }
+    await prisma.controlCommand.update({ where: { id: command.id }, data: { doneAt: new Date(), ok, result: result.slice(0, 300) } }).catch(() => {})
+  }
+}
+
+let busy = false
+setInterval(async () => {
+  if (busy) return
+  busy = true
+  try { await processCommands() } catch (error) { log(`commands failed: ${error.message}`) } finally { busy = false }
+}, 2000).unref()
+setInterval(() => { publishSnapshot().catch((error) => log(`snapshot failed: ${error.message}`)) }, 5000).unref()
+
 await mkdir(HOMES_DIR, { recursive: true })
 await sweepTickets()
 await cleanupLeftovers()
 preview.server.listen(PREVIEW_HTTP_PORT, HOST, () => log(`Preview proxy on ${HOST}:${PREVIEW_HTTP_PORT} · domain: ${PREVIEW_DOMAIN} · ports: ${PREVIEW_PORTS.join(',') || 'none'}`))
+publishSnapshot().catch(() => {})
 server.listen(PORT, HOST, () => {
   log(`Shell server on ${HOST}:${PORT} · isolation: ${ISOLATION} · workspaces: ${WORKSPACES_DIR}`)
   log(`Limits: ${MAX_SESSIONS} sessions, ${SHELL_MEMORY} RAM, ${SHELL_CPUS} CPU, idle ${IDLE_MS / 60000} min, max ${MAX_MS / 60000} min`)
