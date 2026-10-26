@@ -42,7 +42,7 @@
   .shot{padding:9px;border:1px solid var(--border);border-radius:24px;background:var(--panel);box-shadow:0 40px 90px -50px rgba(59,130,246,.45)}
   .shot-in{border:1px solid var(--border-strong);border-radius:16px;background:var(--paper);overflow:hidden}
 
-  .stage{position:relative;aspect-ratio:16/8.6;min-height:420px;background:radial-gradient(120% 90% at 50% 0%,var(--tint-2),transparent 70%),var(--paper);overflow:hidden;cursor:pointer}
+  .stage{position:relative;aspect-ratio:16/8.6;min-height:420px;min-width:0;max-width:100%;background:radial-gradient(120% 90% at 50% 0%,var(--tint-2),transparent 70%),var(--paper);overflow:hidden;cursor:pointer}
   .scene{position:absolute;inset:0;display:grid;place-items:center;padding:96px 34px 52px;opacity:0;transform:scale(.985);transition:opacity .35s ease,transform .35s ease;pointer-events:none}
   .scene.cur{opacity:1;transform:none}
   .fade{opacity:0;transform:translateY(5px);transition:opacity .35s ease,transform .35s ease}
@@ -99,7 +99,7 @@
   .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--border);z-index:9}
   .prog i{display:block;height:100%;width:0;background:var(--accent)}
   .shot-note{font-size:25px}
-  @media (max-width:760px){.pains,.nums{grid-template-columns:1fr}.hub{flex-wrap:wrap}.hub-line{display:none}.stage{min-height:620px}.scene{padding:18px 14px 86px}.a-tabs span{font-size:12px}.b-log{font-size:11px}.c-page{padding:24px 20px}.c-page h4{font-size:24px}}
+  @media (max-width:760px){.pains,.nums{grid-template-columns:1fr}.hub{flex-wrap:wrap}.hub-line{display:none}.stage{aspect-ratio:auto;min-height:620px}.scene{padding:18px 14px 86px}.a-tabs span{font-size:12px}.b-log{font-size:11px}.b-steps{gap:6px;justify-content:space-between;padding:10px;font-size:12px}.b-steps .ln,.b-steps .st em{display:none}.c-page{padding:24px 20px}.c-page h4{font-size:24px}}
   .stage{background:var(--paper);transition:background .6s ease}
   .stage.glow{background:radial-gradient(120% 90% at 50% 0%,var(--tint),transparent 72%),var(--paper)}
   .ttl{position:absolute;top:7%;left:0;right:0;margin:0;padding:0 24px;text-align:center;font-size:clamp(20px,3.1vw,36px);font-weight:600;letter-spacing:-0.04em;line-height:1.15;color:var(--text)}
