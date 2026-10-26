@@ -43,6 +43,10 @@ function formatQuota(bytes: number): string {
             <dt>Email</dt>
             <dd>{{ user?.primaryEmailAddress?.emailAddress || '—' }}</dd>
           </div>
+          <div>
+            <dt>Account ID</dt>
+            <dd class="mono id">{{ user?.id || '—' }}</dd>
+          </div>
         </dl>
       </section>
 
@@ -144,6 +148,11 @@ h1 {
 .facts dd {
   font-size: 14px;
   margin-top: 2px;
+}
+
+.facts dd.id {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
 }
 
 .row {
