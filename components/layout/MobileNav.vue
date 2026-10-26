@@ -48,8 +48,6 @@ const moreItems = computed(() => [
 const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
 const links = [
   { label: 'Docs', to: `${siteBase}/docs` },
-  { label: 'Runtimes', to: `${siteBase}/runtimes` },
-  { label: 'CLI', to: `${siteBase}/docs#cli` },
   { label: 'Terms', to: `${siteBase}/terms` },
   { label: 'Privacy', to: `${siteBase}/privacy` },
 ]

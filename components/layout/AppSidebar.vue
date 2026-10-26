@@ -44,8 +44,6 @@ watch(() => route.path, () => { toggled.value = {} })
 const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
 const footerLinks = [
   { label: 'Docs', to: `${siteBase}/docs` },
-  { label: 'Runtimes', to: `${siteBase}/runtimes` },
-  { label: 'CLI', to: `${siteBase}/docs#cli` },
   { label: 'Terms', to: `${siteBase}/terms` },
   { label: 'Privacy', to: `${siteBase}/privacy` },
 ]
