@@ -36,6 +36,25 @@ async function setAuto(on: boolean) {
   }
 }
 
+// Branche déployée : modifiable (une branche inexistante fait échouer le clone)
+const branchInput = ref('')
+const branchSaved = ref(false)
+watch(() => data.value?.branch, (value) => { branchInput.value = value ?? props.project.branch }, { immediate: true })
+async function saveBranch() {
+  busy.value = true
+  failure.value = ''
+  try {
+    await $fetch(`/api/projects/${props.project.id}/branch`, { method: 'PUT', body: { branch: branchInput.value } })
+    await refresh()
+    branchSaved.value = true
+    setTimeout(() => { branchSaved.value = false }, 2500)
+  } catch (err) {
+    failure.value = (err as { data?: { statusMessage?: string } }).data?.statusMessage || 'Could not change the branch.'
+  } finally {
+    busy.value = false
+  }
+}
+
 async function regenerate() {
   busy.value = true
   failure.value = ''
@@ -74,6 +93,16 @@ const OUTCOMES = { queued: { label: 'Deployed', css: 'on' }, ignored: { label: '
 
     <template v-else>
       <p v-if="failure" class="pp-note bad" role="alert">{{ failure }}</p>
+
+      <form class="branch" @submit.prevent="saveBranch">
+        <label for="git-branch">Branch to deploy</label>
+        <div class="branch-row">
+          <input id="git-branch" v-model="branchInput" class="pp-input mono" maxlength="100" autocomplete="off" spellcheck="false">
+          <button type="submit" class="btn btn-small" :disabled="busy || !branchInput.trim() || branchInput.trim() === data.branch">Save</button>
+          <span v-if="branchSaved" class="pp-chip on">Saved</span>
+        </div>
+        <p class="pp-sub">If a deployment fails with “Remote branch … not found”, set the branch your repository really uses (often <span class="mono">master</span>), then redeploy.</p>
+      </form>
 
       <div v-if="!data.autoDeploy" class="pp-actions">
         <button type="button" class="btn btn-primary" :disabled="busy" @click="setAuto(true)">
@@ -147,6 +176,30 @@ const OUTCOMES = { queued: { label: 'Deployed', css: 'on' }, ignored: { label: '
 </template>
 
 <style scoped>
+.branch {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.branch label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.branch-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 460px;
+}
+
+.branch-row .pp-input {
+  flex: 1;
+}
+
 .steps {
   margin: 0;
   padding: 0;
