@@ -187,23 +187,40 @@ async function seedWorkspace(project, cloneToken, say) {
     say(`Cloning ${project.repository} (${project.branch})…${cloneToken ? '' : ' (no GitHub token: only public repositories work)'}`)
     await mkdir(staging, { recursive: true })
     const url = `https://github.com/${project.repository}.git`
-    const args = ['clone', '--branch', project.branch, url, '.']
-    if (ISOLATION === 'docker') {
-      const name = `${CONTAINER_PREFIX}seed-${project.id}`
-      const result = await docker(
-        ['run', '--rm', ...sandboxArgs({ name, memory: '1g', cpus: '1', pids: '256' }),
-          '-v', `${staging}:/work`, '-w', '/work', '-e', 'HOME=/tmp', '-e', 'GIT_TERMINAL_PROMPT=0',
-          ...Object.keys(cloneToken ? gitAuthEnv(cloneToken) : {}).flatMap((key) => ['-e', key]),
-          '--entrypoint', 'git', CLONE_IMAGE, ...args],
-        cloneToken ? gitAuthEnv(cloneToken) : {},
-        SEED_TIMEOUT_MS,
-      )
-      if (result.code !== 0) {
-        await rm(staging, { recursive: true, force: true })
-        throw new Error(`git clone failed: ${result.err.trim().split('\n').slice(-2).join(' ')}`)
+    // Un clone sans --branch prend la branche principale du dépôt : c'est le repli quand la branche du projet n'existe pas
+    const attempt = async (branch) => {
+      const args = branch ? ['clone', '--branch', branch, url, '.'] : ['clone', url, '.']
+      if (ISOLATION === 'docker') {
+        const name = `${CONTAINER_PREFIX}seed-${project.id}`
+        const result = await docker(
+          ['run', '--rm', ...sandboxArgs({ name, memory: '1g', cpus: '1', pids: '256' }),
+            '-v', `${staging}:/work`, '-w', '/work', '-e', 'HOME=/tmp', '-e', 'GIT_TERMINAL_PROMPT=0',
+            ...Object.keys(cloneToken ? gitAuthEnv(cloneToken) : {}).flatMap((key) => ['-e', key]),
+            '--entrypoint', 'git', CLONE_IMAGE, ...args],
+          cloneToken ? gitAuthEnv(cloneToken) : {},
+          SEED_TIMEOUT_MS,
+        )
+        if (result.code !== 0) throw new Error(`git clone failed: ${result.err.trim().split('\n').slice(-2).join(' ')}`)
+      } else {
+        await run('git', args, { cwd: staging, timeout: SEED_TIMEOUT_MS, env: { ...dockerEnv(), GIT_TERMINAL_PROMPT: '0', ...(cloneToken ? gitAuthEnv(cloneToken) : {}) } })
       }
-    } else {
-      await run('git', args, { cwd: staging, timeout: SEED_TIMEOUT_MS, env: { ...dockerEnv(), GIT_TERMINAL_PROMPT: '0', ...(cloneToken ? gitAuthEnv(cloneToken) : {}) } })
+    }
+    try {
+      await attempt(project.branch)
+    } catch (error) {
+      if (!/Remote branch .* not found/.test(error.message)) {
+        await rm(staging, { recursive: true, force: true })
+        throw error
+      }
+      say(`Branch "${project.branch}" not found: using the repository's default branch…`)
+      await rm(staging, { recursive: true, force: true })
+      await mkdir(staging, { recursive: true })
+      try {
+        await attempt('')
+      } catch (retry) {
+        await rm(staging, { recursive: true, force: true })
+        throw retry
+      }
     }
   }
   await rename(staging, target)
