@@ -191,6 +191,32 @@ function gitAuthEnv(token) {
   }
 }
 
+// Branches d'un dépôt distant : la branche par défaut (HEAD) et la liste. `ls-remote` ne clone rien ; null si le dépôt est injoignable
+// (dépôt privé sans jeton, nom faux…) : le clone qui suit donnera alors sa propre erreur.
+async function remoteBranches(repository, cloneToken, workDir, log) {
+  const lines = []
+  const capture = { id: log.id, line: (text) => lines.push(text) }
+  try {
+    await run('git', ['ls-remote', '--symref', `https://github.com/${repository}.git`, 'HEAD', 'refs/heads/*'], {
+      cwd: workDir,
+      log: capture,
+      sandbox: { image: CLONE_IMAGE, workDir },
+      env: cloneToken ? gitAuthEnv(cloneToken) : {},
+    })
+  } catch {
+    return null
+  }
+  let head = ''
+  const branches = []
+  for (const line of lines) {
+    const symref = /^ref: refs\/heads\/(\S+)\s+HEAD$/.exec(line.trim())
+    if (symref) head = symref[1]
+    const ref = /^[0-9a-f]{40,64}\s+refs\/heads\/(\S+)$/.exec(line.trim())
+    if (ref) branches.push(ref[1])
+  }
+  return { head: head || (branches.includes('main') ? 'main' : branches.includes('master') ? 'master' : branches[0] ?? ''), branches }
+}
+
 // Supprime les liens symboliques d'un dossier source : un dépôt ou un upload ne doit pas pointer ailleurs
 async function removeSymlinks(dir, log) {
   let removed = 0
@@ -709,8 +735,18 @@ async function build(deployment) {
       await flattenSingleFolder(workDir)
     } else {
       if (!/^[\w.-]+\/[\w.-]+$/.test(project.repository)) throw new Error(`invalid repository "${project.repository}"`)
-      log.line(`Cloning ${project.repository} (${project.branch})`)
       await chownTree(workDir)
+      // Branche : celle du projet si elle existe ; sinon la branche principale du dépôt (retenue dans le projet pour les prochains déploiements)
+      const remote = await remoteBranches(project.repository, cloneToken, workDir, log)
+      if (remote) {
+        if (!remote.branches.length) throw new Error(`the repository ${project.repository} has no commits yet: push a first commit, then deploy again`)
+        if (!project.branch || !remote.branches.includes(project.branch)) {
+          const detected = remote.head
+          log.line(project.branch ? `Branch "${project.branch}" not found: using the repository's default branch "${detected}" (branches: ${remote.branches.slice(0, 8).join(', ')})` : `No branch set: using the repository's default branch "${detected}"`, 'muted')
+          project = await prisma.project.update({ where: { id: project.id }, data: { branch: detected } })
+        }
+      }
+      log.line(`Cloning ${project.repository} (${project.branch})`)
       await run('git', ['clone', '--depth', '1', '--branch', project.branch, `https://github.com/${project.repository}.git`, '.'], {
         cwd: workDir,
         log,
