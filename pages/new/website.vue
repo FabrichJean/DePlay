@@ -19,11 +19,11 @@ const form = reactive<WebsiteProjectInput>({
   source: 'git',
   repository: '',
   branch: 'main',
-  preset: 'nuxt',
+  preset: isService ? 'nuxt' : 'static',
   rootDirectory: './',
-  installCommand: PRESETS[0].installCommand,
-  buildCommand: isService ? '' : PRESETS[0].buildCommand,
-  outputDirectory: PRESETS[0].outputDirectory,
+  installCommand: isService ? PRESETS[0].installCommand : '',
+  buildCommand: '',
+  outputDirectory: isService ? PRESETS[0].outputDirectory : '.',
   env: [],
 })
 
