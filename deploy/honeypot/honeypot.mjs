@@ -52,6 +52,12 @@ let active = 0
 const perIp = new Map() // ip → { count, windowStart }
 const counters = { connects: 0, logins: 0, commands: 0 }
 
+// Adresses déjà venues (une session précédente, terminée ou non) : pas besoin de refaire le coup du premier mot de
+// passe refusé, elles ont déjà vu l'entrée « normale » une fois. Bornée en taille : un simple registre de passage,
+// pas une donnée précieuse (tout est de toute façon dans le journal, lu par sentinel-admin).
+const seenIps = new Set()
+const SEEN_IPS_MAX = 20_000
+
 // Signe de vie, lu par sentinel-admin (séparé de la sentinelle du serveur : le honeypot a son propre battement)
 function heartbeat() {
   try {

@@ -153,6 +153,19 @@
   .split .copy p{margin:18px 0 0;font-size:16.5px;line-height:1.6;color:var(--muted);max-width:470px}
   .split .copy .acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:28px}
   .panel{padding:30px;border-radius:24px;background:var(--tint-2);border:1px solid var(--border)}
+  /* Application Android : section affichée seulement quand une version est publiée */
+  .apk-card{display:flex;flex-direction:column;gap:18px}
+  .apk-head{display:flex;align-items:center;gap:14px}
+  .apk-ico{width:52px;height:52px;border-radius:14px;background:var(--paper);border:1px solid var(--border);display:grid;place-items:center;flex:none}
+  .apk-head b{display:block;font-size:17px;letter-spacing:-.2px}
+  .apk-head small{color:var(--muted);font-size:13px}
+  .apk-meta{display:grid;grid-template-columns:auto 1fr;gap:9px 18px;margin:0;font-size:13.5px}
+  .apk-meta dt{color:var(--muted)} .apk-meta dd{margin:0;text-align:right;font-weight:500}
+  .apk-meta dd.mono{font-family:var(--mono);font-size:12px;word-break:break-all;font-weight:400;color:var(--soft)}
+  .apk-steps{margin:0;padding:16px 0 0 18px;border-top:1px solid var(--border);display:flex;flex-direction:column;gap:8px;font-size:13.5px;line-height:1.5;color:var(--muted)}
+  .apk-note{min-height:22px;margin-top:14px !important;font-size:14px !important}
+  .apk-note a{color:var(--accent-light);font-weight:600}
+  #apkBtn{cursor:pointer;border-width:0 0 3px;border-style:solid;border-color:var(--accent-dark);font-family:inherit} #apkBtn[disabled]{opacity:.7;cursor:progress}
   .check-card{background:var(--paper);border:1px solid var(--border-strong);border-radius:16px;padding:22px 24px}
   .check-card h4{margin:0 0 14px;font-size:15px;font-weight:600}
   .check-card ul{list-style:none;margin:0;padding:0}
@@ -211,6 +224,7 @@
       <div class="nav-links">
         <a href="/runtimes" data-i18n="nav.runtimes">Runtimes</a>
         <a href="/#cli" data-i18n="nav.cli">Command line</a>
+        <a href="/#android" data-i18n="nav.android" id="navAndroid" hidden>Android</a>
         <a href="/docs" data-i18n="nav.docs">Docs</a>
       </div>
       <button type="button" class="theme-btn" id="themeBtn" aria-label="Toggle theme">
@@ -534,6 +548,38 @@
       </div>
     </section>
 
+
+    <section class="section" id="android" style="padding-top:96px" hidden>
+      <div class="split">
+        <div class="copy">
+          <span class="tag" data-i18n="apk.tag">Android app</span>
+          <h2 class="title" data-i18n="apk.title">Deplay in your pocket.</h2>
+          <p data-i18n="apk.lede">Follow your sites and services, read build logs live and redeploy from your phone. The app connects with a token you create in Settings, and is signed so Android can verify it.</p>
+          <div class="acts"><button type="button" class="btn-cta" id="apkBtn"><span data-i18n="apk.btn">Download for Android</span> <span aria-hidden="true">↓</span></button></div>
+          <p class="apk-note" id="apkNote" role="status" aria-live="polite"></p>
+        </div>
+        <div class="panel">
+          <div class="apk-card">
+            <div class="apk-head">
+              <span class="apk-ico"><svg width="28" height="29" viewBox="12 26 103 108" fill="none" aria-hidden="true"><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl)"/></svg></span>
+              <div><b data-i18n="apk.card.name">Deplay for Android</b><small>fabrich.site</small></div>
+            </div>
+            <dl class="apk-meta">
+              <dt data-i18n="apk.card.version">Version</dt><dd id="apkVersion">—</dd>
+              <dt data-i18n="apk.card.size">Size</dt><dd id="apkSize">—</dd>
+              <dt data-i18n="apk.card.req">Requires</dt><dd data-i18n="apk.card.req.v">Android 8.0 or later</dd>
+              <dt data-i18n="apk.card.sha">SHA-256</dt><dd class="mono" id="apkSha">—</dd>
+            </dl>
+            <ol class="apk-steps">
+              <li data-i18n="apk.step.1">Download the file, then open it. Android asks once to allow installs from your browser.</li>
+              <li data-i18n="apk.step.2">Create a token in Settings → CLI tokens on the platform.</li>
+              <li data-i18n="apk.step.3">Paste it in the app: your projects appear.</li>
+            </ol>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <hr class="section-rule">
 
     <section class="section">
@@ -587,6 +633,78 @@
     <span class="flinks"><a href="/docs" data-i18n="footer.doc">Documentation</a><a href="/terms" data-i18n="footer.terms">Terms</a><a href="/privacy" data-i18n="footer.privacy">Privacy</a><a href="/acceptable-use" data-i18n="footer.aup">Acceptable use</a></span>
   </footer>
   <script src="lang.js"></script>
+
+  <script>
+    // Téléchargement de l'application Android : la plateforme émet un lien neuf, lié à cette session de navigateur, à chaque clic.
+    (function () {
+      var section = document.getElementById('android')
+      if (!section) return
+      var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)
+      var API = local ? '' : 'https://ondeplay.fabrich.site'
+      var btn = document.getElementById('apkBtn')
+      var note = document.getElementById('apkNote')
+      var info = null
+      var t = function (key) { return window.DEPLAY_T ? window.DEPLAY_T(key) : '' }
+      var minutes = function (text) { return text.replace('{min}', info ? info.linkMinutes : 10) }
+      var show = function (text) { note.textContent = text }
+
+      function fill() {
+        if (!info || !info.release) return
+        document.getElementById('apkVersion').textContent = info.release.version
+        document.getElementById('apkSize').textContent = (info.release.bytes / 1048576).toFixed(1) + ' MB'
+        document.getElementById('apkSha').textContent = info.release.sha256
+        if (!note.dataset.state) show(minutes(t('apk.note.how')))
+      }
+
+      fetch(API + '/api/app/info', { credentials: 'include' })
+        .then(function (r) { return r.ok ? r.json() : null })
+        .then(function (data) {
+          if (!data || !data.available || !data.release) return
+          info = data
+          fill()
+          section.hidden = false
+          var nav = document.getElementById('navAndroid')
+          if (nav) nav.hidden = false
+          // L'ancre #android pointait dans le vide tant que la section était cachée
+          if (location.hash === '#android') section.scrollIntoView()
+        })
+        .catch(function () { /* section cachée : pas de bouton cassé */ })
+
+      document.addEventListener('deplay:lang', function () {
+        if (!note.dataset.state) show(minutes(t('apk.note.how')))
+      })
+
+      btn.addEventListener('click', function () {
+        if (btn.disabled) return
+        btn.disabled = true
+        note.dataset.state = 'busy'
+        show(t('apk.busy'))
+        fetch(API + '/api/app/link', { method: 'POST', credentials: 'include', headers: { 'content-type': 'application/json' }, body: '{}' })
+          .then(function (r) { return r.json().then(function (body) { return { ok: r.ok, body: body } }, function () { return { ok: false, body: {} } }) })
+          .then(function (res) {
+            if (res.ok && res.body.url) {
+              note.dataset.state = 'started'
+              show(minutes(t('apk.note.started')))
+              window.location.href = res.body.url
+              return
+            }
+            note.dataset.state = 'error'
+            if (res.body && res.body.data && res.body.data.code === 'sign-in') {
+              note.textContent = t('apk.note.signin') + ' '
+              var a = document.createElement('a')
+              a.href = 'https://ondeplay.fabrich.site/sign-in'
+              if (local) a.href = '/sign-in'
+              a.textContent = t('apk.signin') + ' →'
+              note.appendChild(a)
+            } else {
+              show((res.body && res.body.statusMessage) || t('apk.note.error'))
+            }
+          })
+          .catch(function () { note.dataset.state = 'error'; show(t('apk.note.error')) })
+          .then(function () { btn.disabled = false })
+      })
+    })()
+  </script>
   <script>
     document.querySelectorAll('.copy-btn').forEach(function (b) {
       var COPY = b.innerHTML
