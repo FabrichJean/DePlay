@@ -106,7 +106,10 @@ echo "==> honeypot SSH"
 # pour le détail du bac à sable). Le vrai sshd est déplacé à la main (deploy/ssh/10-deplay-port.conf, deploy/README.md) :
 # ce n'est jamais fait ici, une erreur de script sur la configuration SSH pourrait couper l'accès au serveur.
 id deplay-honeypot >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin deplay-honeypot
-install -d -m 2750 -o root -g deplay-honeypot /var/lib/deplay-honeypot
+# 2770 et non 2750 : à la différence de la sentinelle (root écrit, deplay lit), ici c'est l'inverse, le honeypot
+# (compte deplay-honeypot) doit pouvoir créer et écrire son propre journal ; root le lit via CAP_DAC_READ_SEARCH.
+install -d -m 2770 -o root -g deplay-honeypot /var/lib/deplay-honeypot
+chmod 2770 /var/lib/deplay-honeypot
 if [ ! -f /var/lib/deplay-honeypot/host.key ]; then
   ssh-keygen -t ed25519 -f /var/lib/deplay-honeypot/host.key -N '' -q -C deplay-honeypot
   chown root:deplay-honeypot /var/lib/deplay-honeypot/host.key
