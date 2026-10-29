@@ -136,10 +136,14 @@ class BuildLog {
   constructor(deploymentId) {
     this.id = deploymentId
     this.queue = []
+    // Les dernières lignes, pour expliquer un échec (voir buildHint)
+    this.recent = []
     this.timer = setInterval(() => this.flush().catch(() => {}), 1000)
   }
 
   line(message, tone = 'default') {
+    this.recent.push(message)
+    if (this.recent.length > 80) this.recent.shift()
     this.queue.push({ time: clock(), message: message.slice(0, 300), tone })
   }
 
@@ -157,6 +161,23 @@ class BuildLog {
     clearInterval(this.timer)
     await this.flush()
   }
+}
+
+// Une phrase qui explique les échecs les plus courants, d'après le message d'erreur et les dernières lignes du journal
+function buildHint(message, lines) {
+  const text = `${message}\n${lines.join('\n')}`
+  const script = /Missing script: "([^"]+)"/.exec(text)
+  if (script) return `package.json has no "${script[1]}" script. If this project is a Node.js server, deploy it as a web service; if it is a static site, use a build command that exists.`
+  if (/output directory ".*" not found/.test(text)) return 'The build did not create the output directory. Check which folder your build tool writes to (dist, build, out, public…).'
+  if (/server output is not supported/.test(text)) return 'A website must be static. Use a static build (for example nuxt generate) or deploy the project as a web service.'
+  if (/ENOENT[\s\S]{0,120}package\.json|Could not read package\.json/.test(text)) return 'There is no package.json in the root directory. Set the root directory to the folder that contains it.'
+  if (/ERESOLVE|Could not resolve dependency/.test(text)) return 'Dependencies conflict (ERESOLVE). Try the install command "npm install --legacy-peer-deps".'
+  if (/gyp ERR!|node-gyp/.test(text)) return 'A dependency needs to be compiled (Python, make and a C++ compiler), which the build image does not have. Replace it with a pure JavaScript package.'
+  if (/heap out of memory|Killed|exit code 137/.test(text)) return 'The build ran out of memory. Reduce what the build does at once, or split it.'
+  if (/the service did not listen on port/.test(text)) return 'The service must listen on the PORT environment variable on 0.0.0.0 (not localhost, not a fixed port).'
+  if (/the service stopped right after starting|could not start the service/.test(text)) return 'The service crashed at startup: read its last output above (a missing dependency, a missing environment variable or a wrong start command are the usual causes).'
+  if (/command not found|Cannot find module|not found: /.test(text)) return 'A command or module is missing. Check that the install command ran and that the tool is listed in package.json.'
+  return ''
 }
 
 async function updateSteps(deploymentId, mutate) {
@@ -868,6 +889,8 @@ async function build(deployment) {
     await notify(prisma, project.ownerId, 'build.succeeded', { project: project.name, projectId: project.id, url, duration, commit: deployment.commit })
   } catch (error) {
     log.line(`Build failed: ${error.message}`, 'default')
+    const hint = buildHint(error.message, log.recent)
+    if (hint) log.line(`Hint: ${hint}`, 'muted')
     await updateSteps(deployment.id, (steps) =>
       steps.map((step) => (step.status === 'running' ? { ...step, status: 'failed' } : step)),
     )
