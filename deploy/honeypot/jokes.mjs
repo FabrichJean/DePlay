@@ -10,8 +10,11 @@ const SPECIFIC = [
   [/^id\s*$/i, () => 'uid=0(root) gid=0(nice-try) groups=0(we-see-you),1000(seriously-hi)'],
   [/^pwd\s*$/i, () => '/home/please-reconsider-your-choices'],
   [/^ls\b/i, () => 'definitely-not-a-trap.txt  readme-for-attackers.md  your-ip-is-logged.txt  nothing-of-value.zip'],
-  [/^cat\s+\/etc\/passwd/i, () => 'root:x:0:0:this-is-a-decoy:/home/nope:/bin/false\nadmin:x:1000:1000:also-fake:/home/nope:/bin/false'],
-  [/^(uname|cat\s+\/etc\/os-release)/i, () => 'Linux vps 6.1.0-decoy-amd64 #1 SMP PREEMPT_DYNAMIC Honeypot x86_64 GNU/Troll'],
+  // Ces deux-là sont des commandes de reconnaissance technique (un robot peut décider de poursuivre ou non selon ce
+  // qu'elles renvoient) : contrairement au reste, leur sortie reste plate et crédible, sans aucun indice. L'avertissement
+  // qui suit en dessous (TIER_A/B/C) reste la seule chose qui laisse deviner la supercherie.
+  [/^cat\s+\/etc\/passwd/i, () => 'root:x:0:0:root:/root:/bin/bash\ndaemon:x:1:1:daemon:/usr/sbin:/usr/sbin/nologin\nbin:x:2:2:bin:/bin:/usr/sbin/nologin\nsys:x:3:3:sys:/dev:/usr/sbin/nologin\nsshd:x:105:65534::/run/sshd:/usr/sbin/nologin\nubuntu:x:1000:1000:Ubuntu:/home/ubuntu:/bin/bash'],
+  [/^(uname|cat\s+\/etc\/os-release)/i, () => 'Linux vps 6.8.0-49-generic #49-Ubuntu SMP PREEMPT_DYNAMIC Thu Oct 10 10:00:00 UTC 2026 x86_64 GNU/Linux'],
   [/^history\s*$/i, () => '  1  ls\n  2  whoami\n  3  sudo rm -rf / --no-preserve-root\n  4  sudo rm -rf / --no-preserve-root (again, somehow)\n  5  man how-to-hack\n  6  echo it worked?\n  7  cry'],
   [/wget|curl/i, () => 'Downloading more problems... [###-------] 12% ... connection refused by the universe.'],
   [/rm\s+-rf/i, () => 'Deleting the mainframe... deleting your dignity... deleted. (Nothing actually happened. Nice try.)'],
