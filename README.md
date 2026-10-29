@@ -46,6 +46,7 @@ The app and the worker only talk to each other through the database.
 | Worker | Node script in [worker/](worker/), outside Nuxt |
 | Isolation | Docker, one container per build |
 | Public site | static HTML in [public/landing-hero-concept/](public/landing-hero-concept/), English and French |
+| Android app | native Kotlin / Compose app in [android/](android/), uses the API with a CLI token |
 
 ## Domains
 
