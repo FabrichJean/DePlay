@@ -151,6 +151,17 @@ L'espace d'administration (`/admin` sur la plateforme) gère les comptes, les pr
 - **Journal d'audit** : chaque action est écrite dans `AuditLog` avec l'administrateur, son adresse, la cible et le détail. Les lignes sont chaînées par empreinte SHA-256 : la page Audit vérifie la chaîne, un export CSV ou JSON est possible. Le journal protège contre une modification ou un retrait accidentel ou naïf ; quelqu'un qui peut écrire dans la base peut recalculer la chaîne. Pour une garantie forte, exporter régulièrement le journal hors du serveur.
 - **Sauvegardes** : `backup.sh` écrit `storage/backup-status.json` (lu par les pages Système et Sécurité).
 
+## Application Android (téléchargement)
+
+Le site public propose l'APK ; la plateforme émet un lien par visiteur (voir CONTEXT.md, section 6 terdecies).
+
+- **Fichiers** : `storage/app-releases/` (créé au premier dépôt, `APP_RELEASES_DIR` pour le changer). Ils sont dans `storage/` : couverts par `backup.sh` comme le reste et jamais servis par nginx directement.
+- **nginx** : `location /dl/` de `deploy/nginx/deplay-app.conf` (sans mise en tampon). À copier comme les autres fichiers (`nginx -t` puis rechargement). Sans lui, les téléchargements marchent quand même, mais nginx les copie d'abord dans un fichier temporaire.
+- **Migration** : `20261029200000_app_downloads` (deux tables), appliquée par `update.sh`.
+- **Déposer une version** : Administration → Android → Upload version (APK signé, nom de version obligatoire), puis Publish. Tant qu'aucune version n'est publiée, le site n'affiche ni bouton ni lien « Android ».
+- **Variables optionnelles** : `DEPLAY_LANDING_ORIGINS` (origines autorisées à demander un lien, défaut `https://deplay.fabrich.site`), `DEPLAY_APP_URL` (adresse de base des liens émis, défaut déduite de la requête).
+- **Retirer l'application en urgence** : Administration → Android → décocher « Offer the download on the site » (tous les liens s'arrêtent) ou « Withdraw all active links ».
+
 ## Notifications, alertes, déploiement automatique, tâches planifiées
 
 - **Webhook GitHub** : rien à installer. Le point d'entrée `POST /api/hooks/github/<id-projet>` est public mais refuse toute livraison sans signature valide. L'utilisateur l'active projet par projet. Le nginx de la plateforme (`deplay-app.conf`) applique déjà la limite de débit par adresse sur `/api/`.
