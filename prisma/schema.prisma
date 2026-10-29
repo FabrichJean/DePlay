@@ -10,58 +10,58 @@ datasource db {
 // SQLite ne gère pas les enums ni le type Json : les valeurs contraintes sont
 // validées côté serveur (voir types/project.ts et types/website.ts).
 model Project {
-  id              String   @id @default(cuid())
+  id              String    @id @default(cuid())
   /// Identifiant Clerk de l'utilisateur propriétaire (null = projet sans propriétaire, invisible)
   ownerId         String?
-  name            String   @unique
-  description     String   @default("")
-  url             String   @default("")
-  kind            String   @default("none")
-  status          String   @default("building")
-  source          String   @default("git")
-  repository      String   @default("")
-  branch          String   @default("main")
-  preset          String   @default("nuxt")
-  rootDirectory   String   @default("./")
-  installCommand  String   @default("")
-  buildCommand    String   @default("")
-  outputDirectory String   @default(".")
-  fileCount       Int      @default(0)
-  deployments     Int      @default(0)
-  requests        String   @default("0")
-  errorRate       String   @default("0%")
+  name            String    @unique
+  description     String    @default("")
+  url             String    @default("")
+  kind            String    @default("none")
+  status          String    @default("building")
+  source          String    @default("git")
+  repository      String    @default("")
+  branch          String    @default("main")
+  preset          String    @default("nuxt")
+  rootDirectory   String    @default("./")
+  installCommand  String    @default("")
+  buildCommand    String    @default("")
+  outputDirectory String    @default(".")
+  fileCount       Int       @default(0)
+  deployments     Int       @default(0)
+  requests        String    @default("0")
+  errorRate       String    @default("0%")
   /// Valeurs du sparkline séparées par des virgules
-  sparkline       String   @default("")
+  sparkline       String    @default("")
   /// Octets des fichiers uploadés (0 pour un dépôt Git)
-  sourceBytes     Int      @default(0)
+  sourceBytes     Int       @default(0)
   /// Octets du dernier site publié (dossier de sortie)
-  outputBytes     Int      @default(0)
+  outputBytes     Int       @default(0)
   /// Date de la dernière capture d'écran du site publié (vide si aucune)
   thumbnailAt     DateTime?
   /// Variables d'environnement du build, en JSON : [{ key, value }]
-  envVars         String   @default("[]")
+  envVars         String    @default("[]")
   /// Type de projet : « website » (site statique) ou « webservice » (processus sur un port)
-  type            String   @default("website")
+  type            String    @default("website")
   /// Port interne du web service (attribué par Deplay), vide pour un site
   port            Int?
   /// Runtime du web service (clé de config/runtimes.json) : node, python…
-  runtime         String   @default("node")
+  runtime         String    @default("node")
   /// Commande qui démarre le web service, ex. « node server.js »
-  startCommand    String   @default("")
+  startCommand    String    @default("")
   /// Suspension par l'administration : status vaut « suspended » tant que suspendedAt est rempli. Une levée remet suspendedAt à vide :
   /// le worker republie alors le projet (status « suspended » sans date = à rétablir).
   suspendedAt     DateTime?
-  suspendedReason String   @default("")
+  suspendedReason String    @default("")
   /// « admin » (décision sur ce projet) ou « account » (suspension du compte propriétaire)
-  suspendedBy     String   @default("")
+  suspendedBy     String    @default("")
   /// Déploiement automatique à chaque push GitHub sur la branche du projet (désactivé par défaut, activé à la main)
-  autoDeploy      Boolean  @default(false)
+  autoDeploy      Boolean   @default(false)
   /// Secret de signature du webhook GitHub (chiffré, jamais renvoyé après sa création)
-  webhookSecret   String   @default("")
+  webhookSecret   String    @default("")
   /// Secret envoyé aux tâches planifiées (en-tête) et donné au service dans DEPLAY_CRON_SECRET (chiffré)
-  cronSecret      String   @default("")
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  cronSecret      String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([ownerId])
 }
@@ -69,34 +69,34 @@ model Project {
 // Déploiement d'une application. Les colonnes complexes sont stockées en JSON texte,
 // car SQLite ne gère pas le type Json.
 model Deployment {
-  id           String   @id @default(cuid())
+  id          String    @id @default(cuid())
   /// Projet auquel appartient ce déploiement (sans clé étrangère pour rester simple sur SQLite)
-  projectId    String?
-  name         String
-  description  String   @default("")
-  type         String   @default("Web Application")
-  runtime      String   @default("Node.js")
-  environment  String   @default("Production")
-  url          String   @default("")
+  projectId   String?
+  name        String
+  description String    @default("")
+  type        String    @default("Web Application")
+  runtime     String    @default("Node.js")
+  environment String    @default("Production")
+  url         String    @default("")
   /// Dossier publié par le worker, pour republier le site après un redémarrage
-  buildDir     String   @default("")
-  branch       String   @default("main")
-  commit       String   @default("")
-  status       String   @default("deployed")
-  deployedAt   String   @default("")
-  duration     String   @default("")
-  steps        String   @default("[]")
-  logs         String   @default("[]")
-  info         String   @default("{}")
-  server       String   @default("{}")
-  metrics      String   @default("[]")
+  buildDir    String    @default("")
+  branch      String    @default("main")
+  commit      String    @default("")
+  status      String    @default("deployed")
+  deployedAt  String    @default("")
+  duration    String    @default("")
+  steps       String    @default("[]")
+  logs        String    @default("[]")
+  info        String    @default("{}")
+  server      String    @default("{}")
+  metrics     String    @default("[]")
   /// Configuration de build au moment du déploiement (source, commandes, framework)
-  build        String   @default("{}")
+  build       String    @default("{}")
   /// Date de prise en charge par le worker : vide tant que le build attend un emplacement
-  claimedAt    DateTime?
+  claimedAt   DateTime?
   /// Jeton GitHub pour cloner un dépôt privé : donné au worker puis effacé dès le début du build
-  cloneToken   String?
-  createdAt    DateTime @default(now())
+  cloneToken  String?
+  createdAt   DateTime  @default(now())
 }
 
 // Jeton personnel pour la CLI (deplay-cli). Seule l'empreinte SHA-256 est stockée :
@@ -155,23 +155,23 @@ model BucketShare {
 // État d'un compte côté plateforme (les comptes eux-mêmes sont chez Clerk) : suspension, notes de l'administration,
 // restrictions et limites propres à ce compte. Une ligne n'existe que si l'administration a agi sur le compte.
 model Account {
-  userId             String    @id
-  suspendedAt        DateTime?
-  suspendedReason    String    @default("")
+  userId           String    @id
+  suspendedAt      DateTime?
+  suspendedReason  String    @default("")
   /// Note interne, jamais montrée à l'utilisateur
-  note               String    @default("")
+  note             String    @default("")
   /// Le compte ne peut plus ouvrir de shell
-  shellDisabled      Boolean   @default(false)
+  shellDisabled    Boolean   @default(false)
   /// Le compte ne peut plus créer de liens publics (aperçus de shell, partages de buckets)
-  linksDisabled      Boolean   @default(false)
+  linksDisabled    Boolean   @default(false)
   /// Limites propres à ce compte (null : valeur de config/limits.json). Stockage en Mo.
-  storageQuotaMb     Int?
-  maxWebServices     Int?
-  maxShellProjects   Int?
-  maxBuckets         Int?
-  maxBuilds          Int?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  storageQuotaMb   Int?
+  maxWebServices   Int?
+  maxShellProjects Int?
+  maxBuckets       Int?
+  maxBuilds        Int?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 }
 
 // Journal des actions d'administration. Chaque ligne porte l'empreinte de la précédente (chaîne) : une ligne modifiée ou retirée
@@ -302,9 +302,9 @@ model HealthHour {
   projectId String
   /// Début de l'heure (UTC), en millisecondes
   hour      BigInt
-  checks    Int      @default(0)
-  failures  Int      @default(0)
-  totalMs   Int      @default(0)
+  checks    Int    @default(0)
+  failures  Int    @default(0)
+  totalMs   Int    @default(0)
 
   @@id([projectId, hour])
 }
@@ -482,4 +482,38 @@ model AnnouncementEvent {
 
   @@index([announcementId, at])
   @@index([at])
+}
+
+// Détections de la surveillance de sécurité (sentinelle du serveur, contrôles de l'application, analyse du contenu publié).
+// Un même constat se regroupe : `fingerprint` identifie le fait (ex. « force brute SSH depuis cette adresse, ce jour »), `count` compte ses répétitions.
+model SecurityEvent {
+  id          String    @id @default(cuid())
+  /// host (serveur), web (journaux nginx), app (application), content (sites publiés), container
+  source      String
+  /// Identifiant du type de constat : ssh.bruteforce, integrity.changed, process.miner, web.exploit…
+  kind        String
+  /// critical, high, medium, low, info
+  severity    String
+  title       String
+  detail      String    @default("")
+  /// Ce qui est concerné : adresse IP, compte, projet, fichier
+  subject     String    @default("")
+  fingerprint String    @unique
+  /// open, acknowledged, resolved, ignored
+  status      String    @default("open")
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  /// Données utiles à l'enquête (JSON, jamais de secret)
+  data        String    @default("{}")
+  /// Déjà signalé à l'administrateur (e-mail ou webhook)
+  notifiedAt  DateTime?
+  handledBy   String    @default("")
+  handledAt   DateTime?
+  note        String    @default("")
+
+  @@index([status, severity, lastSeenAt])
+  @@index([kind, lastSeenAt])
+  @@index([source, lastSeenAt])
+  @@index([subject])
 }
