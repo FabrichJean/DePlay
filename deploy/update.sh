@@ -101,6 +101,26 @@ systemctl daemon-reload
 systemctl enable deplay-sentinel >/dev/null 2>&1 || true
 systemctl restart deplay-sentinel || echo "attention : la sentinelle de sécurité n'a pas démarré (journalctl -u deplay-sentinel)" >&2
 
+echo "==> honeypot SSH"
+# Faux shell sur le port 22 (deploy/honeypot/) : compte système dédié, sans domicile, sans droit (voir le service systemd
+# pour le détail du bac à sable). Le vrai sshd est déplacé à la main (deploy/ssh/10-deplay-port.conf, deploy/README.md) :
+# ce n'est jamais fait ici, une erreur de script sur la configuration SSH pourrait couper l'accès au serveur.
+id deplay-honeypot >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin deplay-honeypot
+install -d -m 2750 -o root -g deplay-honeypot /var/lib/deplay-honeypot
+if [ ! -f /var/lib/deplay-honeypot/host.key ]; then
+  ssh-keygen -t ed25519 -f /var/lib/deplay-honeypot/host.key -N '' -q -C deplay-honeypot
+  chown root:deplay-honeypot /var/lib/deplay-honeypot/host.key
+  chmod 640 /var/lib/deplay-honeypot/host.key
+fi
+if [ ! -d "$APP/deploy/honeypot/node_modules" ]; then
+  (cd "$APP/deploy/honeypot" && PATH=/opt/node22/bin:$PATH npm install --omit=dev --no-audit --no-fund)
+  chmod -R go-w "$APP/deploy/honeypot"
+fi
+install -m 644 "$APP/deploy/systemd/deplay-honeypot.service" /etc/systemd/system/deplay-honeypot.service
+systemctl daemon-reload
+systemctl enable deplay-honeypot >/dev/null 2>&1 || true
+systemctl restart deplay-honeypot || echo "attention : le honeypot SSH n'a pas démarré (journalctl -u deplay-honeypot)" >&2
+
 echo "==> redémarrage"
 # reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
 pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
@@ -115,4 +135,5 @@ sleep 5
 echo "app : HTTP $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
 echo "worker : $(systemctl is-active deplay-worker)"
 echo "sentinelle : $(systemctl is-active deplay-sentinel)"
+echo "honeypot : $(systemctl is-active deplay-honeypot)"
 if systemctl cat deplay-shell >/dev/null 2>&1; then echo "shell : $(systemctl is-active deplay-shell)"; fi

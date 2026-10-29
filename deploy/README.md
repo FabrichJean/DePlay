@@ -188,3 +188,28 @@ Deux petits dispositifs de dissuasion, avec une touche d'humour (aucune donnée 
 - **SSH** : `deploy/ssh/deplay-banner` (texte) et `deploy/ssh/70-deplay-banner.conf` à copier dans `/etc/ssh/` et `/etc/ssh/sshd_config.d/`.
   Valider avec `sshd -t`, puis `systemctl reload ssh` (les sessions ouvertes restent). La sentinelle signale ce changement dans `/etc/ssh` :
   c'est normal, à marquer comme résolu.
+
+## Honeypot SSH (faux shell sur le port 22)
+
+Le vrai sshd est déplacé sur un autre port (`deploy/ssh/10-deplay-port.conf`, 2222 par défaut) ; le port 22 est repris par
+`deploy/honeypot/honeypot.mjs`, un faux serveur SSH (bibliothèque `ssh2`) qui accepte presque n'importe quel mot de passe (le
+premier essai échoue toujours, pour rester crédible), ouvre un faux shell qui n'exécute jamais rien, et répond à chaque
+commande tapée par un avertissement différent, avec humour, de plus en plus étrange au fil de la session
+(`deploy/honeypot/jokes.mjs`). Chaque session (identifiants essayés, commandes tapées) est journalisée dans
+`/var/lib/deplay-honeypot/sessions.jsonl`, lue par la sentinelle (`scanHoneypot` dans `deploy/sentinel/lib.mjs`) qui en fait
+un constat **critical** dans Threats dès la connexion réussie, mis à jour à chaque commande : aucune ambiguïté possible, ce
+port n'a aucun usage légitime.
+
+- **Compte dédié** : `deplay-honeypot`, système, sans domicile, sans droit. `update.sh` le crée, installe le service
+  systemd (`deploy/systemd/deplay-honeypot.service`, bac à sable comparable à la sentinelle, seule capacité accordée :
+  `CAP_NET_BIND_SERVICE` pour écouter le port 22 sans être root) et sa dépendance (`deploy/honeypot/node_modules`, à part de
+  celle de l'application).
+- **⚠️ Déplacer le vrai sshd est volontairement manuel** : une erreur de configuration SSH peut couper l'accès au serveur,
+  `update.sh` n'y touche jamais. La première fois (et après toute modification de `deploy/ssh/10-deplay-port.conf`) :
+  1. Copier `deploy/ssh/10-deplay-port.conf` dans `/etc/ssh/sshd_config.d/`, avec `Port 22` **en plus** de `Port 2222` dans un
+     premier temps (sshd accepte plusieurs lignes `Port`) : `sshd -t && systemctl reload ssh`.
+  2. Dans **une deuxième session**, vérifier que `ssh -p 2222 deplay-vps` fonctionne, sans fermer la première.
+  3. Seulement alors, retirer `Port 22` du fichier (ne garder que `Port 2222`) : `sshd -t && systemctl reload ssh`, puis
+     démarrer `deplay-honeypot` pour qu'il prenne le port 22.
+  4. Mettre à jour `~/.ssh/config` (`Port 2222` sur l'alias du serveur) et l'ouverture du pare-feu (`ufw allow 2222/tcp`).
+- **Dépannage** : `journalctl -u deplay-honeypot` ; `tail -f /var/lib/deplay-honeypot/sessions.jsonl` ; `systemctl status deplay-honeypot`.
