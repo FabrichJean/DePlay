@@ -52,6 +52,8 @@ echo "version : $(git log -1 --oneline)"
 echo "==> droits"
 chown -R deplay:deplay "$APP"
 chown -R root:root "$APP/deploy" "$APP/config"
+# Aucun de ces fichiers ne doit pouvoir être modifié par un autre que root (ils sont lancés en root : sudo, sentinelle)
+chmod -R go-w "$APP/deploy" "$APP/config"
 chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh" "$APP/deploy/firewall/deplay-egress.sh" "$APP/deploy/backup.sh"
 # La base contient des secrets (variables, jetons) : lisible par deplay seulement
 chmod 750 "$APP/prisma"
