@@ -37,15 +37,21 @@ export function phishingScore(html) {
   const reasons = []
   let score = 0
   const password = /<input[^>]+type\s*=\s*["']?password/i.test(html)
+  // Un formulaire qui poste vers Formspree, Telegram, etc. est en soi un schéma légitime très courant (contact d'un site
+  // statique sans serveur) : seul le vol d'un mot de passe est un signal fort à lui seul. Les deux ensemble (connexion
+  // qui part vers un relais externe) restent le schéma classique de l'hameçonnage.
   const exfil = EXFIL.test(html)
-  if (password) { score += 2; reasons.push('password field') }
-  if (exfil) { score += 4; reasons.push('sends data to a messaging bot or form-relay service') }
+  if (password) { score += 4; reasons.push('password field') }
+  if (exfil) { score += 2; reasons.push('sends data to a messaging bot or form-relay service') }
   if (!password && !exfil) return { score: 0, reasons: [] }
   const title = /<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1]?.toLowerCase() ?? ''
   const brand = BRANDS.find((name) => title.includes(name))
+  // Les mentions d'une marque ne comptent que dans le texte visible : une balise <link> ou <script> vers
+  // fonts.googleapis.com ou gtag.js cite "google" dans son URL sans rapport avec une usurpation.
+  const visible = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').toLowerCase()
   if (brand) { score += 3; reasons.push(`“${brand}” in the page title`) }
   else {
-    const mentioned = BRANDS.filter((name) => text.split(name).length - 1 >= 3)
+    const mentioned = BRANDS.filter((name) => visible.split(name).length - 1 >= 3)
     if (mentioned.length) { score += 1; reasons.push(`mentions ${mentioned[0]} repeatedly`) }
   }
   const phrases = PHISH_PHRASES.filter((re) => re.test(html))
