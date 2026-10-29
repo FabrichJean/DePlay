@@ -205,11 +205,20 @@ port n'a aucun usage légitime.
   `CAP_NET_BIND_SERVICE` pour écouter le port 22 sans être root) et sa dépendance (`deploy/honeypot/node_modules`, à part de
   celle de l'application).
 - **⚠️ Déplacer le vrai sshd est volontairement manuel** : une erreur de configuration SSH peut couper l'accès au serveur,
-  `update.sh` n'y touche jamais. La première fois (et après toute modification de `deploy/ssh/10-deplay-port.conf`) :
+  `update.sh` n'y touche jamais. **Piège rencontré en production (29/10/2026) à ne pas reproduire** : sur un système récent,
+  `ssh.socket` (systemd) tient lui-même les sockets d'écoute, et un générateur (`systemd-ssh-generator`) lit tout seul les
+  lignes `Port` de `sshd_config` pour les reproduire dans `/run/systemd/generator/ssh.socket.d/`. Un `override.conf` ajouté à
+  la main dans `/etc/systemd/system/ssh.socket.d/` (pour « ajouter » le port 2222) crée alors un **doublon** avec ce que le
+  générateur a déjà produit → `ssh.socket` échoue à démarrer (`Result: resources`) → le port 22 se libère → le honeypot (qui
+  retente toutes les 5 s) le prend à la place du vrai sshd. **Ne jamais créer ce fichier** : le seul réglage nécessaire est
+  `Port` dans `sshd_config.d/`, rien d'autre. Et `systemctl reload ssh` ne suffit pas pour qu'un *nouveau* port soit écouté :
+  il faut `systemctl restart ssh.socket` (sans risque pour les connexions déjà ouvertes : `KillMode=process` sur `ssh.service`
+  ne touche pas les processus déjà établis, seulement le futur service).
   1. Copier `deploy/ssh/10-deplay-port.conf` dans `/etc/ssh/sshd_config.d/`, avec `Port 22` **en plus** de `Port 2222` dans un
-     premier temps (sshd accepte plusieurs lignes `Port`) : `sshd -t && systemctl reload ssh`.
+     premier temps (plusieurs lignes `Port` sont additives) : `sshd -t && systemctl daemon-reload && systemctl restart ssh.socket`.
   2. Dans **une deuxième session**, vérifier que `ssh -p 2222 deplay-vps` fonctionne, sans fermer la première.
-  3. Seulement alors, retirer `Port 22` du fichier (ne garder que `Port 2222`) : `sshd -t && systemctl reload ssh`, puis
-     démarrer `deplay-honeypot` pour qu'il prenne le port 22.
-  4. Mettre à jour `~/.ssh/config` (`Port 2222` sur l'alias du serveur) et l'ouverture du pare-feu (`ufw allow 2222/tcp`).
+  3. Seulement alors, retirer `Port 22` du fichier (ne garder que `Port 2222`) : `sshd -t && systemctl daemon-reload &&
+     systemctl restart ssh.socket`, puis démarrer `deplay-honeypot` pour qu'il prenne le port 22 (`systemctl enable --now deplay-honeypot`).
+  4. Mettre à jour `~/.ssh/config` (`Port 2222` sur l'alias du serveur) et l'ouverture du pare-feu (`ufw allow 2222/tcp` **et**
+     la règle équivalente côté pare-feu de l'hébergeur si le VPS en a un séparé d'ufw, ex. Contabo).
 - **Dépannage** : `journalctl -u deplay-honeypot` ; `tail -f /var/lib/deplay-honeypot/sessions.jsonl` ; `systemctl status deplay-honeypot`.
