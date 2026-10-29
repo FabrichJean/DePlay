@@ -149,17 +149,26 @@ function start() {
     if (active >= MAX_CONCURRENT || rateLimited(ip)) { client.end(); return }
     active++
     counters.connects++
+    const returning = seenIps.has(ip)
+    if (seenIps.size >= SEEN_IPS_MAX) seenIps.clear() // registre de passage, pas un vrai état à préserver à tout prix
+    seenIps.add(ip)
     let tries = 0
     let user = ''
-    log({ event: 'connect', ip, sessionId, port: info.port, client: clip(info.header?.identRaw, 200) })
+    log({ event: 'connect', ip, sessionId, port: info.port, client: clip(info.header?.identRaw, 200), returning })
 
     client.on('authentication', (authCtx) => {
       user = clip(authCtx.username, 80)
       if (authCtx.method === 'password') {
         tries++
-        log({ event: 'auth', ip, sessionId, user, password: clip(authCtx.password, 80), tries })
-        // Le premier essai échoue toujours (un vrai serveur se trompe parfois) : plus crédible qu'une réussite immédiate.
-        if (tries === 1) return authCtx.reject(['password'])
+        // Le premier essai échoue toujours (un vrai serveur se trompe parfois) : plus crédible qu'une réussite
+        // immédiate. Sauf pour une adresse déjà venue dans une session précédente : inutile de refaire le même
+        // numéro à quelqu'un qui l'a déjà vu, on lui rend directement le faux shell. `accepted` (pas seulement
+        // `tries`) dit explicitement si CETTE tentative a marché : indispensable pour les lecteurs du journal
+        // (deploy/sentinel/lib.mjs, sentinel-admin), sinon ils ne peuvent plus déduire l'acceptation du seul nombre
+        // d'essais une fois ce raccourci en place.
+        const accepted = tries > 1 || returning
+        log({ event: 'auth', ip, sessionId, user, password: clip(authCtx.password, 80), tries, accepted })
+        if (!accepted) return authCtx.reject(['password'])
         counters.logins++
         return authCtx.accept()
       }
