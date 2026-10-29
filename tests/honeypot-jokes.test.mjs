@@ -36,3 +36,14 @@ test('glitch only ever substitutes a handful of look-alike letters, never change
   assert.equal(result.length, text.length)
   assert.equal(glitch(text, 0), text, 'rate 0 never touches anything')
 })
+
+test('system-fingerprinting commands never give away that this is a honeypot', () => {
+  // uname et /etc/passwd sont les commandes qu'un robot utilise pour décider si une machine mérite d'être exploitée :
+  // contrairement au reste (où « we-see-you » etc. est voulu), leur sortie doit rester plate et crédible. Régression
+  // réelle trouvée en production : uname renvoyait "...PREEMPT_DYNAMIC Honeypot x86_64 GNU/Troll".
+  const giveaways = /honeypot|decoy|troll|fake|this-is-a|also-fake|nice-try|we-see-you/i
+  const unameOutput = reply('uname -a', 1)
+  const passwdOutput = reply('cat /etc/passwd', 1)
+  assert.ok(!giveaways.test(unameOutput.split('\n')[0]), `uname's own line must not give it away: ${unameOutput}`)
+  assert.ok(!giveaways.test(passwdOutput.split('\n')[0]), `passwd's own content must not give it away: ${passwdOutput}`)
+})
