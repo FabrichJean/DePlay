@@ -24,6 +24,7 @@ const tabs: { label: string, to: string, icon: IconName }[] = [
   { label: 'Announcements', to: '/admin/announcements', icon: 'megaphone' },
   { label: 'News', to: '/admin/news', icon: 'rocket' },
   { label: 'Tokens', to: '/admin/tokens', icon: 'key' },
+  { label: 'Android', to: '/admin/android', icon: 'download' },
   { label: 'Storage', to: '/admin/storage', icon: 'hardDrive' },
   { label: 'Audit', to: '/admin/audit', icon: 'fileText' },
   { label: 'Threats', to: '/admin/threats', icon: 'alert' },

@@ -8,6 +8,8 @@ const UNSAFE = new Set(['POST', 'PUT', 'PATCH', 'DELETE'])
 export default defineEventHandler((event) => {
   if (!UNSAFE.has(event.method) || !event.path.startsWith('/api/')) return
   if (getHeader(event, 'authorization')?.startsWith('Bearer dpl_')) return
+  // Le site public demande un lien de téléchargement depuis son propre domaine : origine exacte exigée (voir app-cors.ts)
+  if (event.path.startsWith('/api/app/') && landingOrigins().includes(getHeader(event, 'origin') ?? '')) return
 
   const site = getHeader(event, 'sec-fetch-site')
   if (site && site !== 'same-origin' && site !== 'none') {
