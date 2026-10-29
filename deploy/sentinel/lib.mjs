@@ -633,7 +633,9 @@ export function scanHoneypot(lines, sessions = new Map()) {
         `${login}${pass}. This port is not the real SSH server: nothing they see or type is real, and no command here ever runs.${typed}`,
         ip, `honeypot.ssh:${sessionId}`, { data: { ip, sessionId, user: entry.user, commands: entry.commands.slice(-30) } }))
     }
-    if (event.event === 'auth' && Number(event.tries) >= 2) {
+    // `accepted` est explicite depuis que le honeypot laisse entrer une adresse déjà venue dès son premier essai
+    // (plus de fausse première tentative refusée pour elle) : se fier au seul nombre d'essais ne suffirait plus.
+    if (event.event === 'auth' && event.accepted === true) {
       const entry = get()
       entry.user = event.user || entry.user
       if (event.password) entry.password = String(event.password).slice(0, 60)
