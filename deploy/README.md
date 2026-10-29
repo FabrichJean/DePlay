@@ -176,3 +176,15 @@ sudo /opt/deplay/deploy/setup-domains.sh
 - **Adresses données aux utilisateurs** : celles de `ondeplay.fabrich.site` (DNS), ou `DEPLAY_SERVER_IPS`.
 - **Administration** : onglet « Domains » (liste, état, expiration, retrait avec audit). Une alerte de la plateforme prévient si un certificat expire dans moins de 10 jours.
 - **Dépannage** : `sudo -u deplay sudo -n /opt/deplay/deploy/domain-route.sh ready` ; `journalctl -u deplay-worker | grep -i domain` ; `certbot certificates` ; `systemctl list-timers | grep certbot`.
+
+## Messages aux scanners et bannière SSH
+
+Deux petits dispositifs de dissuasion, avec une touche d'humour (aucune donnée n'est exposée, tout reste dans les journaux).
+
+- **Web** : `deploy/nginx/deplay-decoy.conf` répond **404** avec un message (et l'adresse du visiteur) aux chemins que les scanners cherchent
+  (`/.env`, `/.git`, `/wp-login.php`, `/phpmyadmin`, `/ecp`…). Toujours un 404 : un 200 déclencherait l'alerte « fichier sensible exposé ».
+  À copier dans `/www/server/panel/vhost/deplay-snippets/decoy.conf` ; chaque bloc HTTPS de `deplay-app.conf`, `deplay-landing.conf` et
+  `deplay-sites.conf` l'inclut. Après modification : `nginx -t && nginx -s reload`.
+- **SSH** : `deploy/ssh/deplay-banner` (texte) et `deploy/ssh/70-deplay-banner.conf` à copier dans `/etc/ssh/` et `/etc/ssh/sshd_config.d/`.
+  Valider avec `sshd -t`, puis `systemctl reload ssh` (les sessions ouvertes restent). La sentinelle signale ce changement dans `/etc/ssh` :
+  c'est normal, à marquer comme résolu.
