@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import {
   parseAuthLine, AuthMonitor, parseAccessLine, classifyRequest, WebMonitor, scanProcess, CpuWatch, parseListeners, parseConnections,
   newListeners, scanConnections, diffFiles, classifyPath, describeAccounts, describeKeys, ufwOpenPorts, portIsOpen, postureChecks,
+  scanHoneypot,
 } from '../deploy/sentinel/lib.mjs'
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
@@ -296,4 +297,30 @@ test('firewall rules and the hardening report', () => {
   assert.equal(bad.find((c) => c.id === 'ssh-root').status, 'fail')
   assert.equal(bad.find((c) => c.id === 'firewall').status, 'fail')
   assert.equal(bad.find((c) => c.id === 'exposed-services').status, 'fail')
+})
+
+test('honeypot SSH: a successful fake login, then each command, produces an updated critical finding', () => {
+  const sessions = new Map()
+  const connect = JSON.stringify({ event: 'connect', ip: '5.5.5.5', sessionId: 's1', port: 1 })
+  const authFail = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'a', tries: 1 })
+  const authOk = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'toor', tries: 2 })
+  // La connexion et le premier échec de mot de passe ne produisent rien : trop de bruit pour pas assez de certitude.
+  assert.deepEqual(scanHoneypot([connect, authFail], sessions), [])
+  const afterLogin = scanHoneypot([authOk], sessions)
+  assert.equal(afterLogin.length, 1)
+  assert.equal(afterLogin[0].severity, 'critical')
+  assert.equal(afterLogin[0].kind, 'honeypot.ssh')
+  assert.match(afterLogin[0].detail, /toor/)
+  assert.match(afterLogin[0].detail, /No command typed yet/)
+  const cmd1 = JSON.stringify({ event: 'command', ip: '5.5.5.5', sessionId: 's1', user: 'root', index: 1, command: 'whoami' })
+  const cmd2 = JSON.stringify({ event: 'command', ip: '5.5.5.5', sessionId: 's1', user: 'root', index: 2, command: 'rm -rf /' })
+  const afterCommands = scanHoneypot([cmd1, cmd2], sessions)
+  assert.equal(afterCommands.length, 2, 'one updated finding per command')
+  assert.equal(afterCommands[0].fingerprint, afterLogin[0].fingerprint, 'same session, same empreinte: the app aggregates')
+  assert.match(afterCommands[1].detail, /whoami.*rm -rf \//)
+  const disconnect = JSON.stringify({ event: 'disconnect', ip: '5.5.5.5', sessionId: 's1', commands: 2 })
+  assert.deepEqual(scanHoneypot([disconnect], sessions), [])
+  assert.equal(sessions.size, 0, 'the session is forgotten once it ends')
+  // Une ligne illisible, ou sans sessionId/ip, est ignorée plutôt que de faire planter la sentinelle
+  assert.deepEqual(scanHoneypot(['not json', '{}', JSON.stringify({ event: 'command', ip: '1.1.1.1' })]), [])
 })
