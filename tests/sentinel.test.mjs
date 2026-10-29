@@ -8,6 +8,7 @@ import {
 
 const sha = (text) => createHash('sha256').update(text).digest('hex')
 const T = '2026-10-29T08:16:22.205126+01:00 vps '
+const clock = () => Date.parse('2026-10-29T08:30:00+01:00')
 const ids = (list) => list.map((item) => item.kind)
 
 test('auth lines from the real server are understood', () => {
@@ -26,7 +27,7 @@ test('auth lines from the real server are understood', () => {
 })
 
 test('SSH guessing is aggregated per address and day, with deltas', () => {
-  const monitor = new AuthMonitor({})
+  const monitor = new AuthMonitor({ now: clock })
   for (let i = 0; i < 30; i++) monitor.feed(`${T}sshd[1]: Invalid user u${i} from 2.57.122.76 port ${i}`)
   for (let i = 0; i < 5; i++) monitor.feed(`${T}sshd[1]: Invalid user x from 9.9.9.9 port ${i}`)
   const first = monitor.flush()
@@ -44,7 +45,7 @@ test('SSH guessing is aggregated per address and day, with deltas', () => {
 })
 
 test('successful logins: new address, new key, password, after guessing', () => {
-  const monitor = new AuthMonitor({ knownIps: ['1.1.1.1'], knownKeys: ['SHA256:known'] })
+  const monitor = new AuthMonitor({ now: clock, knownIps: ['1.1.1.1'], knownKeys: ['SHA256:known'] })
   assert.deepEqual(monitor.feed(`${T}sshd[1]: Accepted publickey for root from 1.1.1.1 port 1 ssh2: ED25519 SHA256:known`), [])
   const newIp = monitor.feed(`${T}sshd[1]: Accepted publickey for root from 5.5.5.5 port 1 ssh2: ED25519 SHA256:known`)
   assert.deepEqual(ids(newIp), ['ssh.login.new-ip'])
@@ -62,7 +63,7 @@ test('successful logins: new address, new key, password, after guessing', () => 
 })
 
 test('learning mode records history without alerts', () => {
-  const monitor = new AuthMonitor({ learning: true })
+  const monitor = new AuthMonitor({ now: clock, learning: true })
   assert.deepEqual(monitor.feed(`${T}sshd[1]: Accepted publickey for root from 7.7.7.7 port 1 ssh2: ED25519 SHA256:abc`), [])
   assert.deepEqual(monitor.feed(`${T}useradd[99]: new user: name=old, UID=1`), [])
   monitor.learning = false
@@ -71,7 +72,7 @@ test('learning mode records history without alerts', () => {
 })
 
 test('account creation, privilege changes, sudo', () => {
-  const monitor = new AuthMonitor({})
+  const monitor = new AuthMonitor({ now: clock })
   assert.equal(monitor.feed(`${T}useradd[99]: new user: name=backdoor, UID=1002, GID=1002`)[0].severity, 'high')
   assert.equal(monitor.feed(`${T}usermod[99]: add 'backdoor' to group 'sudo'`)[0].kind, 'user.privilege')
   assert.deepEqual(monitor.feed(`${T}usermod[99]: add 'bob' to group 'video'`), [], 'harmless groups are ignored')
@@ -113,7 +114,7 @@ test('requests are classified', () => {
 })
 
 test('web monitor: probes, exploits, exposed files, floods, auth floods', () => {
-  const monitor = new WebMonitor({})
+  const monitor = new WebMonitor({ now: clock })
   const out = []
   for (const path of ['/.env', '/wp-login.php', '/.git/config', '/phpmyadmin/']) out.push(...monitor.feed(line('45.1.1.1', path), 'site-a.log'))
   assert.deepEqual(out, [])
@@ -144,19 +145,19 @@ test('web monitor: probes, exploits, exposed files, floods, auth floods', () => 
   for (let i = 0; i < 31; i++) auth.push(...monitor.feed(line('45.1.1.6', '/api/login', 401, { method: 'POST' }), 'site-a.log'))
   assert.deepEqual(ids(auth), ['web.auth-flood'])
   // Une application monopage répond 200 à tout, même à /.env : même taille que l'accueil, ou même taille pour plusieurs chemins
-  const spa = new WebMonitor({})
+  const spa = new WebMonitor({ now: clock })
   for (let i = 0; i < 3; i++) spa.feed(line('1.1.1.1', '/', 200, { bytes: 18427 }), 'spa.log')
   spa.feed(line('45.1.1.9', '/.env', 200, { bytes: 18427 }), 'spa.log')
   assert.equal(spa.flush().filter((item) => item.kind === 'web.exposed-file').length, 0)
-  const catchAll = new WebMonitor({})
+  const catchAll = new WebMonitor({ now: clock })
   for (const path of ['/.env', '/backup/.env', '/old/.env', '/admin/.env']) catchAll.feed(line('45.1.1.7', path, 200, { bytes: 1447 }), 'catch.log')
   assert.equal(catchAll.flush().filter((item) => item.kind === 'web.exposed-file').length, 0, 'the same size for four paths is a catch-all page')
-  const real = new WebMonitor({})
+  const real = new WebMonitor({ now: clock })
   real.feed(line('45.1.1.9', '/.git/config', 200, { bytes: 94 }), 'spa.log')
   real.feed(line('45.1.1.9', '/wp-login.php', 404, { bytes: 548 }), 'spa.log')
   assert.equal(real.flush().filter((item) => item.kind === 'web.exposed-file')[0].subject, '/.git/config', 'a lone file with its own size is real')
-  assert.deepEqual(new WebMonitor({}).feed(line('45.1.1.8', '/?file=../../.env', 200, { bytes: 500 }), 'x.log'), [])
-  assert.deepEqual(new WebMonitor({ trusted: ['9.9.9.9'] }).feed(line('9.9.9.9', '/.env', 200), 'x'), [], 'trusted addresses are ignored')
+  assert.deepEqual(new WebMonitor({ now: clock }).feed(line('45.1.1.8', '/?file=../../.env', 200, { bytes: 500 }), 'x.log'), [])
+  assert.deepEqual(new WebMonitor({ now: clock, trusted: ['9.9.9.9'] }).feed(line('9.9.9.9', '/.env', 200), 'x'), [], 'trusted addresses are ignored')
 })
 
 test('processes: miners, reverse shells, temporary folders, web shells', () => {
@@ -224,6 +225,9 @@ LISTEN 0 128 [::]:4444 [::]:* users:(("nc",pid=777,fd=3))`
   const miner = scanConnections(conns)
   assert.deepEqual(ids(miner), ['net.miner-connection'])
   assert.equal(miner[0].severity, 'critical')
+  const inbound = parseConnections('0 0 10.0.0.5:22 39.105.146.165:45560 users:(("sshd",pid=1,fd=4))')
+  assert.deepEqual(scanConnections(inbound, { listening: new Set([22]) }), [], 'an inbound client whose ephemeral port is a pool port is not a miner')
+  assert.equal(scanConnections(inbound).length, 1, 'without the listening ports it would look outbound')
   const spam = scanConnections(Array.from({ length: 6 }, (_, i) => ({ local: 'a', remote: `8.8.8.${i}`, rport: 25, proc: 'php', pid: 1 })))
   assert.equal(spam[0].kind, 'net.spam')
   assert.deepEqual(scanConnections(Array.from({ length: 6 }, () => ({ local: 'a', remote: '8.8.8.8', rport: 25, proc: 'smtp', pid: 1 }))), [], 'the mail server is expected')

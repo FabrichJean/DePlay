@@ -286,7 +286,7 @@ export class WebMonitor {
     for (const [ip, entry] of this.ips) {
       const sites = [...entry.sites].join(', ')
       if (entry.probePending > 0 && entry.probes >= 3) {
-        out.push(finding('web', 'web.probe', 'low', `Scanner looking for hidden files from ${ip}`, `${entry.probes} requests today for paths such as ${[...entry.paths].slice(0, 5).join(', ')}${sites ? ` on ${sites}` : ''}. Nothing answered 200 unless an “exposed file” alert says so.`, ip, `web.probe:${ip}:${entry.day}`, { count: entry.probePending, data: { ip, total: entry.probes, paths: [...entry.paths].slice(0, 15), sites: [...entry.sites] } }))
+        out.push(finding('web', 'web.probe', 'low', `Scanner looking for hidden files from ${ip}`, `${entry.probes} request${entry.probes > 1 ? 's' : ''} today for paths such as ${[...entry.paths].slice(0, 5).join(', ')}${sites ? ` on ${sites}` : ''}. Nothing answered 200 unless an “exposed file” alert says so.`, ip, `web.probe:${ip}:${entry.day}`, { count: entry.probePending, data: { ip, total: entry.probes, paths: [...entry.paths].slice(0, 15), sites: [...entry.sites] } }))
         entry.probePending = 0
       }
       if (entry.exploitPending > 0) {
@@ -295,7 +295,7 @@ export class WebMonitor {
         entry.exploitPending = 0
       }
       if (entry.scannerPending > 0) {
-        out.push(finding('web', 'web.scanner', 'low', `Security scanner identified from ${ip}`, `The user agent announces an attack or scanning tool (${entry.scanner} requests today).`, ip, `web.scanner:${ip}:${entry.day}`, { count: entry.scannerPending, data: { ip } }))
+        out.push(finding('web', 'web.scanner', 'low', `Security scanner identified from ${ip}`, `The user agent announces an attack or scanning tool (${entry.scanner} request${entry.scanner > 1 ? 's' : ''} today).`, ip, `web.scanner:${ip}:${entry.day}`, { count: entry.scannerPending, data: { ip } }))
         entry.scannerPending = 0
       }
       if (now - (entry.minute * 60_000) > 30 * 60_000) this.ips.delete(ip)
@@ -443,12 +443,18 @@ export function newListeners(listeners, known, learning = false) {
   return out
 }
 
-/** Connexions sortantes douteuses : pools de minage, courrier non sollicité, balayage de ports */
-export function scanConnections(connections, { synSent = [] } = {}) {
+const localPort = (local) => Number(String(local).slice(String(local).lastIndexOf(':') + 1))
+
+/**
+ * Connexions sortantes douteuses : pools de minage, courrier non sollicité, balayage de ports.
+ * `listening` : ports locaux en écoute ; une connexion qui arrive sur l'un d'eux est entrante (le port distant est alors un port
+ * éphémère choisi par le client, qui peut tomber sur 45560 sans rien signifier).
+ */
+export function scanConnections(connections, { synSent = [], listening = new Set() } = {}) {
   const out = []
   const spam = new Map()
   for (const c of connections) {
-    if (isPrivate(c.remote)) continue
+    if (isPrivate(c.remote) || listening.has(localPort(c.local))) continue
     if (MINING_PORTS.has(c.rport)) {
       out.push(finding('host', 'net.miner-connection', 'critical', `Connection to a mining-pool port (${c.remote}:${c.rport})`, `${c.proc || 'A process'} (pid ${c.pid}) is connected to ${c.remote}:${c.rport}, a port used by crypto-mining pools.`, c.proc || c.remote, `net.miner-connection:${c.proc}:${c.remote}:${c.rport}`, { data: c }))
     }
