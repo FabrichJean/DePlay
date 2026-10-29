@@ -1,0 +1,9 @@
+{
+  "name": "deplay-honeypot",
+  "private": true,
+  "type": "module",
+  "description": "Faux serveur SSH sur le port 22 : voir honeypot.mjs. Dossier à part (et sa propre dépendance) pour ne jamais toucher node_modules de l'application.",
+  "dependencies": {
+    "ssh2": "^1.17.0"
+  }
+}

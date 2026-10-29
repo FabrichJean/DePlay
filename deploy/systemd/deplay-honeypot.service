@@ -1,0 +1,44 @@
+[Unit]
+Description=Deplay SSH honeypot (fake shell on port 22; the real sshd lives elsewhere)
+Documentation=file:///opt/deplay/CONTEXT.md
+After=network.target
+
+[Service]
+Type=simple
+User=deplay-honeypot
+Group=deplay-honeypot
+# Le code vit dans deploy/ (propriété de root) : le compte qui l'exécute ne peut pas le modifier
+ExecStart=/opt/node22/bin/node /opt/deplay/deploy/honeypot/honeypot.mjs
+Environment=NODE_ENV=production NODE_PATH=/opt/deplay/deploy/honeypot/node_modules HONEYPOT_PORT=22 HONEYPOT_HOST_KEY=/var/lib/deplay-honeypot/host.key HONEYPOT_LOG=/var/lib/deplay-honeypot/sessions.jsonl
+Restart=always
+RestartSec=5
+Nice=15
+IOSchedulingClass=idle
+CPUQuota=20%
+MemoryMax=192M
+TasksMax=64
+
+# Bac à sable : un compte système sans domicile, sans droit, qui ne peut écrire que dans son propre dossier ; la seule
+# capacité accordée est de pouvoir écouter le port 22 sans être root (CAP_NET_BIND_SERVICE).
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/deplay-honeypot
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

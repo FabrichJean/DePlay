@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import {
   AuthMonitor, WebMonitor, CpuWatch, scanProcess, parseListeners, parseConnections, newListeners, scanConnections, diffFiles,
-  describeAccounts, describeKeys, ufwOpenPorts, postureChecks, finding,
+  describeAccounts, describeKeys, ufwOpenPorts, postureChecks, finding, scanHoneypot,
 } from './lib.mjs'
 
 const run = promisify(execFile)
@@ -261,6 +261,16 @@ async function collectNetwork() {
   emit(scanConnections(established, { synSent, listening: new Set(listeners.map((l) => l.port)) }))
 }
 
+// ───────────── honeypot SSH ─────────────
+
+const HONEYPOT_LOG = process.env.SENTINEL_HONEYPOT_LOG || '/var/lib/deplay-honeypot/sessions.jsonl'
+const honeypotSessions = new Map()
+
+async function collectHoneypot() {
+  const lines = readNew(HONEYPOT_LOG, { fromStart: ONCE })
+  emit(scanHoneypot(lines, honeypotSessions))
+}
+
 // ───────────── intégrité ─────────────
 
 const WATCH_FILES = ['/etc/passwd', '/etc/shadow', '/etc/group', '/etc/gshadow', '/etc/sudoers', '/etc/hosts', '/etc/environment', '/etc/profile', '/etc/bash.bashrc', '/etc/ld.so.preload', '/etc/crontab', '/etc/rc.local', '/etc/nsswitch.conf', '/root/.ssh/authorized_keys', '/root/.bashrc', '/root/.profile', '/root/.bash_profile']
@@ -412,6 +422,7 @@ async function collectPosture() {
 const collectors = [
   { name: 'auth', every: 5_000, fn: collectAuth },
   { name: 'web', every: 10_000, fn: collectWeb },
+  { name: 'honeypot', every: 5_000, fn: collectHoneypot },
   { name: 'processes', every: 30_000, fn: collectProcesses },
   { name: 'network', every: 30_000, fn: collectNetwork },
   { name: 'integrity', every: 5 * 60_000, fn: collectIntegrity },
