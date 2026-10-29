@@ -606,3 +606,48 @@ export function postureChecks(facts) {
   else if (facts.deployPerms) add('deploy-perms', 'ok', 'Root-run scripts are protected', 'deploy/ and config/ belong to root and nobody else can write to them.')
   return checks
 }
+
+// ───────────── honeypot SSH ─────────────
+
+/**
+ * Lignes JSONL du honeypot SSH (deploy/honeypot/honeypot.mjs, port 22 : le vrai sshd a déménagé) → constats. `sessions`
+ * (persisté par l'appelant entre deux tours) garde, par session, ce qui a déjà été vu : chaque pas supplémentaire (connexion
+ * réussie, puis chaque commande) renvoie un constat mis à jour sur la même empreinte, ce qui donne dans Threats la
+ * transcription de ce que l'intrus a tapé. Aucune ambiguïté possible : ce port n'a aucun usage légitime.
+ */
+export function scanHoneypot(lines, sessions = new Map()) {
+  const out = []
+  for (const line of lines) {
+    let event
+    try { event = JSON.parse(line) } catch { continue }
+    if (!event || typeof event !== 'object') continue
+    const { sessionId, ip } = event
+    if (!sessionId || !ip) continue
+    const get = () => sessions.get(sessionId) ?? { ip, user: '', password: '', commands: [] }
+    const report = (entry) => {
+      const shown = entry.commands.slice(-10)
+      const login = entry.user ? `Logged in as “${entry.user}”` : 'Logged in'
+      const pass = entry.password ? ` with password “${entry.password}”` : ''
+      const typed = entry.commands.length ? ` ${entry.commands.length} command${entry.commands.length > 1 ? 's' : ''} so far: ${shown.join(' ; ')}${entry.commands.length > shown.length ? ' …' : ''}.` : ' No command typed yet.'
+      out.push(finding('host', 'honeypot.ssh', 'critical', `SSH honeypot: someone got in (${ip})`,
+        `${login}${pass}. This port is not the real SSH server: nothing they see or type is real, and no command here ever runs.${typed}`,
+        ip, `honeypot.ssh:${sessionId}`, { data: { ip, sessionId, user: entry.user, commands: entry.commands.slice(-30) } }))
+    }
+    if (event.event === 'auth' && Number(event.tries) >= 2) {
+      const entry = get()
+      entry.user = event.user || entry.user
+      if (event.password) entry.password = String(event.password).slice(0, 60)
+      sessions.set(sessionId, entry)
+      report(entry)
+    } else if (event.event === 'command' || event.event === 'exec') {
+      const entry = get()
+      entry.user = event.user || entry.user
+      entry.commands.push(String(event.command ?? '').slice(0, 200))
+      sessions.set(sessionId, entry)
+      report(entry)
+    } else if (event.event === 'disconnect') {
+      sessions.delete(sessionId)
+    }
+  }
+  return out
+}
