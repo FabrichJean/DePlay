@@ -2,6 +2,8 @@
 import { PRESETS } from '~/constants/presets'
 import type { CreatedProject, WebsiteProjectInput } from '~/types/website'
 import { envVariablesError } from '~/utils/env-variables'
+import { checkSignature } from '~/utils/upload-snapshot'
+import type { CheckState } from '~/components/website/StepCheck.vue'
 
 const NAME_PATTERN = /^[a-z0-9-]{3,40}$/
 const MAX_UPLOAD_BYTES = 200 * 1024 * 1024
@@ -29,7 +31,9 @@ const form = reactive<WebsiteProjectInput>({
 
 const current = ref(0)
 const uploadedFiles = ref<File[]>([])
-const errors = ref<Partial<Record<keyof WebsiteProjectInput | 'files', string>>>({})
+const errors = ref<Partial<Record<keyof WebsiteProjectInput | 'files' | 'check', string>>>({})
+// Résultat de l'étape « Check & optimize » : bloque l'étape suivante tant qu'un problème certain n'est pas corrigé
+const check = ref<CheckState>({ status: 'idle', analysis: null, error: '', signature: '' })
 const submitting = ref(false)
 const submitError = ref('')
 const uploadProgress = ref<UploadProgress | null>(null)
@@ -73,9 +77,17 @@ const steps = computed(() => {
       label: 'Environment variables',
       summary: form.env.length ? `${form.env.length} variable${form.env.length > 1 ? 's' : ''}` : 'None',
     },
+    { key: 'check', label: 'Check & optimize', summary: checkSummary() },
     { key: 'review', label: 'Review & deploy' },
   ]
 })
+
+function checkSummary(): string {
+  const summary = check.value.analysis?.summary
+  if (!summary) return check.value.status === 'failed' ? 'Not checked' : ''
+  if (summary.errors) return `${summary.errors} to fix`
+  return summary.warnings ? `${summary.warnings} to review` : 'All good'
+}
 
 function sourceSummary(): string {
   if (form.source === 'upload') {
@@ -85,10 +97,31 @@ function sourceSummary(): string {
   return form.repository ? `${form.repository} · ${form.branch}` : ''
 }
 
+// Le message « corrigez d'abord » disparaît dès que l'analyse change
+watch(check, () => { if (errors.value.check) errors.value = { ...errors.value, check: undefined } })
+
+// Un correctif de l'étape de vérification change plusieurs champs d'un coup, y compris le framework : ses commandes ne doivent pas être remplacées
+let applyingFix = false
+const PATCHABLE = new Set(['type', 'runtime', 'preset', 'rootDirectory', 'installCommand', 'buildCommand', 'outputDirectory', 'startCommand', 'branch', 'name'])
+async function applyFix(patch: Record<string, unknown>) {
+  applyingFix = true
+  for (const [key, value] of Object.entries(patch)) {
+    if (key === 'envAdd' && Array.isArray(value)) {
+      const known = new Set(form.env.map((item) => item.key))
+      for (const name of value) if (typeof name === 'string' && !known.has(name)) form.env.push({ key: name, value: '' })
+    } else if (PATCHABLE.has(key) && typeof value === 'string') {
+      ;(form as unknown as Record<string, string>)[key] = value
+    }
+  }
+  await nextTick()
+  applyingFix = false
+}
+
 // Changer de framework remplit les commandes par défaut
 watch(
   () => form.preset,
   (preset) => {
+    if (applyingFix) return
     const defaults = PRESETS.find((item) => item.value === preset)
     if (!defaults) return
     form.installCommand = defaults.installCommand
@@ -122,6 +155,17 @@ function validateStep(step: number): boolean {
   if (step === 2) {
     const envError = envVariablesError(form.env)
     if (envError) result.env = envError
+  }
+
+  if (step === 3) {
+    const state = check.value
+    if (state.status === 'running' || (state.status === 'done' && state.signature !== checkSignature(form, uploadedFiles.value))) {
+      result.check = 'The check is still running. Wait a moment.'
+    } else if (state.status === 'done' && state.analysis && !state.analysis.ok) {
+      const count = state.analysis.summary.errors
+      result.check = `Fix the ${count} problem${count > 1 ? 's' : ''} marked in red: ${count > 1 ? 'they' : 'it'} would make the deployment fail.`
+    }
+    // Si l'analyse n'a pas pu avoir lieu (GitHub injoignable…), on ne bloque pas : le build dira ce qui ne va pas
   }
 
   errors.value = result
@@ -239,6 +283,10 @@ async function submit() {
           </template>
           <template #step-environment>
             <StepEnvironment :form="form" :files="uploadedFiles" :error="errors.env" />
+          </template>
+          <template #step-check>
+            <StepCheck v-model:state="check" :form="form" :files="uploadedFiles" @apply="applyFix" @goto="goTo" />
+            <p v-if="errors.check" class="banner" role="alert">{{ errors.check }}</p>
           </template>
           <template #step-review>
             <StepReview :form="form" @edit="goTo" />
