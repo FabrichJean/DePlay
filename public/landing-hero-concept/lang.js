@@ -9,6 +9,7 @@ window.DEPLAY_I18N = {
     'nav.runtimes': 'Runtimes',
     'nav.docs': 'Docs',
     'nav.cli': 'Command line',
+    'nav.android': 'Android',
     'nav.cta': 'Open Deplay',
 
     'hero.title': 'Ship your <span class="chip ic-globe">sites</span> and <span class="chip ic-term">APIs</span> without DevOps.',
@@ -111,6 +112,25 @@ window.DEPLAY_I18N = {
     'cli.title': 'Deploy straight from your terminal.',
     'cli.lede': 'Create a token in Settings, log in once, then ship any local folder with a single command. Builds are streamed live and your address is printed at the end. A token with shell access can also open a terminal on a project and share a running server.',
     'cli.docs': 'Read the CLI guide →',
+    'apk.tag': 'Android app',
+    'apk.title': 'Deplay in your pocket.',
+    'apk.lede': 'Follow your sites and services, read build logs live and redeploy from your phone. The app connects with a token you create in Settings, and is signed so Android can verify it.',
+    'apk.btn': 'Download for Android',
+    'apk.busy': 'Preparing your link…',
+    'apk.note.how': 'Your link is created for this browser session and expires in {min} min.',
+    'apk.note.started': 'Download started. This link works in this browser for {min} more minutes.',
+    'apk.note.signin': 'Sign in to Deplay to download the app.',
+    'apk.signin': 'Sign in',
+    'apk.note.error': 'The download could not start. Try again in a moment.',
+    'apk.card.name': 'Deplay for Android',
+    'apk.card.version': 'Version',
+    'apk.card.size': 'Size',
+    'apk.card.req': 'Requires',
+    'apk.card.req.v': 'Android 8.0 or later',
+    'apk.card.sha': 'SHA-256',
+    'apk.step.1': 'Download the file, then open it. Android asks once to allow installs from your browser.',
+    'apk.step.2': 'Create a token in Settings → CLI tokens on the platform.',
+    'apk.step.3': 'Paste it in the app: your projects appear.',
     'cli.t.login': '✔ Logged in',
     'cli.t.pack': '› Packing 12 files',
     'cli.t.up': '› Uploading',
@@ -279,6 +299,7 @@ window.DEPLAY_I18N = {
     'nav.runtimes': 'Runtimes',
     'nav.docs': 'Docs',
     'nav.cli': 'Ligne de commande',
+    'nav.android': 'Android',
     'nav.cta': 'Ouvrir Deplay',
 
     'hero.title': 'Publiez vos <span class="chip ic-globe">sites</span> et vos <span class="chip ic-term">API</span> sans DevOps.',
@@ -381,6 +402,25 @@ window.DEPLAY_I18N = {
     'cli.title': 'Déployez directement depuis votre terminal.',
     'cli.lede': 'Créez un jeton dans les paramètres, connectez-vous une fois, puis publiez n’importe quel dossier local en une commande. Le build s’affiche en direct et votre adresse est donnée à la fin. Un jeton avec accès au shell peut aussi ouvrir un terminal sur un projet et partager un serveur qui tourne.',
     'cli.docs': 'Lire le guide de la CLI →',
+    'apk.tag': 'Application Android',
+    'apk.title': 'Deplay dans votre poche.',
+    'apk.lede': 'Suivez vos sites et services, lisez les journaux de build en direct et redéployez depuis votre téléphone. L’application se connecte avec un jeton créé dans les paramètres, et elle est signée pour qu’Android puisse la vérifier.',
+    'apk.btn': 'Télécharger pour Android',
+    'apk.busy': 'Préparation de votre lien…',
+    'apk.note.how': 'Votre lien est créé pour cette session de navigateur et expire dans {min} min.',
+    'apk.note.started': 'Téléchargement lancé. Ce lien fonctionne dans ce navigateur pendant {min} min encore.',
+    'apk.note.signin': 'Connectez-vous à Deplay pour télécharger l’application.',
+    'apk.signin': 'Se connecter',
+    'apk.note.error': 'Le téléchargement n’a pas pu démarrer. Réessayez dans un instant.',
+    'apk.card.name': 'Deplay pour Android',
+    'apk.card.version': 'Version',
+    'apk.card.size': 'Taille',
+    'apk.card.req': 'Nécessite',
+    'apk.card.req.v': 'Android 8.0 ou plus récent',
+    'apk.card.sha': 'SHA-256',
+    'apk.step.1': 'Téléchargez le fichier puis ouvrez-le. Android demande une fois d’autoriser les installations depuis votre navigateur.',
+    'apk.step.2': 'Créez un jeton dans Paramètres → CLI tokens sur la plateforme.',
+    'apk.step.3': 'Collez-le dans l’application : vos projets apparaissent.',
     'cli.t.login': '✔ Connecté',
     'cli.t.pack': '› Préparation de 12 fichiers',
     'cli.t.up': '› Envoi',
@@ -566,6 +606,11 @@ window.DEPLAY_I18N = {
     var flag = document.getElementById('langFlag')
     if (flag) flag.textContent = FLAGS[lang] || FLAGS.en
     swapFilm(lang)
+    document.dispatchEvent(new CustomEvent('deplay:lang', { detail: lang }))
+  }
+  window.DEPLAY_T = function (key) {
+    var dict = window.DEPLAY_I18N[document.documentElement.lang] || window.DEPLAY_I18N.en
+    return dict[key] != null ? dict[key] : window.DEPLAY_I18N.en[key] || ''
   }
   function setLang(lang) {
     try { localStorage.setItem(KEY, lang) } catch (e) {}

@@ -18,6 +18,7 @@ export default defineNitroPlugin(() => {
   setTimeout(() => every(60_000, 'platform alerts', runPlatformAlerts), 45_000).unref()
   every(6 * 60 * 60_000, 'monitoring cleanup', pruneMonitoring)
   every(24 * 60 * 60_000, 'session history cleanup', pruneSessions)
+  every(24 * 60 * 60_000, 'app download links cleanup', pruneAppLinks)
   // Surveillance de sécurité : constats de la sentinelle du serveur, signaux de l'application, contrôles périodiques, résumé et nettoyage
   every(10_000, 'security ingest', ingestSentinel)
   every(30_000, 'security signals', flushSignals)

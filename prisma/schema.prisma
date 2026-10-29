@@ -517,3 +517,53 @@ model SecurityEvent {
   @@index([source, lastSeenAt])
   @@index([subject])
 }
+
+// Version de l'application mobile (APK Android), déposée par l'administration. Une seule version est « publiée » par plateforme :
+// c'est celle que le site public propose. Le fichier est sur le disque (storage/app-releases/), jamais servi directement par nginx.
+model AppRelease {
+  id          String    @id @default(cuid())
+  platform    String    @default("android")
+  versionName String
+  versionCode Int       @default(0)
+  /// Nom du fichier sur le disque (aléatoire) et nom proposé au téléchargement
+  file        String
+  fileName    String
+  bytes       Int
+  sha256      String
+  notes       String    @default("")
+  published   Boolean   @default(false)
+  uploadedBy  String    @default("")
+  uploadedAt  DateTime  @default(now())
+  publishedAt DateTime?
+
+  @@index([platform, published])
+}
+
+// Lien de téléchargement émis à un visiteur du site public. Le jeton n'est jamais stocké (empreinte SHA-256 seulement) ; il n'est valable
+// que pour la session de navigateur qui l'a demandé (cookie de visiteur, lui aussi stocké sous forme d'empreinte), pour une durée courte et
+// un nombre limité de téléchargements. Une ligne = un lien : c'est aussi le journal de suivi des téléchargements.
+model AppLink {
+  id              String    @id @default(cuid())
+  releaseId       String
+  tokenHash       String    @unique
+  /// Empreinte du cookie de visiteur
+  sessionId       String
+  /// Compte Deplay connecté au moment de la demande (vide : visiteur anonyme)
+  userId          String    @default("")
+  ip              String    @default("")
+  agent           String    @default("")
+  createdAt       DateTime  @default(now())
+  expiresAt       DateTime
+  downloads       Int       @default(0)
+  firstDownloadAt DateTime?
+  lastDownloadAt  DateTime?
+  /// Tout le fichier a été envoyé (pas un téléchargement interrompu)
+  completedAt     DateTime?
+  revokedAt       DateTime?
+  revokedBy       String    @default("")
+
+  @@index([createdAt])
+  @@index([releaseId])
+  @@index([userId])
+  @@index([sessionId])
+}
