@@ -205,6 +205,17 @@ Le formulaire de création d'un site ou d'un web service (`pages/new/website.vue
 - **Indices dans les journaux de build** (`buildHint` dans le worker) : après « Build failed », une ligne « Hint: » pour les échecs courants (script manquant, dossier de sortie absent, ERESOLVE, node-gyp, mémoire, port du service).
 - **Détection de la branche** : voir « Branche principale » plus haut.
 
+## 6 duodecies. Surveillance d'intrusion et d'abus (`deploy/sentinel/`, `worker/security-events.mjs`, `worker/content-scan.mjs`, `server/utils/security.ts`, `server/api/admin/threats*`, `pages/admin/threats.vue`)
+
+Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` § 4 bis.
+
+- **Table `SecurityEvent`** (migration `security_events`) : un constat = un fait (`fingerprint` unique) ; les répétitions s'additionnent (`count`), la gravité ne baisse jamais, un constat résolu qui revient plus de 2 h après est rouvert. États open / acknowledged / resolved / ignored ; « ignorer » enregistre une règle (type + sujet, `PlatformSetting security.ignore`) : les constats de même type et de même sujet arrivent déjà ignorés. Nettoyage : 90 jours (traités), 180 jours (tous).
+- **Sentinelle** (`deploy/sentinel/sentinel.mjs` + `lib.mjs`, service `deploy/systemd/deplay-sentinel.service`, installé et redémarré par `update.sh`) : root, bac à sable, code propriété de root. Chaque contrôle tourne à son rythme sans attendre les autres (journaux SSH 5 s, web 10 s, processus et réseau 30 s, intégrité 5 min, SUID et durcissement 1 h). Sortie dans `/var/lib/deplay-sentinel/` (`root:deplay`, setgid, fichiers 0640) : `events.jsonl` (rotation à 5 Mo, numéro de séquence), `heartbeat.json` (toutes les 5 s), `posture.json`, `state.json` (références apprises au premier démarrage : adresses et clés SSH de l'historique `auth.log*`, écouteurs, empreintes ; **les changements ensuite sont des alertes, jamais l'état initial**). Variables : `SENTINEL_DIR`, `SENTINEL_WEB_LOG_DIRS` (défaut `/www/wwwlogs`, `/var/log/deplay-sites`), `SENTINEL_TRUSTED_IPS`, `SENTINEL_SKIP` (essai). `node sentinel.mjs --once` fait un tour complet sans rien écrire.
+- **Application** : `ingestSentinel` (toutes les 10 s, curseur `security.cursor`, entrées validées par `sanitizeEvent`, conteneur retrouvé par son identifiant via `podman ps` pour nommer le projet), signaux agrégés en mémoire (`securitySignal`, écrits seulement au seuil), contrôles toutes les 5 min (`runAppChecks` : chaîne d'audit toutes les 30 min, comptes multi-pays ou multi-adresses, sentinelle muette). Alertes (`alertEvent`, via `notifyPlatform`) pour critical et high, 12 par heure au plus ; résumé toutes les 6 h pour le reste. Les alertes n'arrivent que si `DEPLAY_ALERT_EMAIL` (et SMTP) ou `DEPLAY_ALERT_WEBHOOK` sont réglés.
+- **Contenu** : le worker analyse un site après sa publication et un service avant son démarrage (`scanProject`, jamais bloquant), et tous les sites chaque nuit ou sur demande (`POST /api/admin/threats/scan` dépose `security.scanRequest`, le worker la lit).
+- **Administration** : onglet Threats (+ pastille), `GET /api/admin/threats`, `PATCH /api/admin/threats/[id]`, `POST …/bulk`, `…/scan`, `GET …/count` ; la page Security reprend l'état de la sentinelle et le bilan de durcissement du serveur.
+- **Tests** : `tests/sentinel.test.mjs` (règles sur de vraies lignes de journaux), `tests/content-scan.test.mjs`.
+
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.
