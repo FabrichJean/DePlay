@@ -258,7 +258,7 @@ async function collectNetwork() {
   state.initialized.listeners = true
   const established = parseConnections(await ss(['-H', '-tnp', 'state', 'established']))
   const synSent = parseConnections(await ss(['-H', '-tnp', 'state', 'syn-sent']))
-  emit(scanConnections(established, { synSent }))
+  emit(scanConnections(established, { synSent, listening: new Set(listeners.map((l) => l.port)) }))
 }
 
 // ───────────── intégrité ─────────────
