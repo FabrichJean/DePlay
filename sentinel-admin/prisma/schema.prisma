@@ -1,0 +1,115 @@
+// Base de données propre à sentinel-admin, séparée de celle de Deplay (prisma/dev.db de l'application) : même si
+// Deplay (l'application, sa base, ses secrets) était compromis ou effacé, l'historique de sécurité ici reste intact,
+// parce qu'il vient en direct des sources root (sentinelle, honeypot), jamais de l'application elle-même.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("SENTINEL_ADMIN_DATABASE_URL")
+}
+
+// Détections de sécurité (même modèle que SecurityEvent côté Deplay, ingéré en parallèle et indépendamment depuis les
+// mêmes fichiers bruts de la sentinelle : voir server/utils/events.ts).
+model SentinelEvent {
+  id          String    @id @default(cuid())
+  source      String // host | web | app | content | container | honeypot
+  kind        String
+  severity    String // info | low | medium | high | critical
+  title       String
+  detail      String
+  subject     String    @default("")
+  fingerprint String    @unique
+  status      String    @default("open") // open | acknowledged | resolved | ignored
+  count       Int       @default(1)
+  firstSeenAt DateTime  @default(now())
+  lastSeenAt  DateTime  @default(now())
+  data        String    @default("{}")
+  handledBy   String    @default("")
+  handledAt   DateTime?
+  note        String    @default("")
+
+  @@index([status, severity, lastSeenAt])
+  @@index([source])
+  @@index([subject])
+}
+
+// Une connexion au faux shell SSH, de la connexion TCP à la déconnexion : transcription complète pour pouvoir
+// rejouer exactement ce qu'un intrus a tapé et ce qu'il a reçu en retour.
+model HoneypotSession {
+  id          String    @id @default(cuid())
+  sessionId   String    @unique
+  ip          String
+  clientBanner String   @default("")
+  user        String    @default("")
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  commandCount Int      @default(0)
+  authTries   Int       @default(0)
+  passwords   String    @default("[]") // JSON : tous les mots de passe essayés, dans l'ordre
+  status      String    @default("active") // active | ended
+
+  commands HoneypotCommand[]
+
+  @@index([ip])
+  @@index([startedAt])
+}
+
+model HoneypotCommand {
+  id         String   @id @default(cuid())
+  sessionId  String
+  session    HoneypotSession @relation(fields: [sessionId], references: [sessionId], onDelete: Cascade)
+  index      Int
+  kind       String // command | exec
+  command    String
+  response   String   @default("")
+  at         DateTime @default(now())
+
+  @@index([sessionId, index])
+}
+
+// Règles « ignorer » : un type de constat, pour un sujet précis ou pour tous
+model IgnoreRule {
+  id        String   @id @default(cuid())
+  kind      String
+  subject   String   @default("")
+  createdAt DateTime @default(now())
+  createdBy String   @default("")
+
+  @@index([kind, subject])
+}
+
+// Audit des actions prises ici (qui a résolu/ignoré/marqué vu quoi, quand) : il n'y a qu'un mot de passe partagé,
+// donc le nom est juste ce que la personne a tapé en se connectant, à titre indicatif.
+model AdminAction {
+  id      String   @id @default(cuid())
+  at      DateTime @default(now())
+  by      String
+  action  String // acknowledge | resolve | ignore | reopen | ignore-rule-add | ignore-rule-remove
+  target  String // id du SentinelEvent ou de la HoneypotSession concerné
+  detail  String   @default("")
+
+  @@index([at])
+}
+
+// Un instantané du bilan de durcissement à chaque lecture, pour tracer son évolution dans le temps (graphique)
+model PostureSnapshot {
+  id      String   @id @default(cuid())
+  at      DateTime @default(now())
+  ok      Int
+  warn    Int
+  fail    Int
+  failing String   @default("[]") // JSON : identifiants des contrôles en échec à ce moment
+
+  @@index([at])
+}
+
+// Avancement de la lecture des fichiers bruts (sentinelle, honeypot) : décalage en octets, comme le fait la
+// sentinelle elle-même pour ses propres journaux, afin de ne jamais relire ni sauter de lignes entre deux passages.
+model IngestState {
+  path   String @id
+  ino    Int    @default(0)
+  pos    Int    @default(0)
+  carry  String @default("")
+}
