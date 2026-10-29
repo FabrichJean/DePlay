@@ -90,6 +90,15 @@ cp -R "$APP/public/landing-hero-concept/." "$LANDING/"
 cp "$APP/public/favicon.svg" "$LANDING/favicon.svg"
 chmod -R a+rX "$LANDING"
 
+echo "==> sentinelle de sécurité"
+# Surveillance en root, en lecture seule (deploy/sentinel/) : son dossier de sortie est lisible par deplay (l'application affiche et alerte), jamais modifiable par lui
+install -d -m 2750 -o root -g deplay /var/lib/deplay-sentinel
+chmod 2750 /var/lib/deplay-sentinel
+install -m 644 "$APP/deploy/systemd/deplay-sentinel.service" /etc/systemd/system/deplay-sentinel.service
+systemctl daemon-reload
+systemctl enable deplay-sentinel >/dev/null 2>&1 || true
+systemctl restart deplay-sentinel || echo "attention : la sentinelle de sécurité n'a pas démarré (journalctl -u deplay-sentinel)" >&2
+
 echo "==> redémarrage"
 # reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
 pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
@@ -103,4 +112,5 @@ if [ -x "$APP/deploy/firewall/deplay-egress.sh" ]; then "$APP/deploy/firewall/de
 sleep 5
 echo "app : HTTP $(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3100/)"
 echo "worker : $(systemctl is-active deplay-worker)"
+echo "sentinelle : $(systemctl is-active deplay-sentinel)"
 if systemctl cat deplay-shell >/dev/null 2>&1; then echo "shell : $(systemctl is-active deplay-shell)"; fi
