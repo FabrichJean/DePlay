@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="103dp" android:height="108dp"
+    android:viewportWidth="103" android:viewportHeight="108">
+    <group android:translateX="-12" android:translateY="-26">
+        <path android:pathData="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="20" android:startY="20" android:endX="115" android:endY="135" android:type="linear">
+                    <item android:offset="0" android:color="#3B82F6" />
+                    <item android:offset="1" android:color="#06B6D4" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" android:fillAlpha="0.92">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="20" android:startY="20" android:endX="115" android:endY="135" android:type="linear">
+                    <item android:offset="0" android:color="#3B82F6" />
+                    <item android:offset="1" android:color="#06B6D4" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:startX="20" android:startY="20" android:endX="115" android:endY="135" android:type="linear">
+                    <item android:offset="0" android:color="#3B82F6" />
+                    <item android:offset="1" android:color="#06B6D4" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

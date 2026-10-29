@@ -1,0 +1,9 @@
+# clé de signature et ses mots de passe : à ne jamais publier (voir README)
+*.jks
+*.keystore
+keystore.properties
+local.properties
+.gradle/
+build/
+app/build/
+*.apk
