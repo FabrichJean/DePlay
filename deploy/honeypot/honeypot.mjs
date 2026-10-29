@@ -10,10 +10,10 @@
 //
 // Usage : node honeypot.mjs   (service : deploy/systemd/deplay-honeypot.service)
 import ssh2 from 'ssh2'
-import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 
 const { Server } = ssh2
-import { dirname } from 'node:path'
+import { dirname, join } from 'node:path'
 import { reply, PROMPT, FAREWELL, MAX_COMMANDS_MESSAGE } from './jokes.mjs'
 
 const PORT = Number(process.env.HONEYPOT_PORT || 22)
@@ -29,8 +29,18 @@ const clip = (value, length) => String(value ?? '').slice(0, length)
 
 try { mkdirSync(dirname(LOG), { recursive: true, mode: 0o750 }) } catch { /* déjà là */ }
 
+// Limite la taille du journal : un honeypot très sollicité (ou volontairement inondé) ne doit jamais remplir le disque.
+// Une seule sauvegarde gardée, comme la sentinelle le fait pour ses propres événements.
+const LOG_MAX_BYTES = 20 * 1024 * 1024
+function rotateLogIfNeeded() {
+  try { if (statSync(LOG).size > LOG_MAX_BYTES) renameSync(LOG, join(dirname(LOG), 'sessions.1.jsonl')) } catch { /* pas encore de fichier */ }
+}
+
 function log(entry) {
-  try { appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', { mode: 0o640 }) } catch { /* le disque est plein ou le dossier a disparu : tant pis, on continue d'amuser */ }
+  try {
+    rotateLogIfNeeded()
+    appendFileSync(LOG, JSON.stringify({ at: new Date().toISOString(), ...entry }) + '\n', { mode: 0o640 })
+  } catch { /* le disque est plein ou le dossier a disparu : tant pis, on continue d'amuser */ }
 }
 
 // ───────────── limites (un honeypot ne doit jamais devenir, lui, un problème de disponibilité) ─────────────
