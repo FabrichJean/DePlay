@@ -10,15 +10,18 @@
 //
 // Usage : node honeypot.mjs   (service : deploy/systemd/deplay-honeypot.service)
 import ssh2 from 'ssh2'
-import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 
 const { Server } = ssh2
 import { dirname, join } from 'node:path'
 import { reply, PROMPT, FAREWELL, MAX_COMMANDS_MESSAGE } from './jokes.mjs'
 
+const START = Date.now()
+
 const PORT = Number(process.env.HONEYPOT_PORT || 22)
 const HOST_KEY = process.env.HONEYPOT_HOST_KEY || '/var/lib/deplay-honeypot/host.key'
 const LOG = process.env.HONEYPOT_LOG || '/var/lib/deplay-honeypot/sessions.jsonl'
+const HEARTBEAT = process.env.HONEYPOT_HEARTBEAT || join(dirname(LOG), 'heartbeat.json')
 const MAX_CONCURRENT = Number(process.env.HONEYPOT_MAX_CONCURRENT || 40)
 const MAX_COMMANDS = Number(process.env.HONEYPOT_MAX_COMMANDS || 25)
 const MAX_SESSION_MS = Number(process.env.HONEYPOT_MAX_SESSION_MS || 10 * 60_000)
@@ -47,6 +50,16 @@ function log(entry) {
 
 let active = 0
 const perIp = new Map() // ip → { count, windowStart }
+const counters = { connects: 0, logins: 0, commands: 0 }
+
+// Signe de vie, lu par sentinel-admin (séparé de la sentinelle du serveur : le honeypot a son propre battement)
+function heartbeat() {
+  try {
+    writeFileSync(HEARTBEAT, JSON.stringify({ at: new Date().toISOString(), startedAt: new Date(START).toISOString(), pid: process.pid, port: PORT, active, counters }), { mode: 0o640 })
+  } catch { /* le dossier a disparu : tant pis, la prochaine commande l'aura peut-être recréé */ }
+}
+setInterval(heartbeat, 20_000).unref()
+heartbeat()
 
 function rateLimited(ip) {
   const now = Date.now()
@@ -82,9 +95,11 @@ function runShell(stream, ctx) {
         if (!command) { stream.write(PROMPT); continue }
         if (/^(exit|logout|quit)$/i.test(command)) { finish('logout\r\n' + FAREWELL); break }
         count++
-        log({ event: 'command', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, index: count, command: clip(command, 500) })
+        counters.commands++
+        const response = reply(command, count)
+        log({ event: 'command', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, index: count, command: clip(command, 500), response: clip(response, 500) })
         if (count > MAX_COMMANDS) { finish(MAX_COMMANDS_MESSAGE); break }
-        stream.write(reply(command, count).replace(/\n/g, '\r\n') + '\r\n' + PROMPT)
+        stream.write(response.replace(/\n/g, '\r\n') + '\r\n' + PROMPT)
       } else if (byte === 127 || byte === 8) { // Retour arrière
         if (buffer.length) { buffer = buffer.slice(0, -1); stream.write('\b \b') }
       } else if (byte === 3) { // Ctrl-C
@@ -104,8 +119,10 @@ function runShell(stream, ctx) {
 }
 
 function runExec(stream, command, ctx) {
-  log({ event: 'exec', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, command: clip(command, 500) })
-  stream.write(reply(command, 1).replace(/\n/g, '\r\n') + '\r\n')
+  counters.commands++
+  const response = reply(command, 1)
+  log({ event: 'exec', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, command: clip(command, 500), response: clip(response, 500) })
+  stream.write(response.replace(/\n/g, '\r\n') + '\r\n')
   stream.exit(1)
   stream.end()
 }
@@ -125,6 +142,7 @@ function start() {
     const sessionId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
     if (active >= MAX_CONCURRENT || rateLimited(ip)) { client.end(); return }
     active++
+    counters.connects++
     let tries = 0
     let user = ''
     log({ event: 'connect', ip, sessionId, port: info.port, client: clip(info.header?.identRaw, 200) })
@@ -136,6 +154,7 @@ function start() {
         log({ event: 'auth', ip, sessionId, user, password: clip(authCtx.password, 80), tries })
         // Le premier essai échoue toujours (un vrai serveur se trompe parfois) : plus crédible qu'une réussite immédiate.
         if (tries === 1) return authCtx.reject(['password'])
+        counters.logins++
         return authCtx.accept()
       }
       if (authCtx.method === 'none') return authCtx.reject(['password'])
