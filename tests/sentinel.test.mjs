@@ -302,8 +302,8 @@ test('firewall rules and the hardening report', () => {
 test('honeypot SSH: a successful fake login, then each command, produces an updated critical finding', () => {
   const sessions = new Map()
   const connect = JSON.stringify({ event: 'connect', ip: '5.5.5.5', sessionId: 's1', port: 1 })
-  const authFail = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'a', tries: 1 })
-  const authOk = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'toor', tries: 2 })
+  const authFail = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'a', tries: 1, accepted: false })
+  const authOk = JSON.stringify({ event: 'auth', ip: '5.5.5.5', sessionId: 's1', user: 'root', password: 'toor', tries: 2, accepted: true })
   // La connexion et le premier échec de mot de passe ne produisent rien : trop de bruit pour pas assez de certitude.
   assert.deepEqual(scanHoneypot([connect, authFail], sessions), [])
   const afterLogin = scanHoneypot([authOk], sessions)
@@ -323,4 +323,13 @@ test('honeypot SSH: a successful fake login, then each command, produces an upda
   assert.equal(sessions.size, 0, 'the session is forgotten once it ends')
   // Une ligne illisible, ou sans sessionId/ip, est ignorée plutôt que de faire planter la sentinelle
   assert.deepEqual(scanHoneypot(['not json', '{}', JSON.stringify({ event: 'command', ip: '1.1.1.1' })]), [])
+})
+
+test('honeypot SSH: a returning address is accepted on its very first try (tries stays 1, accepted says so)', () => {
+  const sessions = new Map()
+  const authFirstTry = JSON.stringify({ event: 'auth', ip: '6.6.6.6', sessionId: 's2', user: 'admin', password: 'hunter2', tries: 1, accepted: true })
+  const found = scanHoneypot([authFirstTry], sessions)
+  assert.equal(found.length, 1, 'accepted says so: no need for a second try to count this as a login')
+  assert.equal(found[0].severity, 'critical')
+  assert.match(found[0].detail, /hunter2/)
 })
