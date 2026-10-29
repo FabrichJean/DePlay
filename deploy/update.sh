@@ -27,7 +27,7 @@ for arg in "$@"; do
 done
 
 APP=/opt/deplay
-export PATH=/opt/deplay/bin:/opt/node22/bin:/usr/local/bin:/usr/bin:/bin
+export PATH=/opt/deplay/bin:/opt/node22/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 RUN_AS_DEPLAY="su -s /bin/sh deplay -c"
 
 cd "$APP"
