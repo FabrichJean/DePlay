@@ -18,6 +18,7 @@ export default defineEventHandler(async (event) => {
   if (raw.length > MAX_BODY) throw createError({ statusCode: 413, statusMessage: 'Payload too large' })
 
   if (!verifyGithubSignature(openSecret(project.webhookSecret), raw, getHeader(event, 'x-hub-signature-256'))) {
+    securitySignal('app.webhook-forgery', project.id, { threshold: 5, windowMs: 10 * 60_000, severity: 'medium', title: `Forged webhook calls on project “${project.name}”`, detail: `Requests with a wrong signature reached the deployment webhook of ${project.name} (from ${clientIp(event)}). Someone found the address and is guessing the secret, or GitHub has an old secret.`, data: { projectId: project.id, ip: clientIp(event) } })
     throw createError({ statusCode: 401, statusMessage: 'Invalid signature' })
   }
   if (!(getHeader(event, 'content-type') ?? '').includes('application/json')) {

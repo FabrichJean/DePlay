@@ -507,3 +507,18 @@ a.adm-link:hover {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Pastille de comptage sur un onglet (détections graves ouvertes) */
+.adm-badge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--danger);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}

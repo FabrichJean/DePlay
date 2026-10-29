@@ -100,6 +100,20 @@ export default defineEventHandler(async (event) => {
   add('links-no-warning', 'Public shell links without the warning page', noWarning === 0 ? 'ok' : 'info', `${noWarning} active link(s) skip the warning page.`, '/admin/shells')
   add('suspended', 'Suspended accounts', 'info', `${suspended} account(s).`, '/admin/users?filter=suspended')
 
+  // 10. Détection d'intrusion (sentinelle du serveur, alertes)
+  const sentinel = await readSentinel()
+  const beat = sentinel.heartbeat ? Date.now() - Date.parse(sentinel.heartbeat.at) : null
+  add('sentinel', 'Intrusion detection (server sentinel)', beat !== null && beat < 3 * 60_000 ? 'ok' : sentinel.present ? 'fail' : 'warn',
+    beat !== null && beat < 3 * 60_000 ? 'Running: it watches SSH, web traffic, processes, ports and sensitive files.' : sentinel.present ? 'Installed but not reporting: the server is not monitored. systemctl status deplay-sentinel' : 'Not installed on this machine (run deploy/update.sh on the server).', '/admin/threats')
+  const seriousOpen = await prisma.securityEvent.count({ where: { status: 'open', severity: { in: ['critical', 'high'] } } })
+  add('threats-open', 'Serious detections waiting', seriousOpen === 0 ? 'ok' : 'fail', seriousOpen === 0 ? 'No critical or high detection is open.' : `${seriousOpen} critical or high detection(s) have not been looked at.`, '/admin/threats')
+  const alerting = (Boolean(process.env.DEPLAY_ALERT_EMAIL) && Boolean(process.env.DEPLAY_SMTP_URL)) || Boolean(process.env.DEPLAY_ALERT_WEBHOOK)
+  add('alert-channel', 'Alerts to the administrator', alerting ? 'ok' : 'warn', alerting ? 'E-mail or webhook alerts are configured.' : 'No alert channel: set DEPLAY_ALERT_EMAIL or DEPLAY_ALERT_WEBHOOK, otherwise you only see detections when you open the Threats page.', '/admin/threats')
+  for (const check of sentinel.posture?.checks ?? []) {
+    if (check.status === 'ok') continue
+    add(`host-${check.id}`, `Server: ${check.title}`, check.status === 'fail' ? 'fail' : check.status === 'warn' ? 'warn' : 'info', `${check.detail}${check.fix ? ` (${check.fix})` : ''}`)
+  }
+
   const counts = { ok: 0, warn: 0, fail: 0, info: 0 }
   for (const check of checks) counts[check.status]++
   return { checkedAt: new Date().toISOString(), counts, checks }

@@ -26,11 +26,15 @@ const tabs: { label: string, to: string, icon: IconName }[] = [
   { label: 'Tokens', to: '/admin/tokens', icon: 'key' },
   { label: 'Storage', to: '/admin/storage', icon: 'hardDrive' },
   { label: 'Audit', to: '/admin/audit', icon: 'fileText' },
+  { label: 'Threats', to: '/admin/threats', icon: 'alert' },
   { label: 'Security', to: '/admin/security', icon: 'shield' },
   { label: 'System', to: '/admin/system', icon: 'cpu' },
   { label: 'Settings', to: '/admin/settings', icon: 'sliders' },
 ]
 const route = useRoute()
+// Pastille rouge sur l'onglet Threats : détections graves encore ouvertes
+const { data: threatCount, refresh: refreshThreats } = useFetch<{ serious: number }>('/api/admin/threats/count', { key: 'admin-threat-count', server: false, default: () => ({ serious: 0 }) })
+watch(() => route.path, () => { refreshThreats() })
 // Les connexions font partie de l'audit : l'onglet Audit reste actif sur leur page
 const isActive = (to: string) => (to === '/admin' ? route.path === '/admin' : route.path === to || route.path.startsWith(`${to}/`) || (to === '/admin/audit' && route.path === '/admin/sessions'))
 </script>
@@ -47,6 +51,7 @@ const isActive = (to: string) => (to === '/admin' ? route.path === '/admin' : ro
       <NuxtLink v-for="tab in tabs" :key="tab.to" :to="tab.to" class="adm-tab" :class="{ 'is-active': isActive(tab.to) }">
         <AppIcon :name="tab.icon" :size="14" />
         {{ tab.label }}
+        <span v-if="tab.to === '/admin/threats' && threatCount.serious" class="adm-badge" :title="`${threatCount.serious} serious detection(s) open`">{{ threatCount.serious }}</span>
       </NuxtLink>
     </nav>
     <NuxtPage />

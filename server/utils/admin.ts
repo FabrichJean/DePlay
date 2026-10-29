@@ -44,7 +44,11 @@ export async function requireAdmin(event: H3Event): Promise<AdminContext> {
   if (event.context.apiToken) throw notFound()
   const auth = event.context.auth?.()
   if (!auth?.userId) throw notFound()
-  if (!(await isAdmin(event, auth.userId))) throw notFound()
+  if (!(await isAdmin(event, auth.userId))) {
+    // Un compte connecté qui insiste sur l'administration la cherche : trois essais en dix minutes suffisent à le signaler
+    securitySignal('app.admin-probe', auth.userId, { threshold: 3, windowMs: 10 * 60_000, severity: 'medium', title: 'A signed-in user is probing the administration', detail: `Account ${auth.userId} requested administration routes it has no access to (${event.path}).`, data: { userId: auth.userId, path: event.path, ip: clientIp(event) } })
+    throw notFound()
+  }
 
   const user = await getUserSummary(event, auth.userId).catch(() => null)
   const context: AdminContext = { userId: auth.userId, name: user ? `${user.name} <${user.email}>` : auth.userId }

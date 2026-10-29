@@ -10,6 +10,8 @@ import { PrismaClient } from '@prisma/client'
 import { openSecret, readEnvVars } from './secrets.mjs'
 import { nextRun } from './cron.mjs'
 import { notify } from './notify.mjs'
+import { scanDirectory, toSecurityEvents } from './content-scan.mjs'
+import { alertEvent, loadIgnoreRules, recordEvent } from './security-events.mjs'
 import { createDomainManager } from './domains.mjs'
 import { request as httpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
@@ -831,6 +833,7 @@ async function build(deployment) {
         throw new Error('storage limit reached for this account')
       }
       const port = await allocateServicePort(project.id, project.port)
+      await scanProject(project, appDir, 'service', log)
       const localUrl = await startService(project, appDir, port, log)
       // L'URL enregistrée est l'adresse publique quand la route est en place, sinon l'adresse locale
       const routed = await routeService(project.name, port, log)
@@ -875,6 +878,7 @@ async function build(deployment) {
     log.line(`Live at ${url}`, 'success')
     await prisma.project.update({ where: { id: project.id }, data: { outputBytes } })
     await captureThumbnail(project.id, url, log)
+    await scanProject(project, release, 'site', log)
 
     // 4. Terminé
     const duration = formatDuration(Date.now() - started)
@@ -1333,6 +1337,52 @@ async function runCronJobs() {
   }
 }
 
+// Analyse de sécurité du contenu d'un projet (hameçonnage, mineurs, exécutables…) : le résultat va dans la page Threats de l'administration.
+// Elle ne bloque jamais un déploiement : ce sont des heuristiques, l'administrateur décide.
+async function scanProject(project, dir, mode, log) {
+  try {
+    const result = await scanDirectory(dir, { mode })
+    const rules = await loadIgnoreRules(prisma)
+    // Un projet qui n'a plus rien de suspect voit ses anciens constats de contenu résolus
+    const kinds = new Set(result.findings.map((finding) => `content.${finding.rule}`))
+    await prisma.securityEvent.updateMany({
+      where: { source: 'content', subject: project.name, status: { in: ['open', 'acknowledged'] }, fingerprint: { endsWith: `:${project.id}:${mode}` }, kind: { notIn: [...kinds] } },
+      data: { status: 'resolved', handledBy: 'automatic: no longer detected', handledAt: new Date() },
+    })
+    for (const event of toSecurityEvents(project, result, { mode })) {
+      const recorded = await recordEvent(prisma, { ...event, count: 1 }, { rules })
+      if (recorded?.notify) await alertEvent(prisma, recorded.row)
+    }
+    if (result.findings.length && log) log.line(`Security scan: ${result.findings.length} point${result.findings.length > 1 ? 's' : ''} flagged for review`, 'muted')
+    return result
+  } catch (error) {
+    console.warn(`[${clock()}] security scan of ${project.name} failed: ${error.message}`)
+    return null
+  }
+}
+
+// Passage régulier sur tous les sites publiés (chaque nuit, et à la demande de l'administrateur depuis la page Threats)
+let lastScanAt = Date.now() - 23 * 3_600_000 + 10 * 60_000
+async function securityScans() {
+  let requested = false
+  try {
+    const row = await prisma.platformSetting.findUnique({ where: { key: 'security.scanRequest' } })
+    const at = row ? Date.parse(JSON.parse(row.value).at) : 0
+    requested = at > lastScanAt
+  } catch { /* pas de demande */ }
+  if (!requested && Date.now() - lastScanAt < 24 * 3_600_000) return
+  lastScanAt = Date.now()
+  const projects = await prisma.project.findMany({ where: { type: 'website', status: 'live' }, select: { id: true, name: true, ownerId: true } })
+  let flagged = 0
+  for (const project of projects) {
+    const result = await scanProject(project, join(SITES_DIR, project.name), 'site', null)
+    flagged += result?.findings.length ?? 0
+  }
+  const value = JSON.stringify({ at: new Date().toISOString(), projects: projects.length, flagged })
+  await prisma.platformSetting.upsert({ where: { key: 'security.lastScan' }, create: { key: 'security.lastScan', value, updatedBy: 'worker' }, update: { value, updatedBy: 'worker' } })
+  console.log(`[${clock()}] security scan: ${projects.length} sites, ${flagged} flagged`)
+}
+
 async function main() {
   if (process.argv.includes('--thumbnails')) return backfillThumbnails()
   await mkdir(BUILDS_DIR, { recursive: true })
@@ -1371,6 +1421,7 @@ async function main() {
       await cleanupOrphanReleases().catch((error) => console.warn(`[${clock()}] release cleanup failed: ${error.message}`))
     }
     await cleanupOrphanSites().catch((error) => console.warn(`[${clock()}] site cleanup failed: ${error.message}`))
+    await securityScans().catch((error) => console.warn(`[${clock()}] security scan failed: ${error.message}`))
     await cleanupOrphanServices().catch((error) => console.warn(`[${clock()}] service cleanup failed: ${error.message}`))
     if (Date.now() - lastWatchdog > 30000) {
       lastWatchdog = Date.now()

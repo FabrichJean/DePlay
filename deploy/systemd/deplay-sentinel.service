@@ -1,0 +1,44 @@
+[Unit]
+Description=Deplay security sentinel (read-only monitoring of the server)
+Documentation=file:///opt/deplay/CONTEXT.md
+After=network.target ssh.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+# Le code vit dans deploy/ (propriété de root) : l'utilisateur de l'application ne peut pas le modifier
+ExecStart=/opt/node22/bin/node /opt/deplay/deploy/sentinel/sentinel.mjs
+Environment=NODE_ENV=production SENTINEL_DIR=/var/lib/deplay-sentinel DEPLAY_APP_DIR=/opt/deplay
+Restart=always
+RestartSec=10
+# Il surveille, il ne doit jamais gêner le serveur
+Nice=10
+IOSchedulingClass=idle
+CPUQuota=30%
+MemoryMax=384M
+TasksMax=128
+
+# Bac à sable : lecture presque partout, écriture dans son dossier seulement, aucun accès réseau sortant
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/deplay-sentinel
+ProtectHome=read-only
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+# Lire les journaux et /proc des autres utilisateurs, c'est tout (pas d'écriture hors de son dossier, pas de changement de propriétaire)
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_SYS_PTRACE CAP_NET_ADMIN
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target
