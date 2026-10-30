@@ -14,8 +14,33 @@ export interface Controls {
   message: string
 }
 
+export interface AndroidBuildStatus {
+  status: 'idle' | 'running' | 'success' | 'failed'
+  phase: 'idle' | 'checking' | 'building' | 'publishing' | 'ready'
+  progress: number
+  message: string
+  versionName: string
+  versionCode: number
+  startedAt: string | null
+  updatedAt: string | null
+  releaseId: string | null
+  sha256: string | null
+}
+
 export const DEFAULT_ANNOUNCEMENT: Announcement = { enabled: false, level: 'info', text: '' }
 export const DEFAULT_CONTROLS: Controls = { buildsPaused: false, shellsPaused: false, uploadsPaused: false, message: '' }
+export const DEFAULT_ANDROID_BUILD_STATUS: AndroidBuildStatus = {
+  status: 'idle',
+  phase: 'idle',
+  progress: 0,
+  message: 'No Android release build is running.',
+  versionName: '',
+  versionCode: 0,
+  startedAt: null,
+  updatedAt: null,
+  releaseId: null,
+  sha256: null,
+}
 
 const TTL_MS = 3000
 const cache = new Map<string, { at: number, value: unknown }>()
