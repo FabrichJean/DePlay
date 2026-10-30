@@ -49,9 +49,28 @@ git fetch --quiet origin main
 git merge --ff-only origin/main
 echo "version : $(git log -1 --oneline)"
 
-echo "==> build Android (si le code a changé)"
-if git diff --name-only HEAD@{1} HEAD -- android | grep -q . || git diff --name-only HEAD -- android | grep -q .; then
-  node "$APP/deploy/android-release-build.mjs" || echo "attention : le build Android automatique a échoué" >&2
+after_android_change=false
+if git rev-parse --verify HEAD@{1} >/dev/null 2>&1; then
+  if git diff --name-only HEAD@{1} HEAD -- android | grep -q .; then after_android_change=true; fi
+else
+  if git diff --name-only HEAD -- android | grep -q .; then after_android_change=true; fi
+fi
+
+if [ "$after_android_change" = true ]; then
+  LOG_FILE=/tmp/deplay-android-build.log
+  LOCK_FILE=/tmp/deplay-android-build.lock
+  echo "==> build Android release (arrière-plan, non bloquant)"
+  (
+    if flock -n 9; then
+      echo "[$(date -Iseconds)] starting Android release build in background" >> "$LOG_FILE"
+      cd "$APP"
+      PATH=/opt/node22/bin:$PATH node "$APP/deploy/android-release-build.mjs" >> "$LOG_FILE" 2>&1
+      echo "[$(date -Iseconds)] Android release build finished with exit $?: $APP" >> "$LOG_FILE"
+    else
+      echo "[$(date -Iseconds)] Android release build is already running; skipping duplicate trigger" >> "$LOG_FILE"
+    fi
+  ) 9>"$LOCK_FILE" &
+  echo "android build launched in background (log: $LOG_FILE)"
 else
   echo "Android sources inchangées : build de release ignoré."
 fi
