@@ -96,12 +96,14 @@ fun OnboardingScreen(vm: AppViewModel) {
 
     fun connect() {
         if (busy) return
+        val clean = token.trim()
+        if (clean.isBlank()) return
         keyboard?.hide()
         focus.clearFocus()
         busy = true
         error = null
         scope.launch {
-            val failure = vm.signIn(token)
+            val failure = vm.signIn(clean)
             busy = false
             if (failure != null) {
                 error = failure
@@ -109,6 +111,14 @@ fun OnboardingScreen(vm: AppViewModel) {
                 for (target in listOf(-12f, 10f, -7f, 4f, 0f)) shake.animateTo(target, tween(55))
             }
         }
+    }
+
+    fun pasteAndConnect() {
+        val pasted = clipboard.getText()?.text?.trim()?.filterNot(Char::isWhitespace) ?: return
+        if (pasted.isEmpty()) return
+        token = pasted
+        error = null
+        if (pasted.startsWith("dpl_")) connect()
     }
 
     val line by animateColorAsState(if (error != null) C.danger else if (focused) C.primary else C.borderStrong, tween(150), label = "line")
@@ -160,9 +170,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                                     inner()
                                 }
                                 Row(
-                                    Modifier.clip(Shapes.pill).background(C.surfaceHi).pressable(haptic = true) {
-                                        clipboard.getText()?.text?.trim()?.takeIf { it.isNotEmpty() }?.let { token = it.filterNot(Char::isWhitespace); error = null }
-                                    }.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    Modifier.clip(Shapes.pill).background(C.surfaceHi).pressable(haptic = true) { pasteAndConnect() }.padding(horizontal = 12.dp, vertical = 8.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(Icons.Rounded.ContentPaste, null, Modifier.size(16.dp), tint = C.muted)
