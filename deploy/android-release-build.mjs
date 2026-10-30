@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { PrismaClient } from '@prisma/client'
@@ -12,6 +12,20 @@ const androidRoot = join(repoRoot, 'android')
 const releaseDir = join(repoRoot, 'storage/app-releases')
 const statusKey = 'androidBuildStatus'
 const logPath = '/tmp/deplay-android-build.log'
+const sdkCandidates = [
+  process.env.ANDROID_HOME,
+  process.env.ANDROID_SDK_ROOT,
+  process.env.ANDROID_SDK,
+  '/opt/android-sdk',
+  '/opt/android-sdk-linux',
+  '/opt/Android/Sdk',
+  '/usr/local/android-sdk',
+  '/usr/local/share/android-sdk',
+  '/root/Android/Sdk',
+  `${process.env.HOME || ''}/Android/Sdk`,
+  `${process.env.HOME || ''}/Library/Android/sdk`,
+  '/Users/Shared/Android/Sdk',
+].filter(Boolean)
 const defaultStatus = {
   status: 'idle',
   phase: 'idle',
@@ -51,6 +65,27 @@ async function updateStatus(patch = {}) {
     update: { value: JSON.stringify(next), updatedBy: 'system' },
   })
   return next
+}
+
+function resolveAndroidSdk() {
+  const seen = new Set()
+  for (const candidate of sdkCandidates) {
+    if (!candidate || seen.has(candidate)) continue
+    seen.add(candidate)
+    const markers = ['platform-tools', 'build-tools', 'cmdline-tools', 'platforms']
+    if (markers.every((marker) => existsSync(join(candidate, marker)))) {
+      return candidate
+    }
+  }
+
+  const fallback = sdkCandidates.find((candidate) => candidate && existsSync(candidate))
+  if (fallback) return fallback
+
+  throw new Error(
+    'Android SDK not found. Set ANDROID_HOME/ANDROID_SDK_ROOT or install the SDK under one of: ' +
+      sdkCandidates.filter(Boolean).join(', ') +
+      '.',
+  )
 }
 
 function parseVersionInfo(text) {
@@ -127,6 +162,11 @@ async function publishRelease(versionName, versionCode, apkPath, source) {
 
 async function run() {
   writeFileSync(logPath, '')
+
+  const sdkDir = resolveAndroidSdk()
+  const localPropertiesPath = join(androidRoot, 'local.properties')
+  writeFileSync(localPropertiesPath, `sdk.dir=${sdkDir}\n`, 'utf8')
+
   const buildGradle = await readFile(join(androidRoot, 'app/build.gradle'), 'utf8')
   const { versionName, versionCode } = parseVersionInfo(buildGradle)
   const startedAt = new Date().toISOString()
@@ -149,7 +189,13 @@ async function run() {
 
   const child = spawn('/bin/bash', ['./gradlew', 'assembleRelease'], {
     cwd: androidRoot,
-    env: { ...process.env, PATH: `${process.env.PATH}` },
+    env: {
+      ...process.env,
+      ANDROID_HOME: sdkDir,
+      ANDROID_SDK_ROOT: sdkDir,
+      ANDROID_SDK: sdkDir,
+      PATH: `${sdkDir}/platform-tools:${sdkDir}/cmdline-tools/latest/bin:${process.env.PATH || ''}`,
+    },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
 
