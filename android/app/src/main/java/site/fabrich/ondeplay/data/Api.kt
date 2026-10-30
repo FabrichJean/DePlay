@@ -7,7 +7,12 @@ import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
@@ -56,6 +61,38 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
     suspend fun overview(): Overview = get("/api/overview", Overview.serializer())
     suspend fun projects(): ProjectsResponse = get("/api/projects", ProjectsResponse.serializer())
     suspend fun project(id: String): Project = get("/api/projects/$id", Project.serializer())
+    suspend fun projectEnv(id: String): List<site.fabrich.ondeplay.ui.screens.manage.EnvVar> {
+        val raw = getJson("/api/projects/$id/env")
+        val vars = raw["variables"]?.jsonArray.orEmpty()
+        return vars.map { v ->
+            val obj = v.jsonObject
+            site.fabrich.ondeplay.ui.screens.manage.EnvVar(
+                key = obj["key"]?.jsonPrimitive?.content.orEmpty(),
+                value = obj["value"]?.jsonPrimitive?.content.orEmpty(),
+            )
+        }
+    }
+    suspend fun updateProjectEnv(id: String, vars: List<site.fabrich.ondeplay.ui.screens.manage.EnvVar>): List<site.fabrich.ondeplay.ui.screens.manage.EnvVar> {
+        val payload = buildJsonObject {
+            put("variables", buildJsonArray {
+                vars.forEach { env ->
+                    add(buildJsonObject {
+                        put("key", JsonPrimitive(env.key))
+                        put("value", JsonPrimitive(env.value))
+                    })
+                }
+            })
+        }
+        val raw = call("PUT", "/api/projects/$id/env", payload).jsonObject
+        val items = raw["variables"]?.jsonArray.orEmpty()
+        return items.map { v ->
+            val obj = v.jsonObject
+            site.fabrich.ondeplay.ui.screens.manage.EnvVar(
+                key = obj["key"]?.jsonPrimitive?.content.orEmpty(),
+                value = obj["value"]?.jsonPrimitive?.content.orEmpty(),
+            )
+        }
+    }
     suspend fun deployments(): DeploymentsResponse = get("/api/deployments", DeploymentsResponse.serializer())
     suspend fun history(id: String): HistoryResponse = get("/api/projects/$id/history", HistoryResponse.serializer())
     suspend fun logs(id: String): LogsResponse = get("/api/projects/$id/logs", LogsResponse.serializer())

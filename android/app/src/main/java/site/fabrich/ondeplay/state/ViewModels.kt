@@ -21,6 +21,7 @@ import site.fabrich.ondeplay.data.Platform
 import site.fabrich.ondeplay.data.Project
 import site.fabrich.ondeplay.data.ProjectsResponse
 import site.fabrich.ondeplay.data.Whoami
+import site.fabrich.ondeplay.ui.screens.manage.EnvVar
 
 enum class Session { SignedOut, SignedIn }
 
@@ -96,6 +97,7 @@ class ProjectViewModel(private val app: Application, val id: String, seed: Proje
     private val api get() = (app as App).api
     val project = Loader(viewModelScope) { api.project(id) }
     val history = Loader(viewModelScope) { api.history(id) }
+    val env = Loader(viewModelScope) { api.projectEnv(id) }
 
     init { if (seed != null) project.seed(seed) }
 
@@ -105,6 +107,19 @@ class ProjectViewModel(private val app: Application, val id: String, seed: Proje
     fun refresh(silent: Boolean = false) {
         project.refresh(silent)
         history.refresh(silent)
+        env.refresh(silent)
+    }
+
+    fun saveEnv(vars: List<EnvVar>, onDone: (Boolean, String?) -> Unit) {
+        viewModelScope.launch {
+            try {
+                val saved = api.updateProjectEnv(id, vars)
+                env.seed(saved)
+                onDone(true, null)
+            } catch (e: ApiException) {
+                onDone(false, e.message ?: "Could not save the environment variables.")
+            }
+        }
     }
 
     /** Lance un nouveau build ; onDone reçoit true si le serveur l'a accepté */
