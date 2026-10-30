@@ -78,6 +78,7 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
     val deployments by vm.deployments.state.collectAsStateWithLifecycle()
     val projects by vm.projects.state.collectAsStateWithLifecycle()
     val platform by vm.platform.state.collectAsStateWithLifecycle()
+    val pendingAnnouncement by vm.pendingAnnouncement.state.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
     val updateProgress by vm.updateProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -117,6 +118,13 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
                         }
                     } else null,
                 )
+            }
+        }
+        pendingAnnouncement.data?.announcement?.let { announcement ->
+            if (announcement.title.isNotBlank() || announcement.body.isNotBlank()) {
+                item(key = "public-announcement-${announcement.id}") {
+                    Notice(Icons.Rounded.Campaign, C.primary, announcement.title.ifBlank { "Announcement" }, announcement.body)
+                }
             }
         }
         platform.data?.let { platformNotice(it) }
