@@ -1,0 +1,4 @@
+# Le vrai sshd n'écoute plus sur le port 22 : deploy/honeypot/ y tient un faux shell. Copier ce fichier dans
+# /etc/ssh/sshd_config.d/10-deplay-port.conf en remplaçant le port ci-dessous par le vrai (choisi une fois, gardé
+# secret, jamais commité) ; valider avec `sshd -t`, puis `systemctl restart ssh.socket`. Voir deploy/README.md.
+Port 00000

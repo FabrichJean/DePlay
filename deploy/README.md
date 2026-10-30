@@ -202,7 +202,9 @@ Deux petits dispositifs de dissuasion, avec une touche d'humour (aucune donnée 
 
 ## Honeypot SSH (faux shell sur le port 22)
 
-Le vrai sshd est déplacé sur un autre port (`deploy/ssh/10-deplay-port.conf`, 2222 par défaut) ; le port 22 est repris par
+Le vrai sshd est déplacé sur un autre port, choisi et gardé **hors du dépôt** (`deploy/ssh/10-deplay-port.conf.example` est un modèle avec un port
+factice ; le vrai fichier, avec le vrai port, n'existe que dans `/etc/ssh/sshd_config.d/` sur le VPS — migré de 2222 le 2026-10-30, voir `~/.ssh/config`
+en local pour la valeur actuelle) ; le port 22 est repris par
 `deploy/honeypot/honeypot.mjs`, un faux serveur SSH (bibliothèque `ssh2`) qui accepte presque n'importe quel mot de passe (le
 premier essai échoue toujours, pour rester crédible), ouvre un faux shell qui n'exécute jamais rien, et répond à chaque
 commande tapée par un avertissement différent, avec humour, de plus en plus étrange au fil de la session
@@ -225,11 +227,15 @@ port n'a aucun usage légitime.
   `Port` dans `sshd_config.d/`, rien d'autre. Et `systemctl reload ssh` ne suffit pas pour qu'un *nouveau* port soit écouté :
   il faut `systemctl restart ssh.socket` (sans risque pour les connexions déjà ouvertes : `KillMode=process` sur `ssh.service`
   ne touche pas les processus déjà établis, seulement le futur service).
-  1. Copier `deploy/ssh/10-deplay-port.conf` dans `/etc/ssh/sshd_config.d/`, avec `Port 22` **en plus** de `Port 2222` dans un
-     premier temps (plusieurs lignes `Port` sont additives) : `sshd -t && systemctl daemon-reload && systemctl restart ssh.socket`.
-  2. Dans **une deuxième session**, vérifier que `ssh -p 2222 deplay-vps` fonctionne, sans fermer la première.
-  3. Seulement alors, retirer `Port 22` du fichier (ne garder que `Port 2222`) : `sshd -t && systemctl daemon-reload &&
-     systemctl restart ssh.socket`, puis démarrer `deplay-honeypot` pour qu'il prenne le port 22 (`systemctl enable --now deplay-honeypot`).
-  4. Mettre à jour `~/.ssh/config` (`Port 2222` sur l'alias du serveur) et l'ouverture du pare-feu (`ufw allow 2222/tcp` **et**
-     la règle équivalente côté pare-feu de l'hébergeur si le VPS en a un séparé d'ufw, ex. Contabo).
+  1. Copier `deploy/ssh/10-deplay-port.conf.example` vers `/etc/ssh/sshd_config.d/10-deplay-port.conf` en remplaçant le port
+     factice par le nouveau port choisi (gardé hors du dépôt), avec l'ancien port **en plus** du nouveau dans un premier temps
+     (plusieurs lignes `Port` sont additives) : `sshd -t && systemctl daemon-reload && systemctl restart ssh.socket`.
+  2. Dans **une deuxième session**, vérifier que `ssh -p <nouveau port> deplay-vps` fonctionne, sans fermer la première.
+  3. Seulement alors, retirer l'ancien port du fichier (ne garder que le nouveau) : `sshd -t && systemctl daemon-reload &&
+     systemctl restart ssh.socket`. Le honeypot (port 22) n'est pas concerné par ce changement, pas besoin d'y toucher.
+  4. Mettre à jour `~/.ssh/config` (`Port <nouveau port>` sur l'alias du serveur) et l'ouverture du pare-feu (`ufw allow
+     <nouveau port>/tcp` **et** la règle équivalente côté pare-feu de l'hébergeur si le VPS en a un séparé d'ufw, ex. Contabo) ;
+     retirer l'ancien port du pare-feu seulement une fois la bascule confirmée.
+  5. **2026-10-30** : migré de 2222 vers un nouveau port en suivant exactement cette procédure (firewall Contabo déjà ouvert
+     par avance). Référence : le port 22 reste le honeypot dans tous les cas, migré ou non.
 - **Dépannage** : `journalctl -u deplay-honeypot` ; `tail -f /var/lib/deplay-honeypot/sessions.jsonl` ; `systemctl status deplay-honeypot`.
