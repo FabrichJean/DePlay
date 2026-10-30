@@ -56,7 +56,7 @@ import site.fabrich.ondeplay.ui.theme.C
 import site.fabrich.ondeplay.ui.theme.T
 
 @Composable
-fun AccountScreen(vm: AppViewModel) {
+fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null) {
     val account by vm.account.state.collectAsStateWithLifecycle()
     val projects by vm.projects.state.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
@@ -137,6 +137,23 @@ fun AccountScreen(vm: AppViewModel) {
             }
         }
 
+        if (account.data?.admin == true && onOpenAdmin != null) {
+            item(key = "admin-h") { SectionHeader("Administration") }
+            item(key = "admin") {
+                Panel(Modifier.fillMaxWidth(), onClick = onOpenAdmin) {
+                    Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Dashboard, null, Modifier.size(20.dp), tint = C.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Admin center", style = T.bodyMedium, color = C.text)
+                            Text("Users, projects, domains, security and platform settings", style = T.small, color = C.muted)
+                        }
+                        Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp), tint = C.subtle)
+                    }
+                }
+            }
+        }
+
         item(key = "links-h") { SectionHeader("Deplay on the web") }
         item(key = "links") {
             Panel(Modifier.fillMaxWidth()) {
@@ -198,6 +215,52 @@ fun Meter(fraction: Float, height: Int = 6) {
             Modifier.fillMaxWidth(animated.coerceAtLeast(0.015f)).height(height.dp)
                 .background(color?.let { androidx.compose.ui.graphics.SolidColor(it) } ?: C.brand, RoundedCornerShape(50)),
         )
+    }
+}
+
+@Composable
+fun AdminScreen(vm: AppViewModel, onBack: () -> Unit) {
+    val account by vm.account.state.collectAsStateWithLifecycle()
+    val uri = LocalUriHandler.current
+    val base = BuildConfig.BASE_URL
+    ScreenList(
+        title = "Administration",
+        subtitle = if (account.data?.admin == true) "Platform management" else "Admin access required",
+        refreshing = account.refreshing,
+        onRefresh = { vm.refreshAll(silent = false) },
+    ) {
+        if (account.data?.admin != true) {
+            item(key = "forbidden") {
+                Panel(Modifier.fillMaxWidth(), borderColor = C.warn.copy(alpha = 0.25f), color = C.warn.copy(alpha = 0.05f)) {
+                    Column(Modifier.padding(18.dp)) {
+                        Text("This token is not an admin token.", style = T.bodySemi, color = C.text)
+                        Spacer(Modifier.height(8.dp))
+                        Text("Generate an administrator token in the Deplay dashboard to access platform management actions.", style = T.small, color = C.muted)
+                    }
+                }
+            }
+        } else {
+            item(key = "admin-links") {
+                Panel(Modifier.fillMaxWidth()) {
+                    Column {
+                        LinkRow(Icons.Rounded.Dashboard, "Open platform admin", "Users, projects, domains and deployment settings") { uri.openUri("$base/admin") }
+                        Hairline(Modifier.padding(start = 66.dp))
+                        LinkRow(Icons.Rounded.Key, "Security and tokens", "Review API tokens and privileges") { uri.openUri("$base/admin") }
+                        Hairline(Modifier.padding(start = 66.dp))
+                        LinkRow(Icons.Rounded.Description, "Global overview", "Usage, incidents and platform health") { uri.openUri("$base/admin") }
+                    }
+                }
+            }
+        }
+        item(key = "back") {
+            Panel(Modifier.fillMaxWidth(), onClick = onBack) {
+                Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(20.dp), tint = C.primary)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Back to account", style = T.bodyMedium, color = C.text)
+                }
+            }
+        }
     }
 }
 
