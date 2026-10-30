@@ -44,6 +44,27 @@ export const DEFAULT_ANDROID_BUILD_STATUS: AndroidBuildStatus = {
   logs: [],
 }
 
+export function normalizeAndroidBuildStatus(status: AndroidBuildStatus): AndroidBuildStatus {
+  if (status.status !== 'running' || !status.updatedAt) return status
+
+  const updatedAtMs = Date.parse(status.updatedAt)
+  if (Number.isNaN(updatedAtMs)) return status
+
+  const staleMs = 120_000
+  if ((Date.now() - updatedAtMs) > staleMs) {
+    return {
+      ...status,
+      status: 'failed',
+      phase: 'idle',
+      progress: 100,
+      message: 'Android build is no longer active. The previous log output is shown for reference.',
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  return status
+}
+
 const TTL_MS = 3000
 const cache = new Map<string, { at: number, value: unknown }>()
 
