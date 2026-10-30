@@ -100,7 +100,7 @@ const { data: links, refresh: refreshLinks, pending, error: linksError } = await
 
 // Les liens vivent quelques minutes : relecture régulière tant que la page est ouverte
 let timer: ReturnType<typeof setInterval> | undefined
-onMounted(() => { timer = setInterval(() => { refresh(); refreshLinks() }, 20_000) })
+onMounted(() => { timer = setInterval(() => { refresh(); refreshLinks() }, 5_000) })
 onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 
 const stateLabel: Record<string, string> = { active: 'Unused', downloaded: 'Started', completed: 'Completed', expired: 'Expired', revoked: 'Revoked' }
@@ -117,7 +117,8 @@ async function revokeAll() {
 }
 
 const published = computed(() => data.value?.releases.find((release: any) => release.published) ?? null)
-const buildStatus = computed(() => data.value?.buildStatus ?? { status: 'idle', phase: 'idle', progress: 0, message: 'No Android release build is running.', versionName: '', versionCode: 0, startedAt: null, updatedAt: null, releaseId: null, sha256: null })
+const buildStatus = computed(() => data.value?.buildStatus ?? { status: 'idle', phase: 'idle', progress: 0, message: 'No Android release build is running.', versionName: '', versionCode: 0, startedAt: null, updatedAt: null, releaseId: null, sha256: null, logs: [] })
+const buildLogLines = computed(() => buildStatus.value.logs ?? [])
 const buildBusy = computed(() => buildStatus.value.status === 'running')
 async function triggerBuild() {
   const done = await run('/api/admin/app/build', { method: 'POST', success: 'Android release build started.' })
@@ -188,6 +189,10 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
           {{ buildStatus.versionName }} · code {{ buildStatus.versionCode || 0 }}
           <span v-if="buildStatus.sha256">· {{ shortHash(buildStatus.sha256) }}</span>
         </div>
+      </div>
+
+      <div v-if="buildLogLines.length" class="adm-logs" style="margin-top: 14px; max-height: 220px; overflow: auto; background: rgba(0,0,0,0.15); border-radius: 10px; padding: 10px 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; line-height: 1.5; color: #dfe9ff; white-space: pre-wrap;">
+        <div v-for="(line, index) in buildLogLines" :key="`${line}-${index}`">{{ line }}</div>
       </div>
     </section>
 

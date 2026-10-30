@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { copyFile, mkdir, readFile, readdir } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { PrismaClient } from '@prisma/client'
@@ -10,6 +11,7 @@ const repoRoot = resolve(process.cwd())
 const androidRoot = join(repoRoot, 'android')
 const releaseDir = join(repoRoot, 'storage/app-releases')
 const statusKey = 'androidBuildStatus'
+const logPath = '/tmp/deplay-android-build.log'
 const defaultStatus = {
   status: 'idle',
   phase: 'idle',
@@ -21,6 +23,16 @@ const defaultStatus = {
   updatedAt: null,
   releaseId: null,
   sha256: null,
+  logs: [],
+}
+
+function readLogs() {
+  try {
+    const text = readFileSync(logPath, 'utf8')
+    return text.split(/\r?\n/).map((line) => line.trimEnd()).filter((line) => line.length > 0).slice(-80)
+  } catch {
+    return []
+  }
 }
 
 async function updateStatus(patch = {}) {
@@ -30,6 +42,7 @@ async function updateStatus(patch = {}) {
     ...defaultStatus,
     ...current,
     ...patch,
+    logs: patch.logs ?? readLogs(),
     updatedAt: new Date().toISOString(),
   }
   await prisma.platformSetting.upsert({
@@ -113,9 +126,15 @@ async function publishRelease(versionName, versionCode, apkPath, source) {
 }
 
 async function run() {
+  writeFileSync(logPath, '')
   const buildGradle = await readFile(join(androidRoot, 'app/build.gradle'), 'utf8')
   const { versionName, versionCode } = parseVersionInfo(buildGradle)
   const startedAt = new Date().toISOString()
+
+  const appendLog = (text) => {
+    if (!text) return
+    appendFileSync(logPath, `${text}\n`)
+  }
 
   await updateStatus({
     status: 'running',
@@ -125,6 +144,7 @@ async function run() {
     versionName,
     versionCode,
     startedAt,
+    logs: [`[${new Date(startedAt).toISOString()}] Starting Android release build for ${versionName} (${versionCode}).`],
   })
 
   const child = spawn('/bin/bash', ['./gradlew', 'assembleRelease'], {
@@ -135,11 +155,15 @@ async function run() {
 
   let output = ''
   child.stdout.on('data', (chunk) => {
-    output += chunk.toString('utf8')
+    const text = chunk.toString('utf8')
+    output += text
+    appendLog(text)
   })
 
   child.stderr.on('data', (chunk) => {
-    output += chunk.toString('utf8')
+    const text = chunk.toString('utf8')
+    output += text
+    appendLog(text)
   })
 
   const exitCode = await new Promise((resolve) => child.once('exit', resolve))
@@ -152,11 +176,13 @@ async function run() {
     phase: 'publishing',
     progress: 80,
     message: 'Uploading the signed APK to the release store...',
+    logs: readLogs(),
   })
 
   const apkPath = await findApk()
   const { releaseId, sha256 } = await publishRelease(versionName, versionCode, apkPath, process.argv.includes('--manual') ? 'manual build' : 'automatic deploy')
 
+  appendLog(`Android release ${versionName} ready (${sha256})`)
   await updateStatus({
     status: 'success',
     phase: 'ready',
@@ -166,6 +192,7 @@ async function run() {
     versionCode,
     releaseId,
     sha256,
+    logs: readLogs(),
   })
 
   console.log(`Android release ${versionName} ready (${sha256})`)
@@ -177,11 +204,13 @@ try {
   process.exit(0)
 } catch (error) {
   const message = error instanceof Error ? error.message : String(error)
+  appendFileSync(logPath, `${message}\n`)
   await updateStatus({
     status: 'failed',
     phase: 'idle',
     progress: 100,
     message: `Android release build failed: ${message}`,
+    logs: readLogs(),
   }).catch(() => {})
   console.error(message)
   await prisma.$disconnect()
