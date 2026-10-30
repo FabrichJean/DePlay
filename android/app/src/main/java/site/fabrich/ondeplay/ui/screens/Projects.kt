@@ -38,6 +38,7 @@ import site.fabrich.ondeplay.state.AppViewModel
 import site.fabrich.ondeplay.ui.components.EmptyState
 import site.fabrich.ondeplay.ui.components.ErrorBanner
 import site.fabrich.ondeplay.ui.components.FilterChip
+import site.fabrich.ondeplay.ui.components.PrimaryButton
 import site.fabrich.ondeplay.ui.components.ScreenList
 import site.fabrich.ondeplay.ui.components.Skeleton
 import site.fabrich.ondeplay.ui.components.pressable
@@ -49,7 +50,7 @@ private val filters = listOf("all" to "All", "website" to "Websites", "webservic
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun ProjectsScreen(vm: AppViewModel, onOpenProject: (String) -> Unit) {
+fun ProjectsScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onCreateProject: () -> Unit) {
     val res by vm.projects.state.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf("all") }
@@ -66,6 +67,9 @@ fun ProjectsScreen(vm: AppViewModel, onOpenProject: (String) -> Unit) {
         refreshing = res.refreshing,
         onRefresh = { vm.projects.refresh() },
     ) {
+        item(key = "create-project") {
+            PrimaryButton("New project", onCreateProject, Modifier.fillMaxWidth(), icon = Icons.Rounded.RocketLaunch)
+        }
         when {
             res.data == null && res.error != null -> item(key = "error") { ErrorBanner(res.error ?: "", onRetry = { vm.projects.refresh() }) }
             res.data == null -> items(5, key = { "sk-$it" }) { Skeleton(Modifier.fillMaxWidth().height(76.dp), Shapes.card) }
