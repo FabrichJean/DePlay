@@ -4,11 +4,12 @@ export default defineEventHandler(async (event) => {
   const now = Date.now()
   const windows = { day: 24 * 60 * 60_000, week: 7 * 24 * 60 * 60_000, month: 30 * 24 * 60 * 60_000 } as const
 
-  const [settings, releases, perRelease, completedPerRelease, ...recent] = await Promise.all([
+  const [settings, releases, perRelease, completedPerRelease, buildStatus, ...recent] = await Promise.all([
     getAppSettings(),
     prisma.appRelease.findMany({ where: { platform: PLATFORM }, orderBy: { uploadedAt: 'desc' } }),
     prisma.appLink.groupBy({ by: ['releaseId'], _count: { _all: true }, _sum: { downloads: true } }),
     prisma.appLink.groupBy({ by: ['releaseId'], where: { completedAt: { not: null } }, _count: { _all: true } }),
+    getSetting<AndroidBuildStatus>('androidBuildStatus', DEFAULT_ANDROID_BUILD_STATUS),
     ...Object.values(windows).map((span) => prisma.appLink.findMany({ where: { createdAt: { gte: new Date(now - span) } }, select: { sessionId: true, userId: true, downloads: true, completedAt: true } })),
   ])
   const links = new Map(perRelease.map((row) => [row.releaseId, row]))
@@ -27,6 +28,7 @@ export default defineEventHandler(async (event) => {
 
   return {
     settings,
+    buildStatus,
     stats,
     storageBytes: releases.reduce((total, release) => total + release.bytes, 0),
     limits: { maxApkMb: Math.round(MAX_APK_BYTES / 1024 / 1024) },

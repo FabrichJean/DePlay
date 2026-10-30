@@ -117,6 +117,12 @@ async function revokeAll() {
 }
 
 const published = computed(() => data.value?.releases.find((release: any) => release.published) ?? null)
+const buildStatus = computed(() => data.value?.buildStatus ?? { status: 'idle', phase: 'idle', progress: 0, message: 'No Android release build is running.', versionName: '', versionCode: 0, startedAt: null, updatedAt: null, releaseId: null, sha256: null })
+const buildBusy = computed(() => buildStatus.value.status === 'running')
+async function triggerBuild() {
+  const done = await run('/api/admin/app/build', { method: 'POST', success: 'Android release build started.' })
+  if (done) await refresh()
+}
 const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
 </script>
 
@@ -163,6 +169,26 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
         </div>
         <div><button type="submit" class="btn btn-primary btn-small" :disabled="busy">Save rules</button></div>
       </form>
+    </section>
+
+    <section class="adm-card">
+      <div class="adm-card-head">
+        <h3>Release automation</h3>
+        <button type="button" class="btn btn-small btn-primary" :disabled="buildBusy" @click="triggerBuild">{{ buildBusy ? 'Building…' : 'Build now' }}</button>
+      </div>
+      <div class="adm-upload-progress" style="margin-top: 12px" aria-live="polite">
+        <div class="adm-progress-head">
+          <span>{{ buildStatus.message || 'No Android release build is running.' }}</span>
+          <strong>{{ buildStatus.progress }}%</strong>
+        </div>
+        <div class="adm-progress-bar" role="progressbar" :aria-valuenow="buildStatus.progress" aria-valuemin="0" aria-valuemax="100">
+          <span :style="{ width: `${buildStatus.progress}%` }" />
+        </div>
+        <div class="adm-progress-meta" v-if="buildStatus.versionName">
+          {{ buildStatus.versionName }} · code {{ buildStatus.versionCode || 0 }}
+          <span v-if="buildStatus.sha256">· {{ shortHash(buildStatus.sha256) }}</span>
+        </div>
+      </div>
     </section>
 
     <section class="adm-card">
