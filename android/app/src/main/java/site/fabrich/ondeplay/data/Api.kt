@@ -60,6 +60,7 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
     suspend fun downloadLatestApk(): ByteArray = executeBinary(Request.Builder().url(baseUrl + "/api/app/latest").get().build())
     suspend fun whoami(): Whoami = get("/api/cli/whoami", Whoami.serializer())
     suspend fun platform(): Platform = get("/api/platform", Platform.serializer())
+    suspend fun pendingAnnouncement(): PendingAnnouncementsResponse = get("/api/announcements/pending", PendingAnnouncementsResponse.serializer())
     suspend fun overview(): Overview = get("/api/overview", Overview.serializer())
     suspend fun projects(): ProjectsResponse = get("/api/projects", ProjectsResponse.serializer())
     suspend fun project(id: String): Project = get("/api/projects/$id", Project.serializer())

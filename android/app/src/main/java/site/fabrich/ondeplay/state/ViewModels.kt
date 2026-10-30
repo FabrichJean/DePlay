@@ -80,6 +80,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     val account = Loader(viewModelScope, ::signOutQuietly) { api.whoami() }
     val platform = Loader(viewModelScope, ::signOutQuietly) { api.platform() }
+    val pendingAnnouncement = Loader(viewModelScope, ::signOutQuietly) { api.pendingAnnouncement() }
     val overview = Loader(viewModelScope, ::signOutQuietly) { api.overview() }
     val projects = Loader(viewModelScope, ::signOutQuietly) { api.projects() }
     val deployments = Loader(viewModelScope, ::signOutQuietly) { api.deployments() }
@@ -87,6 +88,7 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     fun refreshAll(silent: Boolean) {
         account.refresh(silent)
         platform.refresh(silent)
+        pendingAnnouncement.refresh(silent)
         overview.refresh(silent)
         projects.refresh(silent)
         deployments.refresh(silent)
@@ -280,5 +282,6 @@ typealias DeploymentsRes = Res<DeploymentsResponse>
 typealias HistoryRes = Res<HistoryResponse>
 typealias LogsRes = Res<LogsResponse>
 typealias PlatformRes = Res<Platform>
+typealias PendingAnnouncementRes = Res<site.fabrich.ondeplay.data.PendingAnnouncementsResponse>
 typealias AccountRes = Res<Whoami>
 typealias ProjectRes = Res<Project>
