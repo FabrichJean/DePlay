@@ -300,3 +300,34 @@ data class Platform(
     val paused: Paused = Paused(),
     val suspended: Suspended? = null,
 )
+
+// ---------- /api/announcements/pending ----------
+
+@Serializable
+data class PublicAnnouncementLink(
+    val url: String = "",
+    val label: String = "",
+    val newTab: Boolean = false,
+)
+
+@Serializable
+data class PublicAnnouncementMedia(
+    val id: String = "",
+    val kind: String = "image",
+    val alt: String = "",
+    val url: String = "",
+)
+
+@Serializable
+data class PublicAnnouncement(
+    val id: String = "",
+    val title: String = "",
+    val body: String = "",
+    val link: PublicAnnouncementLink? = null,
+    val media: List<PublicAnnouncementMedia> = emptyList(),
+)
+
+@Serializable
+data class PendingAnnouncementsResponse(
+    val announcement: PublicAnnouncement? = null,
+)
