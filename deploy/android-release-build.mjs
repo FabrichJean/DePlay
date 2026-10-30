@@ -1,0 +1,189 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process'
+import { createHash, randomBytes } from 'node:crypto'
+import { copyFile, mkdir, readFile, readdir } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
+import { PrismaClient } from '@prisma/client'
+
+const prisma = new PrismaClient()
+const repoRoot = resolve(process.cwd())
+const androidRoot = join(repoRoot, 'android')
+const releaseDir = join(repoRoot, 'storage/app-releases')
+const statusKey = 'androidBuildStatus'
+const defaultStatus = {
+  status: 'idle',
+  phase: 'idle',
+  progress: 0,
+  message: 'No Android release build is running.',
+  versionName: '',
+  versionCode: 0,
+  startedAt: null,
+  updatedAt: null,
+  releaseId: null,
+  sha256: null,
+}
+
+async function updateStatus(patch = {}) {
+  const row = await prisma.platformSetting.findUnique({ where: { key: statusKey } })
+  const current = row ? JSON.parse(row.value || '{}') : {}
+  const next = {
+    ...defaultStatus,
+    ...current,
+    ...patch,
+    updatedAt: new Date().toISOString(),
+  }
+  await prisma.platformSetting.upsert({
+    where: { key: statusKey },
+    create: { key: statusKey, value: JSON.stringify(next), updatedBy: 'system' },
+    update: { value: JSON.stringify(next), updatedBy: 'system' },
+  })
+  return next
+}
+
+function parseVersionInfo(text) {
+  const versionName = text.match(/versionName\s+'([^']+)'/)?.[1] ?? '0.0.0'
+  const versionCode = Number(text.match(/versionCode\s+(\d+)/)?.[1] ?? '0')
+  return { versionName, versionCode }
+}
+
+async function findApk() {
+  const releaseOutput = join(androidRoot, 'app/build/outputs/apk/release')
+  const entries = await readdir(releaseOutput, { withFileTypes: true })
+  const apk = entries.find((entry) => entry.isFile() && entry.name.endsWith('.apk'))
+  if (!apk) throw new Error(`No APK was produced in ${releaseOutput}.`)
+  return join(releaseOutput, apk.name)
+}
+
+async function publishRelease(versionName, versionCode, apkPath, source) {
+  const bytes = await readFile(apkPath)
+  const sha256 = createHash('sha256').update(bytes).digest('hex')
+  const fileName = `deplay-${versionName.replace(/[^A-Za-z0-9._-]/g, '_')}.apk`
+  const existing = await prisma.appRelease.findFirst({
+    where: { platform: 'android', OR: [{ sha256 }, { versionName }] },
+    select: { id: true, versionName: true, sha256: true },
+  })
+
+  await mkdir(releaseDir, { recursive: true })
+  const storedName = `${randomBytes(16).toString('hex')}.apk`
+  const targetPath = join(releaseDir, storedName)
+  await copyFile(apkPath, targetPath)
+
+  let release
+  if (existing) {
+    release = await prisma.appRelease.update({
+      where: { id: existing.id },
+      data: {
+        platform: 'android',
+        versionName,
+        versionCode,
+        file: storedName,
+        fileName,
+        bytes: bytes.length,
+        sha256,
+        notes: `Built automatically by the VPS (${source}).`,
+        uploadedBy: 'android-builder',
+        published: true,
+        publishedAt: new Date(),
+      },
+    })
+  } else {
+    release = await prisma.appRelease.create({
+      data: {
+        platform: 'android',
+        versionName,
+        versionCode,
+        file: storedName,
+        fileName,
+        bytes: bytes.length,
+        sha256,
+        notes: `Built automatically by the VPS (${source}).`,
+        uploadedBy: 'android-builder',
+        published: true,
+        publishedAt: new Date(),
+      },
+    })
+  }
+
+  await prisma.$transaction([
+    prisma.appRelease.updateMany({ where: { platform: 'android', published: true, id: { not: release.id } }, data: { published: false } }),
+    prisma.appRelease.update({ where: { id: release.id }, data: { published: true, publishedAt: new Date() } }),
+  ])
+
+  return { releaseId: release.id, sha256 }
+}
+
+async function run() {
+  const buildGradle = await readFile(join(androidRoot, 'app/build.gradle'), 'utf8')
+  const { versionName, versionCode } = parseVersionInfo(buildGradle)
+  const startedAt = new Date().toISOString()
+
+  await updateStatus({
+    status: 'running',
+    phase: 'checking',
+    progress: 10,
+    message: 'Starting the Android release build...',
+    versionName,
+    versionCode,
+    startedAt,
+  })
+
+  const child = spawn('/bin/bash', ['./gradlew', 'assembleRelease'], {
+    cwd: androidRoot,
+    env: { ...process.env, PATH: `${process.env.PATH}` },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+
+  let output = ''
+  child.stdout.on('data', (chunk) => {
+    output += chunk.toString('utf8')
+  })
+
+  child.stderr.on('data', (chunk) => {
+    output += chunk.toString('utf8')
+  })
+
+  const exitCode = await new Promise((resolve) => child.once('exit', resolve))
+  if (exitCode !== 0) {
+    throw new Error(`Gradle assembly failed with exit code ${exitCode}.\n${output.slice(-2000)}`)
+  }
+
+  await updateStatus({
+    status: 'running',
+    phase: 'publishing',
+    progress: 80,
+    message: 'Uploading the signed APK to the release store...',
+  })
+
+  const apkPath = await findApk()
+  const { releaseId, sha256 } = await publishRelease(versionName, versionCode, apkPath, process.argv.includes('--manual') ? 'manual build' : 'automatic deploy')
+
+  await updateStatus({
+    status: 'success',
+    phase: 'ready',
+    progress: 100,
+    message: `Android ${versionName} is built and published.`,
+    versionName,
+    versionCode,
+    releaseId,
+    sha256,
+  })
+
+  console.log(`Android release ${versionName} ready (${sha256})`)
+}
+
+try {
+  await run()
+  await prisma.$disconnect()
+  process.exit(0)
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error)
+  await updateStatus({
+    status: 'failed',
+    phase: 'idle',
+    progress: 100,
+    message: `Android release build failed: ${message}`,
+  }).catch(() => {})
+  console.error(message)
+  await prisma.$disconnect()
+  process.exit(1)
+}
