@@ -32,6 +32,13 @@ import site.fabrich.ondeplay.ui.screens.manage.EnvVar
 
 enum class Session { SignedOut, SignedIn }
 
+data class UpdateDownloadProgress(
+    val percent: Int = 0,
+    val downloadedBytes: Long = 0L,
+    val totalBytes: Long = 0L,
+    val message: String = "Downloading update...",
+)
+
 data class AppUpdateState(
     val currentVersion: String,
     val latestVersion: String,
@@ -67,6 +74,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
 
     private val _update = MutableStateFlow<AppUpdateState?>(null)
     val update: StateFlow<AppUpdateState?> = _update
+
+    private val _updateProgress = MutableStateFlow<UpdateDownloadProgress?>(null)
+    val updateProgress: StateFlow<UpdateDownloadProgress?> = _updateProgress
 
     val account = Loader(viewModelScope, ::signOutQuietly) { api.whoami() }
     val platform = Loader(viewModelScope, ::signOutQuietly) { api.platform() }
@@ -106,13 +116,43 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun installUpdate(context: Context) {
+        if (_updateProgress.value != null) return
         viewModelScope.launch {
             val update = _update.value ?: return@launch
             val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "deplay-${update.latestVersion}.apk")
             try {
-                val bytes = api.downloadLatestApk()
+                val request = okhttp3.Request.Builder().url(api.absolute("/api/app/latest")).get().build()
+                val response = api.client.newCall(request).execute()
+                val body = response.body ?: throw ApiException(response.code, "Update is unavailable.")
+                if (!response.isSuccessful) {
+                    val errorText = body.string()
+                    throw ApiException(response.code, errorText.ifBlank { "Update could not be downloaded." })
+                }
+
                 file.parentFile?.mkdirs()
-                file.writeBytes(bytes)
+                val total = body.contentLength()
+                var downloaded = 0L
+                val input = body.byteStream()
+                val output = file.outputStream()
+                val buffer = ByteArray(8 * 1024)
+                try {
+                    input.use { inStream ->
+                        output.use { outStream ->
+                            while (true) {
+                                val read = inStream.read(buffer)
+                                if (read == -1) break
+                                outStream.write(buffer, 0, read)
+                                downloaded += read.toLong()
+                                val percent = if (total > 0L) ((downloaded * 100f) / total).toInt().coerceIn(0, 100) else 0
+                                _updateProgress.value = UpdateDownloadProgress(percent, downloaded, total, "Downloading update...")
+                            }
+                        }
+                    }
+                } finally {
+                    body.close()
+                }
+
+                _updateProgress.value = UpdateDownloadProgress(100, downloaded, total, "Installing update...")
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                     data = uri
@@ -122,7 +162,11 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 }
                 context.startActivity(intent)
             } catch (e: ApiException) {
+                _updateProgress.value = null
                 graph.toasts.tryEmit(Toast(e.message ?: "Update download failed.", ToastKind.Error))
+            } catch (e: Exception) {
+                _updateProgress.value = null
+                graph.toasts.tryEmit(Toast("Update download failed.", ToastKind.Error))
             }
         }
     }
