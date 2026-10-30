@@ -49,6 +49,13 @@ git fetch --quiet origin main
 git merge --ff-only origin/main
 echo "version : $(git log -1 --oneline)"
 
+echo "==> build Android (si le code a changé)"
+if git diff --name-only HEAD@{1} HEAD -- android | grep -q . || git diff --name-only HEAD -- android | grep -q .; then
+  node "$APP/deploy/android-release-build.mjs" || echo "attention : le build Android automatique a échoué" >&2
+else
+  echo "Android sources inchangées : build de release ignoré."
+fi
+
 echo "==> droits"
 chown -R deplay:deplay "$APP"
 chown -R root:root "$APP/deploy" "$APP/config"
