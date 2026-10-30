@@ -90,6 +90,8 @@ import site.fabrich.ondeplay.ui.components.pressable
 import site.fabrich.ondeplay.ui.components.statusStyle
 import site.fabrich.ondeplay.ui.host
 import site.fabrich.ondeplay.ui.relative
+import site.fabrich.ondeplay.ui.screens.manage.EnvEditor
+import site.fabrich.ondeplay.ui.screens.manage.EnvVar
 import site.fabrich.ondeplay.ui.theme.C
 import site.fabrich.ondeplay.ui.theme.Shapes
 import site.fabrich.ondeplay.ui.theme.T
@@ -99,6 +101,7 @@ import site.fabrich.ondeplay.ui.theme.T
 fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) {
     val projectRes by vm.project.state.collectAsStateWithLifecycle()
     val historyRes by vm.history.state.collectAsStateWithLifecycle()
+    val envRes by vm.env.state.collectAsStateWithLifecycle()
     val redeploying by vm.redeploying.collectAsStateWithLifecycle()
     val project = projectRes.data
     val uri = LocalUriHandler.current
@@ -106,6 +109,10 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    var envSheet by remember { mutableStateOf(false) }
+    var envDraft by remember(project?.id) { mutableStateOf<List<EnvVar>>(emptyList()) }
+    var envBusy by remember { mutableStateOf(false) }
+    var envMessage by remember { mutableStateOf<String?>(null) }
 
     // Rafraîchit tant que l'écran est visible : toutes les 4 s pendant un build, toutes les 30 s sinon
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -116,6 +123,13 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
                 delay(if (vm.project.state.value.data?.status == "building") 4_000 else 30_000)
             }
         }
+    }
+
+    LaunchedEffect(project?.id) {
+        if (project != null) vm.env.refresh()
+    }
+    LaunchedEffect(envRes.data) {
+        if (envRes.data != null) envDraft = envRes.data!!
     }
 
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -153,11 +167,14 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
                         if (deployable) {
                             PrimaryButton(
                                 if (project.status == "building") "Building…" else "Redeploy", { confirm = true },
-                                Modifier.weight(1f), icon = Icons.Rounded.RocketLaunch,
+                                Modifier.weight(1.1f), icon = Icons.Rounded.RocketLaunch,
                                 loading = redeploying, enabled = project.status != "building",
                             )
                         }
-                        SecondaryButton("Logs", onLogs, Modifier.weight(if (deployable) 0.7f else 1f), icon = Icons.Rounded.Terminal)
+                        if (project.type == "website" || project.type == "webservice") {
+                            SecondaryButton("Env", { envSheet = true }, Modifier.weight(1f), icon = Icons.Rounded.Terminal)
+                        }
+                        SecondaryButton("Logs", onLogs, Modifier.weight(if (deployable) 1f else 1.4f), icon = Icons.Rounded.Terminal)
                     }
                 }
 
@@ -245,6 +262,55 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
                         confirm = false
                         vm.redeploy { ok -> if (ok) onLogs() }
                     }, Modifier.weight(1.4f), icon = Icons.Rounded.RocketLaunch)
+                }
+            }
+        }
+    }
+
+    if (envSheet && project != null) {
+        val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { envSheet = false },
+            sheetState = sheet,
+            containerColor = C.surface,
+            contentColor = C.text,
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+        ) {
+            Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
+                Text("Environment variables", style = T.title.copy(fontSize = 22.sp), color = C.text)
+                Spacer(Modifier.height(8.dp))
+                Text("Changes apply to the next deployment. Secrets stay on the server and are injected into the build/runtime.", style = T.body, color = C.muted)
+                Spacer(Modifier.height(12.dp))
+                if (envRes.error != null) {
+                    ErrorBanner(envRes.error ?: "", onRetry = { vm.env.refresh() })
+                }
+                if (envMessage != null) {
+                    Text(envMessage ?: "", style = T.small, color = C.ok, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                EnvEditor(envDraft, {
+                    envDraft = it
+                    envMessage = null
+                }, Modifier.fillMaxWidth())
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SecondaryButton("Close", { envSheet = false }, Modifier.weight(1f))
+                    PrimaryButton(
+                        if (envBusy) "Saving…" else "Save",
+                        {
+                            envBusy = true
+                            envMessage = null
+                            vm.saveEnv(envDraft) { ok, error ->
+                                envBusy = false
+                                if (ok) {
+                                    envMessage = "Saved. The next deployment will use these values."
+                                } else {
+                                    envMessage = error ?: "Could not save the environment variables."
+                                }
+                            }
+                        },
+                        Modifier.weight(1.4f),
+                        loading = envBusy,
+                    )
                 }
             }
         }

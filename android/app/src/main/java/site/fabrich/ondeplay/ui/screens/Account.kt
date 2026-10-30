@@ -240,14 +240,49 @@ fun AdminScreen(vm: AppViewModel, onBack: () -> Unit) {
                 }
             }
         } else {
+            val sections = listOf(
+                "Overview" to "/admin",
+                "Users" to "/admin/users",
+                "Projects" to "/admin/projects",
+                "Deployments" to "/admin/deployments",
+                "Domains" to "/admin/domains",
+                "Announcements" to "/admin/announcements",
+                "Tokens" to "/admin/tokens",
+                "Security" to "/admin/security",
+                "System" to "/admin/system",
+            )
+
             item(key = "admin-links") {
                 Panel(Modifier.fillMaxWidth()) {
                     Column {
-                        LinkRow(Icons.Rounded.Dashboard, "Open platform admin", "Users, projects, domains and deployment settings") { uri.openUri("$base/admin") }
-                        Hairline(Modifier.padding(start = 66.dp))
-                        LinkRow(Icons.Rounded.Key, "Security and tokens", "Review API tokens and privileges") { uri.openUri("$base/admin") }
-                        Hairline(Modifier.padding(start = 66.dp))
-                        LinkRow(Icons.Rounded.Description, "Global overview", "Usage, incidents and platform health") { uri.openUri("$base/admin") }
+                        sections.forEachIndexed { index, (label, path) ->
+                            LinkRow(
+                                when (label) {
+                                    "Overview" -> Icons.Rounded.Dashboard
+                                    "Users" -> Icons.Rounded.Key
+                                    "Projects" -> Icons.Rounded.Dashboard
+                                    "Deployments" -> Icons.Rounded.Description
+                                    "Domains" -> Icons.Rounded.Dashboard
+                                    "Announcements" -> Icons.Rounded.Description
+                                    "Tokens" -> Icons.Rounded.Key
+                                    "Security" -> Icons.Rounded.Terminal
+                                    else -> Icons.Rounded.Dashboard
+                                },
+                                label,
+                                when (label) {
+                                    "Overview" -> "Platform health and live activity"
+                                    "Users" -> "Accounts, permissions and sign-outs"
+                                    "Projects" -> "Project lifecycle and access"
+                                    "Deployments" -> "Build status and deployment history"
+                                    "Domains" -> "DNS, certificates and custom domains"
+                                    "Announcements" -> "Platform notices and release news"
+                                    "Tokens" -> "CLI tokens and revocations"
+                                    "Security" -> "Threats, audit and security posture"
+                                    else -> "Platform configuration and health"
+                                },
+                            ) { uri.openUri("$base$path") }
+                            if (index < sections.lastIndex) Hairline(Modifier.padding(start = 66.dp))
+                        }
                     }
                 }
             }
