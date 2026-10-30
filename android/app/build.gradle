@@ -11,6 +11,11 @@ def keystoreProps = new Properties()
 def keystoreFile = rootProject.file('keystore.properties')
 if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it) }
 
+def envVersionName = System.getenv('DEPLAY_VERSION_NAME')
+def envVersionCode = System.getenv('DEPLAY_VERSION_CODE')
+def resolvedVersionName = envVersionName ?: '1.0.3'
+def resolvedVersionCode = envVersionCode ? Integer.parseInt(envVersionCode) : 3
+
 android {
     namespace 'site.fabrich.ondeplay'
     compileSdk 35
@@ -19,8 +24,8 @@ android {
         applicationId 'site.fabrich.ondeplay'
         minSdk 26
         targetSdk 35
-        versionCode 3
-        versionName '1.0.3'
+        versionCode resolvedVersionCode
+        versionName resolvedVersionName
         buildConfigField 'String', 'BASE_URL', '"https://ondeplay.fabrich.site"'
     }
 
