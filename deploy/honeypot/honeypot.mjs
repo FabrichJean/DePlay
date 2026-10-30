@@ -52,6 +52,18 @@ let active = 0
 const perIp = new Map() // ip → { count, windowStart }
 const counters = { connects: 0, logins: 0, commands: 0 }
 
+// Sessions dont le « disconnect » n'a pas encore été journalisé : sessionId → { ip, commands }. Sans ce suivi, un
+// redémarrage du service (mise à jour, incident, ou simplement `systemctl restart`) laisse toute session en cours
+// sans ligne de fin dans le journal — sentinel-admin, qui ne voit alors jamais de `disconnect` pour elles, les garde
+// « actives » indéfiniment dans sa base, même après la mort du process qui les tenait.
+const openSessions = new Map()
+function endSession(sessionId, ip) {
+  const entry = openSessions.get(sessionId)
+  if (!entry) return
+  openSessions.delete(sessionId)
+  log({ event: 'disconnect', ip, sessionId, commands: entry.commands })
+}
+
 // Adresses déjà venues (une session précédente, terminée ou non) : pas besoin de refaire le coup du premier mot de
 // passe refusé, elles ont déjà vu l'entrée « normale » une fois. Bornée en taille : un simple registre de passage,
 // pas une donnée précieuse (tout est de toute façon dans le journal, lu par sentinel-admin).
@@ -86,7 +98,7 @@ function runShell(stream, ctx) {
     if (closed) return
     closed = true
     if (message) stream.write(message.replace(/\n/g, '\r\n'))
-    log({ event: 'disconnect', ip: ctx.ip, sessionId: ctx.sessionId, commands: count })
+    endSession(ctx.sessionId, ctx.ip)
     stream.end()
   }
   const timer = setTimeout(() => finish(FAREWELL), MAX_SESSION_MS)
@@ -102,6 +114,8 @@ function runShell(stream, ctx) {
         if (/^(exit|logout|quit)$/i.test(command)) { finish('logout\r\n' + FAREWELL); break }
         count++
         counters.commands++
+        const openEntry = openSessions.get(ctx.sessionId)
+        if (openEntry) openEntry.commands = count
         const response = reply(command, count)
         log({ event: 'command', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, index: count, command: clip(command, 500), response: clip(response, 500) })
         if (count > MAX_COMMANDS) { finish(MAX_COMMANDS_MESSAGE); break }
@@ -126,6 +140,8 @@ function runShell(stream, ctx) {
 
 function runExec(stream, command, ctx) {
   counters.commands++
+  const openEntry = openSessions.get(ctx.sessionId)
+  if (openEntry) openEntry.commands = 1
   const response = reply(command, 1)
   log({ event: 'exec', ip: ctx.ip, sessionId: ctx.sessionId, user: ctx.user, command: clip(command, 500), response: clip(response, 500) })
   stream.write(response.replace(/\n/g, '\r\n') + '\r\n')
@@ -154,6 +170,7 @@ function start() {
     seenIps.add(ip)
     let tries = 0
     let user = ''
+    openSessions.set(sessionId, { ip, commands: 0 })
     log({ event: 'connect', ip, sessionId, port: info.port, client: clip(info.header?.identRaw, 200), returning })
 
     client.on('authentication', (authCtx) => {
@@ -186,12 +203,26 @@ function start() {
       })
     })
 
-    client.on('close', () => { active-- })
+    // Filet de sécurité : couvre une session `exec` (jamais passée par runShell/finish) et toute fermeture abrupte
+    // (erreur réseau, client qui raccroche sans dire « exit ») — endSession() est sans effet si déjà journalisée.
+    client.on('close', () => { active--; endSession(sessionId, ip) })
     client.on('error', () => {})
   })
 
   server.on('error', (err) => console.error('honeypot: server error', err.message))
   server.listen(PORT, '0.0.0.0', () => console.log(`honeypot: listening on ${PORT}`))
+
+  // Arrêt propre (mise à jour, incident, `systemctl restart`) : journaliser un `disconnect` pour chaque session
+  // encore ouverte avant de quitter, plutôt que de laisser le prochain `systemctl stop` effacer ce qui les tenait
+  // actives sans jamais le dire à qui lit le journal (sentinel-admin, qui sinon les garde « actives » pour toujours).
+  function shutdown(signal) {
+    console.log(`honeypot: ${signal} received, closing ${openSessions.size} open session(s)`)
+    for (const [sessionId, entry] of openSessions) log({ event: 'disconnect', ip: entry.ip, sessionId, commands: entry.commands })
+    openSessions.clear()
+    process.exit(0)
+  }
+  process.on('SIGTERM', () => shutdown('SIGTERM'))
+  process.on('SIGINT', () => shutdown('SIGINT'))
 }
 
 start()
