@@ -12,6 +12,26 @@ const androidRoot = join(repoRoot, 'android')
 const releaseDir = join(repoRoot, 'storage/app-releases')
 const statusKey = 'androidBuildStatus'
 const logPath = '/tmp/deplay-android-build.log'
+const cliArgs = new Map()
+for (let i = 2; i < process.argv.length; i++) {
+  const value = process.argv[i]
+  if (value === '--manual') {
+    cliArgs.set('manual', true)
+    continue
+  }
+  if ((value === '--version' || value === '--version-name') && i + 1 < process.argv.length) {
+    cliArgs.set('versionName', process.argv[++i])
+    continue
+  }
+  if (value.startsWith('--version=')) {
+    cliArgs.set('versionName', value.slice('--version='.length))
+    continue
+  }
+  if (value === '--version-code' && i + 1 < process.argv.length) {
+    cliArgs.set('versionCode', process.argv[++i])
+    continue
+  }
+}
 const sdkCandidates = [
   process.env.ANDROID_HOME,
   process.env.ANDROID_SDK_ROOT,
@@ -94,6 +114,15 @@ function parseVersionInfo(text) {
   return { versionName, versionCode }
 }
 
+function resolveVersionOverrides() {
+  const versionName = cliArgs.get('versionName') || process.env.DEPLOY_VERSION_NAME || process.env.DEPPLAY_VERSION_NAME || undefined
+  const versionCode = cliArgs.get('versionCode') || process.env.DEPLOY_VERSION_CODE || process.env.DEPPLAY_VERSION_CODE || undefined
+  return {
+    versionName,
+    versionCode: versionCode ? Number(versionCode) : undefined,
+  }
+}
+
 async function findApk() {
   const releaseOutput = join(androidRoot, 'app/build/outputs/apk/release')
   const entries = await readdir(releaseOutput, { withFileTypes: true })
@@ -168,7 +197,10 @@ async function run() {
   writeFileSync(localPropertiesPath, `sdk.dir=${sdkDir}\n`, 'utf8')
 
   const buildGradle = await readFile(join(androidRoot, 'app/build.gradle'), 'utf8')
-  const { versionName, versionCode } = parseVersionInfo(buildGradle)
+  const baseVersion = parseVersionInfo(buildGradle)
+  const overrides = resolveVersionOverrides()
+  const versionName = overrides.versionName || baseVersion.versionName
+  const versionCode = overrides.versionCode ?? baseVersion.versionCode
   const startedAt = new Date().toISOString()
 
   const appendLog = (text) => {
@@ -194,6 +226,10 @@ async function run() {
       ANDROID_HOME: sdkDir,
       ANDROID_SDK_ROOT: sdkDir,
       ANDROID_SDK: sdkDir,
+      DEPLOY_VERSION_NAME: versionName,
+      DEPLOY_VERSION_CODE: String(versionCode),
+      DEPLAY_VERSION_NAME: versionName,
+      DEPLAY_VERSION_CODE: String(versionCode),
       PATH: `${sdkDir}/platform-tools:${sdkDir}/cmdline-tools/latest/bin:${process.env.PATH || ''}`,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
