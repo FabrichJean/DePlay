@@ -61,6 +61,6 @@ fi
 
 # Ce script lance le build Android release sur le VPS et affiche la sortie
 # en temps réel depuis la machine distante.
-# L'utilisateur distant doit avoir un accès sudo sans mot de passe vers /opt/deplay/deploy/update.sh.
+# L'utilisateur distant doit avoir un accès SSH sans mot de passe vers le VPS.
 
-ssh -tt $SSH_OPTS "$HOST" -- sh -lc "cd '$APP_DIR' && env PATH=/opt/node22/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin $REMOTE_ENV node ./deploy/android-release-build.mjs $REMOTE_ARGS"
+ssh -tt $SSH_OPTS "$HOST" -- "cd \"$APP_DIR\" && env PATH=/opt/node22/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin $REMOTE_ENV node ./deploy/android-release-build.mjs $REMOTE_ARGS"
