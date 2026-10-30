@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -78,6 +79,7 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
     val projects by vm.projects.state.collectAsStateWithLifecycle()
     val platform by vm.platform.state.collectAsStateWithLifecycle()
     val update by vm.update.collectAsStateWithLifecycle()
+    val updateProgress by vm.updateProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     LaunchedEffect(Unit) { vm.checkForUpdate() }
@@ -90,14 +92,30 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
         onRefresh = { vm.refreshAll(silent = false) },
     ) {
         update?.let {
+            val progress = updateProgress
             item(key = "app-update") {
                 Notice(
                     Icons.Rounded.RocketLaunch,
                     C.primary,
-                    "Update available",
-                    "Deplay ${it.latestVersion} is ready. Your session stays active, and the update keeps the same app package.",
-                    actionLabel = "Update now",
-                    onAction = { vm.installUpdate(context) },
+                    if (progress != null) "Updating Deplay" else "Update available",
+                    if (progress != null) "Downloading Deplay ${it.latestVersion}…" else "Deplay ${it.latestVersion} is ready. Your session stays active, and the update keeps the same app package.",
+                    actionLabel = if (progress != null) "${progress.percent}%" else "Update now",
+                    onAction = { if (progress == null) vm.installUpdate(context) },
+                    extraContent = if (progress != null) {
+                        @Composable {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                LinearProgressIndicator(
+                                    progress = { (progress.percent.coerceIn(0, 100) / 100f) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = "${progress.percent}% • ${progress.downloadedBytes / 1024 / 1024} MB / ${if (progress.totalBytes > 0) (progress.totalBytes / 1024 / 1024) else 0} MB",
+                                    style = T.small,
+                                    color = C.muted,
+                                )
+                            }
+                        }
+                    } else null,
                 )
             }
         }
@@ -163,14 +181,16 @@ private fun Notice(
     text: String,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    extraContent: (@Composable () -> Unit)? = null,
 ) {
     Panel(Modifier.fillMaxWidth(), borderColor = color.copy(alpha = 0.3f), color = color.copy(alpha = 0.07f)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Icon(icon, null, Modifier.size(20.dp), tint = color)
             Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (title != null) Text(title, style = T.bodySemi, color = C.text)
                 Text(text, style = T.small, color = if (title != null) C.muted else C.text)
+                extraContent?.invoke()
             }
             if (actionLabel != null && onAction != null) {
                 Spacer(Modifier.width(8.dp))
