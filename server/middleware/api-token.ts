@@ -13,6 +13,11 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 401, statusMessage: 'Invalid or revoked API token' })
   }
 
-  event.context.apiToken = { id: row.id, userId: row.userId, name: row.name, allowShell: row.allowShell }
+  // Un jeton d'administration expire : l'application demande alors d'en créer un nouveau
+  if (row.expiresAt && row.expiresAt.getTime() < Date.now()) {
+    throw createError({ statusCode: 401, statusMessage: 'This API token has expired. Create a new one in Settings → CLI tokens.' })
+  }
+
+  event.context.apiToken = { id: row.id, userId: row.userId, name: row.name, allowShell: row.allowShell, allowAdmin: row.allowAdmin }
   await prisma.apiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } })
 })

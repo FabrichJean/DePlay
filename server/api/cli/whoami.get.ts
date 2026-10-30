@@ -7,8 +7,16 @@ export default defineEventHandler(async (event) => {
     storageUsed(userId),
   ])
 
+  // admin : ce jeton ouvre l'administration (jeton d'administration d'un compte administrateur) ;
+  // adminEligible : le compte est administrateur mais ce jeton n'a pas ce droit (l'application propose d'en créer un)
+  const accountIsAdmin = await isAdmin(event, userId)
+  const token = event.context.apiToken
+
   return {
     userId,
+    admin: Boolean(token?.allowAdmin && accountIsAdmin),
+    adminEligible: accountIsAdmin && !token?.allowAdmin,
+    expiresAt: token ? (await prisma.apiToken.findUnique({ where: { id: token.id }, select: { expiresAt: true } }))?.expiresAt?.toISOString() ?? null : null,
     token: event.context.apiToken?.name ?? null,
     shell: event.context.apiToken?.allowShell ?? false,
     projects,
