@@ -22,6 +22,8 @@ export default defineEventHandler(async (event) => {
         name: row.name,
         prefix: row.prefix,
         allowShell: row.allowShell,
+        allowAdmin: row.allowAdmin,
+        expiresAt: row.expiresAt?.toISOString() ?? null,
         owner: owner ? { id: owner.id, name: owner.name, email: owner.email } : { id: row.userId, name: row.userId, email: '' },
         lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
         createdAt: row.createdAt.toISOString(),
