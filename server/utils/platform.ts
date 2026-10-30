@@ -25,6 +25,7 @@ export interface AndroidBuildStatus {
   updatedAt: string | null
   releaseId: string | null
   sha256: string | null
+  logs: string[]
 }
 
 export const DEFAULT_ANNOUNCEMENT: Announcement = { enabled: false, level: 'info', text: '' }
@@ -40,6 +41,7 @@ export const DEFAULT_ANDROID_BUILD_STATUS: AndroidBuildStatus = {
   updatedAt: null,
   releaseId: null,
   sha256: null,
+  logs: [],
 }
 
 const TTL_MS = 3000
