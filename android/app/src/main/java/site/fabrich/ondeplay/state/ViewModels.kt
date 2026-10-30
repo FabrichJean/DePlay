@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import site.fabrich.ondeplay.App
+import site.fabrich.ondeplay.BuildConfig
 import site.fabrich.ondeplay.Toast
 import site.fabrich.ondeplay.ToastKind
 import site.fabrich.ondeplay.data.Api
@@ -25,12 +26,41 @@ import site.fabrich.ondeplay.ui.screens.manage.EnvVar
 
 enum class Session { SignedOut, SignedIn }
 
+data class AppUpdateState(
+    val currentVersion: String,
+    val latestVersion: String,
+    val currentVersionCode: Int,
+    val latestVersionCode: Int,
+    val notes: String,
+    val appUrl: String,
+) {
+    val newer: Boolean get() = latestVersionCode > currentVersionCode || (latestVersionCode == 0 && compareVersions(latestVersion, currentVersion) > 0)
+
+    companion object {
+        private fun versionParts(raw: String): List<Int> = Regex("\\d+").findAll(raw).map { it.value.toInt() }.toList()
+        private fun compareVersions(left: String, right: String): Int {
+            val a = versionParts(left)
+            val b = versionParts(right)
+            val max = maxOf(a.size, b.size)
+            for (i in 0 until max) {
+                val av = a.getOrElse(i) { 0 }
+                val bv = b.getOrElse(i) { 0 }
+                if (av != bv) return av.compareTo(bv)
+            }
+            return 0
+        }
+    }
+}
+
 class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     private val graph get() = app as App
     val api: Api get() = graph.api
 
     private val _session = MutableStateFlow(if (graph.token == null) Session.SignedOut else Session.SignedIn)
     val session: StateFlow<Session> = _session
+
+    private val _update = MutableStateFlow<AppUpdateState?>(null)
+    val update: StateFlow<AppUpdateState?> = _update
 
     val account = Loader(viewModelScope, ::signOutQuietly) { api.whoami() }
     val platform = Loader(viewModelScope, ::signOutQuietly) { api.platform() }
@@ -44,6 +74,29 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         overview.refresh(silent)
         projects.refresh(silent)
         deployments.refresh(silent)
+    }
+
+    fun checkForUpdate() {
+        if (_update.value != null) return
+        viewModelScope.launch {
+            try {
+                val info = api.appInfo()
+                val release = info.release ?: return@launch
+                val currentCode = BuildConfig.VERSION_CODE
+                val currentName = BuildConfig.VERSION_NAME
+                val candidate = AppUpdateState(
+                    currentVersion = currentName,
+                    latestVersion = release.version.ifBlank { currentName },
+                    currentVersionCode = currentCode,
+                    latestVersionCode = release.versionCode.takeIf { it > 0 } ?: 0,
+                    notes = release.notes.ifBlank { "A new version of Deplay is available." },
+                    appUrl = api.absolute("/"),
+                )
+                if (candidate.newer) _update.value = candidate else _update.value = null
+            } catch (_: ApiException) {
+                _update.value = null
+            }
+        }
     }
 
     /** Boucle de fond, lancée seulement quand l'application est à l'écran (repeatOnLifecycle) */

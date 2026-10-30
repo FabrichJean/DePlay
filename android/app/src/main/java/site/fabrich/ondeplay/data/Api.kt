@@ -56,6 +56,7 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
 
     fun absolute(path: String) = if (path.startsWith("http")) path else baseUrl + path
 
+    suspend fun appInfo(): AppInfo = get("/api/app/info", AppInfo.serializer())
     suspend fun whoami(): Whoami = get("/api/cli/whoami", Whoami.serializer())
     suspend fun platform(): Platform = get("/api/platform", Platform.serializer())
     suspend fun overview(): Overview = get("/api/overview", Overview.serializer())
