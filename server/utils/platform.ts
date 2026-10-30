@@ -25,6 +25,7 @@ export interface AndroidBuildStatus {
   updatedAt: string | null
   releaseId: string | null
   sha256: string | null
+  pid: number | null
   logs: string[]
 }
 
@@ -41,6 +42,7 @@ export const DEFAULT_ANDROID_BUILD_STATUS: AndroidBuildStatus = {
   updatedAt: null,
   releaseId: null,
   sha256: null,
+  pid: null,
   logs: [],
 }
 

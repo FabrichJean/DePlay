@@ -57,6 +57,7 @@ const defaultStatus = {
   updatedAt: null,
   releaseId: null,
   sha256: null,
+  pid: null,
   logs: [],
 }
 
@@ -216,6 +217,7 @@ async function run() {
     versionName,
     versionCode,
     startedAt,
+    pid: process.pid,
     logs: [`[${new Date(startedAt).toISOString()}] Starting Android release build for ${versionName} (${versionCode}).`],
   })
 
@@ -274,6 +276,7 @@ async function run() {
     versionCode,
     releaseId,
     sha256,
+    pid: null,
     logs: readLogs(),
   })
 
@@ -292,6 +295,7 @@ try {
     phase: 'idle',
     progress: 100,
     message: `Android release build failed: ${message}`,
+    pid: null,
     logs: readLogs(),
   }).catch(() => {})
   console.error(message)
