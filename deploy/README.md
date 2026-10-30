@@ -11,6 +11,12 @@ Ce dossier contient les fichiers à installer sur le VPS. Rien n'est copié auto
 - Seuls les sites statiques sont acceptés : Nuxt doit être généré (`nuxt generate`), Next exporté (`output: 'export'`).
 - Certificat : le wildcard de `fabrich.site` couvre `*.fabrich.site`, aucun certificat par projet.
 
+## Automatisation Android
+
+- `deploy/android-release-build.mjs` compile la release Android (`./gradlew assembleRelease`), publie automatiquement la version dans `storage/app-releases/` et met à jour le statut dans `PlatformSetting.key = "androidBuildStatus"`.
+- `deploy/update.sh` déclenche ce script après un `git pull`/`git merge` sur le VPS si des fichiers `android/**` ont changé, donc un push sur le code Android lance bien une nouvelle release sans intervention manuelle.
+- La page d'administration `/admin/android` lit ce statut via `/api/admin/app` et affiche la progression, la version en cours et le résultat final.
+
 ## Installation (une fois)
 
 1. **Utilisateur dédié**
