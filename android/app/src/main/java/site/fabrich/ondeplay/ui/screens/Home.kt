@@ -1,5 +1,7 @@
 package site.fabrich.ondeplay.ui.screens
 
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +30,7 @@ import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +40,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,6 +79,10 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
     val deployments by vm.deployments.state.collectAsStateWithLifecycle()
     val projects by vm.projects.state.collectAsStateWithLifecycle()
     val platform by vm.platform.state.collectAsStateWithLifecycle()
+    val update by vm.update.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    LaunchedEffect(Unit) { vm.checkForUpdate() }
 
     val count = projects.data?.projects?.size
     ScreenList(
@@ -83,6 +91,21 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
         refreshing = overview.refreshing,
         onRefresh = { vm.refreshAll(silent = false) },
     ) {
+        update?.let {
+            item(key = "app-update") {
+                Notice(
+                    Icons.Rounded.RocketLaunch,
+                    C.primary,
+                    "Update available",
+                    "Deplay ${it.latestVersion} is ready. Your session stays active, and the update keeps the same app package.",
+                    actionLabel = "Update now",
+                    onAction = {
+                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(it.appUrl))
+                        runCatching { context.startActivity(intent) }
+                    },
+                )
+            }
+        }
         platform.data?.let { platformNotice(it) }
 
         val o = overview.data
@@ -138,14 +161,25 @@ private fun LazyListScope.platformNotice(platform: Platform) {
 }
 
 @Composable
-private fun Notice(icon: ImageVector, color: Color, title: String?, text: String) {
+private fun Notice(
+    icon: ImageVector,
+    color: Color,
+    title: String?,
+    text: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Panel(Modifier.fillMaxWidth(), borderColor = color.copy(alpha = 0.3f), color = color.copy(alpha = 0.07f)) {
         Row(Modifier.padding(14.dp), verticalAlignment = Alignment.Top) {
             Icon(icon, null, Modifier.size(20.dp), tint = color)
             Spacer(Modifier.width(12.dp))
-            Column {
+            Column(Modifier.weight(1f)) {
                 if (title != null) Text(title, style = T.bodySemi, color = C.text)
                 Text(text, style = T.small, color = if (title != null) C.muted else C.text)
+            }
+            if (actionLabel != null && onAction != null) {
+                Spacer(Modifier.width(8.dp))
+                TextButton(onClick = onAction) { Text(actionLabel, style = T.bodySemi, color = color) }
             }
         }
     }
