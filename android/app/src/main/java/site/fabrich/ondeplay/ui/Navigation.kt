@@ -56,11 +56,13 @@ import site.fabrich.ondeplay.state.ProjectViewModel
 import site.fabrich.ondeplay.ui.components.pressable
 import site.fabrich.ondeplay.ui.components.rememberTick
 import site.fabrich.ondeplay.ui.screens.AccountScreen
+import site.fabrich.ondeplay.ui.screens.AdminScreen
 import site.fabrich.ondeplay.ui.screens.DeploymentsScreen
 import site.fabrich.ondeplay.ui.screens.HomeScreen
 import site.fabrich.ondeplay.ui.screens.LogsScreen
 import site.fabrich.ondeplay.ui.screens.ProjectScreen
 import site.fabrich.ondeplay.ui.screens.ProjectsScreen
+import site.fabrich.ondeplay.ui.screens.manage.CreateProjectScreen
 import site.fabrich.ondeplay.ui.theme.C
 import site.fabrich.ondeplay.ui.theme.T
 
@@ -85,7 +87,13 @@ fun AppNav(vm: AppViewModel) {
         popExitTransition = { slideOutHorizontally(slide) { it / 4 } + fadeOut(tween(200)) },
     ) {
         composable("tabs") {
-            TabsHost(vm, onOpenProject = { nav.navigate("project/$it") })
+            TabsHost(vm, onOpenProject = { nav.navigate("project/$it") }, onOpenCreateProject = { nav.navigate("create-project") }, onOpenAdmin = { nav.navigate("admin") })
+        }
+        composable("create-project") {
+            CreateProjectScreen(onBack = { nav.popBackStack() }, onCreated = { id -> nav.navigate("project/$id") { popUpTo("tabs") } })
+        }
+        composable("admin") {
+            AdminScreen(vm, onBack = { nav.popBackStack() })
         }
         composable("project/{id}") { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
@@ -102,7 +110,12 @@ fun AppNav(vm: AppViewModel) {
 }
 
 @Composable
-private fun TabsHost(vm: AppViewModel, onOpenProject: (String) -> Unit) {
+private fun TabsHost(
+    vm: AppViewModel,
+    onOpenProject: (String) -> Unit,
+    onOpenCreateProject: () -> Unit,
+    onOpenAdmin: () -> Unit,
+) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val holder = rememberSaveableStateHolder()
     BackHandler(enabled = tab != Tab.Home) { tab = Tab.Home }
@@ -114,9 +127,9 @@ private fun TabsHost(vm: AppViewModel, onOpenProject: (String) -> Unit) {
                 holder.SaveableStateProvider(current.name) {
                     when (current) {
                         Tab.Home -> HomeScreen(vm, onOpenProject, onSeeProjects = { tab = Tab.Projects }, onSeeDeploys = { tab = Tab.Deploys })
-                        Tab.Projects -> ProjectsScreen(vm, onOpenProject)
+                        Tab.Projects -> ProjectsScreen(vm, onOpenProject, onOpenCreateProject)
                         Tab.Deploys -> DeploymentsScreen(vm, onOpenProject)
-                        Tab.Account -> AccountScreen(vm)
+                        Tab.Account -> AccountScreen(vm, onOpenAdmin)
                     }
                 }
             }
