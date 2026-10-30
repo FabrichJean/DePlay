@@ -9,13 +9,11 @@ SSH_OPTS="${DEPLAY_VPS_SSH_OPTS:-}"
 #   DEPLAY_VPS_HOST='user@host' ./deploy/trigger-vps-update.sh
 #   ./deploy/trigger-vps-update.sh --no-dep
 #
-# Ce script déclenche simplement la mise à jour distante via update.sh, sans webhook.
+# Ce script déclenche la mise à jour distante via update.sh et affiche la sortie en temps réel.
 
+# -- : force le reste à être interprété comme arguments de la commande distante, pas comme ceux de ssh.
 if [ "$#" -gt 0 ]; then
-  set -- "$@"
-  remote_args="$(printf '%s ' "$@")"
+  ssh -tt $SSH_OPTS "$HOST" -- sudo "$APP_DIR/deploy/update.sh" "$@"
 else
-  remote_args=""
+  ssh -tt $SSH_OPTS "$HOST" -- sudo "$APP_DIR/deploy/update.sh"
 fi
-
-ssh $SSH_OPTS "$HOST" "sudo $APP_DIR/deploy/update.sh $remote_args"
