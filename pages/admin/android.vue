@@ -124,6 +124,10 @@ async function triggerBuild() {
   const done = await run('/api/admin/app/build', { method: 'POST', success: 'Android release build started.' })
   if (done) await refresh()
 }
+async function stopBuild() {
+  const done = await run('/api/admin/app/build/stop', { method: 'POST', success: 'Android release build stopped.' })
+  if (done) await refresh()
+}
 const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
 </script>
 
@@ -175,7 +179,10 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
     <section class="adm-card">
       <div class="adm-card-head">
         <h3>Release automation</h3>
-        <button type="button" class="btn btn-small btn-primary" :disabled="buildBusy" @click="triggerBuild">{{ buildBusy ? 'Building…' : 'Build now' }}</button>
+        <div class="adm-actions" style="gap: 8px">
+          <button v-if="buildBusy" type="button" class="btn btn-small btn-ghost-danger" @click="stopBuild">Stop build</button>
+          <button type="button" class="btn btn-small btn-primary" :disabled="buildBusy" @click="triggerBuild">{{ buildBusy ? 'Building…' : 'Build now' }}</button>
+        </div>
       </div>
       <div class="adm-upload-progress" style="margin-top: 12px" aria-live="polite">
         <div class="adm-progress-head">
