@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "ApiToken" ADD COLUMN "allowAdmin" BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE "ApiToken" ADD COLUMN "expiresAt" DATETIME;

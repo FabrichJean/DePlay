@@ -39,9 +39,9 @@ async function revoke() {
         <thead><tr><th>Token</th><th>Owner</th><th>Shell access</th><th>Last used</th><th>Created</th><th /></tr></thead>
         <tbody>
           <tr v-for="item in data?.items ?? []" :key="item.id">
-            <td><div class="adm-cell"><span class="main">{{ item.name }}</span><span class="meta adm-mono">{{ item.prefix }}…</span></div></td>
+            <td><div class="adm-cell"><span class="main">{{ item.name }}</span><span class="meta adm-mono">{{ item.prefix }}…<template v-if="item.allowAdmin"> · administration, expires {{ adminDate(item.expiresAt) }}</template></span></div></td>
             <td><NuxtLink :to="`/admin/users/${item.owner.id}`" class="adm-link">{{ item.owner.name }}</NuxtLink></td>
-            <td><AdminPill :tone="item.allowShell ? 'warn' : 'muted'" :label="item.allowShell ? 'Yes' : 'No'" /></td>
+            <td><AdminPill v-if="item.allowAdmin" tone="danger" label="Admin" /><AdminPill v-else :tone="item.allowShell ? 'warn' : 'muted'" :label="item.allowShell ? 'Yes' : 'No'" /></td>
             <td class="nowrap">{{ adminAgo(item.lastUsedAt) }}</td>
             <td class="nowrap">{{ adminDate(item.createdAt) }}</td>
             <td class="actions"><button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="target = { id: item.id, name: item.name, owner: item.owner.name }">Revoke</button></td>

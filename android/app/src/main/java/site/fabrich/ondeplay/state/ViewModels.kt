@@ -77,11 +77,13 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         _session.value = Session.SignedOut
     }
 
-    // Jeton révoqué depuis le tableau de bord : on retombe sur l'écran de connexion, avec une explication
-    private fun signOutQuietly() {
+    // Jeton révoqué (ou expiré) : on retombe sur l'écran de connexion, avec une explication
+    private fun signOutQuietly() = unauthorized()
+
+    fun unauthorized() {
         if (_session.value == Session.SignedIn) {
             signOut()
-            graph.toasts.tryEmit(Toast("This token was revoked. Sign in again with a new one.", ToastKind.Error))
+            graph.toasts.tryEmit(Toast("This token was revoked or has expired. Sign in again with a new one.", ToastKind.Error))
         }
     }
 

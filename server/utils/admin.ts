@@ -37,12 +37,15 @@ export interface AdminContext {
   name: string
 }
 
-// Seule une session de navigateur ouvre l'administration : jamais un jeton CLI (un jeton volé ne doit pas donner la plateforme).
+// L'administration s'ouvre avec une session de navigateur, ou avec un jeton créé exprès pour l'application Android (allowAdmin :
+// émis par un administrateur depuis le navigateur, valable 30 jours). Un jeton CLI ordinaire n'ouvre jamais l'administration :
+// un jeton volé ne doit pas donner la plateforme. Dans les deux cas le compte doit être administrateur À CET INSTANT.
 // Toute autre personne reçoit un 404, comme si ces routes n'existaient pas.
 export async function requireAdmin(event: H3Event): Promise<AdminContext> {
   const notFound = () => createError({ statusCode: 404, statusMessage: 'Not found' })
-  if (event.context.apiToken) throw notFound()
-  const auth = event.context.auth?.()
+  const token = event.context.apiToken
+  if (token && !token.allowAdmin) throw notFound()
+  const auth = token ? { userId: token.userId } : event.context.auth?.()
   if (!auth?.userId) throw notFound()
   if (!(await isAdmin(event, auth.userId))) {
     // Un compte connecté qui insiste sur l'administration la cherche : trois essais en dix minutes suffisent à le signaler
@@ -51,7 +54,8 @@ export async function requireAdmin(event: H3Event): Promise<AdminContext> {
   }
 
   const user = await getUserSummary(event, auth.userId).catch(() => null)
-  const context: AdminContext = { userId: auth.userId, name: user ? `${user.name} <${user.email}>` : auth.userId }
+  const who = user ? `${user.name} <${user.email}>` : auth.userId
+  const context: AdminContext = { userId: auth.userId, name: token ? `${who} (app token “${token.name}”)` : who }
   event.context.admin = context
   return context
 }
