@@ -14,7 +14,8 @@ Ce dossier contient les fichiers à installer sur le VPS. Rien n'est copié auto
 ## Automatisation Android
 
 - `deploy/android-release-build.mjs` compile la release Android (`./gradlew assembleRelease`), publie automatiquement la version dans `storage/app-releases/` et met à jour le statut dans `PlatformSetting.key = "androidBuildStatus"`.
-- `deploy/update.sh` déclenche ce script après un `git pull`/`git merge` sur le VPS si des fichiers `android/**` ont changé, donc un push sur le code Android lance bien une nouvelle release sans intervention manuelle.
+- `deploy/update.sh` déclenche ce script après un `git pull`/`git merge` sur le VPS si des fichiers `android/**` ont changé. Le lancement se fait en arrière-plan et n'empêche pas la fin du script de mise à jour.
+- `deploy/trigger-vps-update.sh` est la commande locale pour forcer la mise à jour distante depuis un poste de travail : `./deploy/trigger-vps-update.sh` ou `DEPLAY_VPS_HOST='user@host' ./deploy/trigger-vps-update.sh --no-dep`.
 - La page d'administration `/admin/android` lit ce statut via `/api/admin/app` et affiche la progression, la version en cours et le résultat final.
 
 ## Installation (une fois)
