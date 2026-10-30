@@ -257,6 +257,27 @@ data class Overview(
     val cron: Cron = Cron(),
 )
 
+// ---------- /api/app/info ----------
+
+@Serializable
+data class AppReleaseSummary(
+    val version: String = "",
+    val versionCode: Int = 0,
+    val bytes: Long = 0L,
+    val sha256: String = "",
+    val notes: String = "",
+    val publishedAt: String? = null,
+)
+
+@Serializable
+data class AppInfo(
+    val available: Boolean = false,
+    val requireAccount: Boolean = false,
+    val signedIn: Boolean = false,
+    val linkMinutes: Int = 0,
+    val release: AppReleaseSummary? = null,
+)
+
 // ---------- /api/platform ----------
 
 @Serializable
