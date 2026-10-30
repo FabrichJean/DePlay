@@ -1,6 +1,11 @@
 package site.fabrich.ondeplay.state
 
 import android.app.Application
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Environment
+import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -12,6 +17,7 @@ import site.fabrich.ondeplay.App
 import site.fabrich.ondeplay.BuildConfig
 import site.fabrich.ondeplay.Toast
 import site.fabrich.ondeplay.ToastKind
+import java.io.File
 import site.fabrich.ondeplay.data.Api
 import site.fabrich.ondeplay.data.ApiException
 import site.fabrich.ondeplay.data.DeploymentsResponse
@@ -95,6 +101,28 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 if (candidate.newer) _update.value = candidate else _update.value = null
             } catch (_: ApiException) {
                 _update.value = null
+            }
+        }
+    }
+
+    fun installUpdate(context: Context) {
+        viewModelScope.launch {
+            val update = _update.value ?: return@launch
+            val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "deplay-${update.latestVersion}.apk")
+            try {
+                val bytes = api.downloadLatestApk()
+                file.parentFile?.mkdirs()
+                file.writeBytes(bytes)
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
+                    data = uri
+                    type = "application/vnd.android.package-archive"
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            } catch (e: ApiException) {
+                graph.toasts.tryEmit(Toast(e.message ?: "Update download failed.", ToastKind.Error))
             }
         }
     }
