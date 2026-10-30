@@ -3,6 +3,8 @@ package site.fabrich.ondeplay.data
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
@@ -11,7 +13,9 @@ import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
+import okhttp3.MultipartBody
 import okhttp3.Request
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import site.fabrich.ondeplay.BuildConfig
@@ -56,6 +60,51 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
     suspend fun history(id: String): HistoryResponse = get("/api/projects/$id/history", HistoryResponse.serializer())
     suspend fun logs(id: String): LogsResponse = get("/api/projects/$id/logs", LogsResponse.serializer())
     suspend fun redeploy(id: String): RedeployResponse = send("POST", "/api/projects/$id/redeploy", RedeployResponse.serializer())
+
+    // ---------- Appels génériques (gestion des projets, administration) ----------
+
+    /** Lecture d'une ressource JSON ; query est ajouté à l'adresse (déjà encodé par l'appelant via q()) */
+    suspend fun getJson(path: String): JsonObject = call("GET", path).obj
+
+    /** Écriture JSON (POST, PUT, PATCH, DELETE) : la réponse peut être vide (204) */
+    suspend fun call(method: String, path: String, body: JsonElement? = null): JsonElement {
+        val payload = if (method == "GET") null else (body?.toString() ?: "{}").toRequestBody("application/json".toMediaType())
+        val text = execute(Request.Builder().url(baseUrl + path).method(method, payload).build())
+        if (text.isBlank()) return JsonNull
+        return runCatching { json.parseToJsonElement(text) }.getOrDefault(JsonNull)
+    }
+
+    /** Envoi de fichiers (archive d'un projet, fichier d'un bucket) : délais longs, le corps est lu en flux */
+    suspend fun upload(request: Request): String {
+        val long = client.newBuilder().writeTimeout(5, TimeUnit.MINUTES).readTimeout(5, TimeUnit.MINUTES).build()
+        return suspendCancellableCoroutine { cont ->
+            val call = long.newCall(request)
+            cont.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (cont.isActive) cont.resumeWithException(ApiException(0, "The upload was interrupted. Check your connection."))
+                }
+                override fun onResponse(call: Call, response: Response) {
+                    response.use {
+                        val text = runCatching { it.body?.string().orEmpty() }.getOrDefault("")
+                        if (!cont.isActive) return
+                        if (it.isSuccessful) cont.resume(text) else cont.resumeWithException(ApiException(it.code, messageOf(text, it.code)))
+                    }
+                }
+            })
+        }
+    }
+
+    fun multipartRequest(path: String, config: JsonObject?, archive: RequestBody, archiveName: String): Request {
+        val body = MultipartBody.Builder().setType(MultipartBody.FORM)
+        if (config != null) body.addFormDataPart("config", config.toString())
+        body.addFormDataPart("archive", archiveName, archive)
+        return Request.Builder().url(baseUrl + path).post(body.build()).build()
+    }
+
+    fun putFileRequest(path: String, body: RequestBody): Request = Request.Builder().url(baseUrl + path).put(body).build()
+
+    fun parse(text: String): JsonElement = runCatching { json.parseToJsonElement(text) }.getOrDefault(JsonNull)
 
     /** Vérifie un jeton saisi avant de le garder : renvoie le compte, ou lève ApiException */
     suspend fun whoamiWith(secret: String): Whoami {

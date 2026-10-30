@@ -6,12 +6,17 @@ interface CliToken {
   createdAt: string
   lastUsedAt: string | null
   allowShell: boolean
+  allowAdmin?: boolean
+  expiresAt?: string | null
 }
 
 const { data: tokens, refresh } = await useFetch<CliToken[]>('/api/tokens', { key: 'cli-tokens', default: () => [] })
 
 const name = ref('')
 const allowShell = ref(false)
+const allowAdmin = ref(false)
+const { data: platform } = usePlatform()
+const isAdmin = computed(() => Boolean(platform.value?.admin))
 const creating = ref(false)
 const error = ref('')
 // Jeton en clair, affiché une seule fois juste après sa création
@@ -26,10 +31,11 @@ async function createToken() {
   creating.value = true
   error.value = ''
   try {
-    const result = await $fetch<CliToken & { token: string }>('/api/tokens', { method: 'POST', body: { name: name.value, allowShell: allowShell.value } })
+    const result = await $fetch<CliToken & { token: string }>('/api/tokens', { method: 'POST', body: { name: name.value, allowShell: allowShell.value, allowAdmin: isAdmin.value && allowAdmin.value } })
     created.value = { name: result.name, token: result.token }
     name.value = ''
     allowShell.value = false
+    allowAdmin.value = false
     await refresh()
   } catch (err) {
     error.value = (err as { data?: { statusMessage?: string } }).data?.statusMessage || 'Could not create the token.'
@@ -93,14 +99,18 @@ function formatDate(value: string | null): string {
       <input v-model="allowShell" type="checkbox">
       <span><b>Shell access</b> Allow this token to open project shells (<code>deplay shell</code>). It then lets whoever holds it run code in your workspaces.</span>
     </label>
+    <label v-if="isAdmin" class="shell-opt admin-opt" :class="{ on: allowAdmin }">
+      <input v-model="allowAdmin" type="checkbox">
+      <span><b>Administration (Deplay for Android)</b> Let the Android app manage the whole platform with this token. Valid for 30 days; the account must still be an administrator when it is used. Whoever holds it can manage every account: keep it on your phone only.</span>
+    </label>
     <p v-if="error" class="error">{{ error }}</p>
 
     <ul v-if="tokens?.length" class="list">
       <li v-for="token in tokens" :key="token.id">
         <span class="ico small"><AppIcon name="terminal" :size="15" /></span>
         <div class="meta">
-          <p class="name">{{ token.name }}<span v-if="token.allowShell" class="tag">shell</span></p>
-          <p class="muted"><code>{{ token.prefix }}…</code> · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}</p>
+          <p class="name">{{ token.name }}<span v-if="token.allowShell" class="tag">shell</span><span v-if="token.allowAdmin" class="tag admin">admin</span></p>
+          <p class="muted"><code>{{ token.prefix }}…</code> · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}<template v-if="token.expiresAt"> · expires {{ formatDate(token.expiresAt) }}</template></p>
         </div>
         <button type="button" class="btn small danger" @click="revoke(token.id)" @blur="confirmingId = ''">
           {{ confirmingId === token.id ? 'Confirm revoke' : 'Revoke' }}
@@ -322,6 +332,16 @@ code {
   display: block;
   color: var(--text);
   font-weight: 600;
+}
+
+.shell-opt.admin-opt.on {
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(248, 113, 113, 0.06);
+}
+
+.tag.admin {
+  border-color: rgba(248, 113, 113, 0.45);
+  color: #f87171;
 }
 
 .shell-opt input {

@@ -113,6 +113,9 @@ model ApiToken {
   createdAt  DateTime  @default(now())
   /// Le jeton peut ouvrir des shells (deplay shell). Désactivé par défaut : il donne l'exécution de code dans les workspaces
   allowShell Boolean   @default(false)
+  /// Jeton d'administration pour l'application Android : créé par un administrateur depuis le navigateur, il expire (expiresAt)
+  allowAdmin Boolean   @default(false)
+  expiresAt  DateTime?
 
   @@index([userId])
 }

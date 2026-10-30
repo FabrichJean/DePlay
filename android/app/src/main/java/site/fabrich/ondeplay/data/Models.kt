@@ -11,6 +11,11 @@ data class StorageUse(val used: Long = 0, val quota: Long = 0)
 @Serializable
 data class Whoami(
     val userId: String = "",
+    /** Ce jeton ouvre l'administration (jeton d'administration d'un compte administrateur) */
+    val admin: Boolean = false,
+    /** Le compte est administrateur, mais ce jeton n'a pas le droit d'administration */
+    val adminEligible: Boolean = false,
+    val expiresAt: String? = null,
     val token: String? = null,
     val shell: Boolean = false,
     val projects: Int = 0,

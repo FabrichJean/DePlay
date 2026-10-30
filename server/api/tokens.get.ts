@@ -10,5 +10,7 @@ export default defineEventHandler(async (event) => {
     createdAt: row.createdAt.toISOString(),
     lastUsedAt: row.lastUsedAt?.toISOString() ?? null,
     allowShell: row.allowShell,
+    allowAdmin: row.allowAdmin,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
   }))
 })
