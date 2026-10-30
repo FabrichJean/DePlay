@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { formatBytes, postWithProgress, type UploadProgress } from '~/utils/upload-with-progress'
+
 // Application Android : versions déposées (l'APK proposé sur le site public), règles des liens de téléchargement, suivi de chaque lien.
 useHead({ title: 'Android app · Administration · Deplay' })
 
@@ -28,6 +30,11 @@ const stats = computed(() => data.value?.stats?.[windowKey.value] ?? { links: 0,
 const fileInput = ref<HTMLInputElement | null>(null)
 const upload = reactive({ file: null as File | null, versionName: '', versionCode: '', notes: '', publish: true })
 const uploading = ref(false)
+const uploadProgress = ref<UploadProgress | null>(null)
+const uploadStateLabel = computed(() => {
+  if (!uploadProgress.value) return ''
+  return uploadProgress.value.phase === 'sending' ? 'Uploading APK…' : 'Processing APK…'
+})
 function pick(event: Event) {
   const file = (event.target as HTMLInputElement).files?.[0] ?? null
   upload.file = file
@@ -38,6 +45,7 @@ function pick(event: Event) {
 async function submitUpload() {
   if (!upload.file || uploading.value) return
   uploading.value = true
+  uploadProgress.value = { phase: 'sending', loaded: 0, total: upload.file.size || 1, percent: 0 }
   try {
     const form = new FormData()
     form.append('versionName', upload.versionName)
@@ -45,16 +53,20 @@ async function submitUpload() {
     form.append('notes', upload.notes)
     form.append('publish', upload.publish ? '1' : '0')
     form.append('file', upload.file)
-    await $fetch('/api/admin/app/releases', { method: 'POST', body: form })
+    await postWithProgress('/api/admin/app/releases', form, (progress) => {
+      uploadProgress.value = progress
+    })
     ok(upload.publish ? `Version ${upload.versionName} uploaded and published.` : `Version ${upload.versionName} uploaded (not published).`)
     Object.assign(upload, { file: null, versionName: '', versionCode: '', notes: '' })
     if (fileInput.value) fileInput.value.value = ''
+    uploadProgress.value = null
     await refresh()
     await refreshLinks()
   } catch (problem) {
     fail(errorText(problem))
   } finally {
     uploading.value = false
+    uploadProgress.value = null
   }
 }
 
@@ -160,6 +172,16 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
       </div>
 
       <form class="adm-page" style="gap: 12px; margin: 12px 0 16px" @submit.prevent="submitUpload">
+        <div v-if="uploadProgress" class="adm-upload-progress" aria-live="polite">
+          <div class="adm-progress-head">
+            <span>{{ uploadStateLabel }}</span>
+            <strong>{{ uploadProgress.percent }}%</strong>
+          </div>
+          <div class="adm-progress-bar" role="progressbar" :aria-valuenow="uploadProgress.percent" aria-valuemin="0" aria-valuemax="100">
+            <span :style="{ width: `${uploadProgress.percent}%` }" />
+          </div>
+          <div class="adm-progress-meta">{{ formatBytes(uploadProgress.loaded) }} / {{ formatBytes(uploadProgress.total) }}</div>
+        </div>
         <div class="adm-field">
           <label for="apk">APK file (signed, {{ data.limits.maxApkMb }} MB at most)</label>
           <input id="apk" ref="fileInput" type="file" accept=".apk,application/vnd.android.package-archive" class="adm-input" required @change="pick">
@@ -256,4 +278,11 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
 .seg { display: inline-flex; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg); }
 .seg button { height: 28px; padding: 0 12px; border: 0; border-radius: 4px; background: transparent; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; }
 .seg button.on { background: var(--card-hover); color: var(--text); box-shadow: inset 0 0 0 1px var(--border-strong); }
+
+.adm-upload-progress { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius-md); background: linear-gradient(180deg, rgba(74, 144, 226, 0.06), transparent); }
+.adm-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12.5px; color: var(--muted); }
+.adm-progress-head strong { color: var(--text); font-size: 12.5px; }
+.adm-progress-bar { position: relative; height: 10px; border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; }
+.adm-progress-bar span { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: linear-gradient(90deg, var(--primary), #60a5fa); }
+.adm-progress-meta { font-size: 11.5px; color: var(--muted); }
 </style>
