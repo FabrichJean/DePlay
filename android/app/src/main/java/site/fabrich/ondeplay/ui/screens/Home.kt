@@ -1,7 +1,5 @@
 package site.fabrich.ondeplay.ui.screens
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,10 +97,7 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
                     "Update available",
                     "Deplay ${it.latestVersion} is ready. Your session stays active, and the update keeps the same app package.",
                     actionLabel = "Update now",
-                    onAction = {
-                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(it.appUrl))
-                        runCatching { context.startActivity(intent) }
-                    },
+                    onAction = { vm.installUpdate(context) },
                 )
             }
         }

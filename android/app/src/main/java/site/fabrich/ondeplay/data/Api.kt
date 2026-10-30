@@ -57,6 +57,7 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
     fun absolute(path: String) = if (path.startsWith("http")) path else baseUrl + path
 
     suspend fun appInfo(): AppInfo = get("/api/app/info", AppInfo.serializer())
+    suspend fun downloadLatestApk(): ByteArray = executeBinary(Request.Builder().url(baseUrl + "/api/app/latest").get().build())
     suspend fun whoami(): Whoami = get("/api/cli/whoami", Whoami.serializer())
     suspend fun platform(): Platform = get("/api/platform", Platform.serializer())
     suspend fun overview(): Overview = get("/api/overview", Overview.serializer())
@@ -148,6 +149,28 @@ class Api(private val baseUrl: String, private val token: () -> String?) {
     suspend fun whoamiWith(secret: String): Whoami {
         val request = Request.Builder().url(baseUrl + "/api/cli/whoami").header("Authorization", "Bearer $secret").build()
         return json.decodeFromString(Whoami.serializer(), execute(request))
+    }
+
+    private suspend fun executeBinary(request: Request): ByteArray = suspendCancellableCoroutine { cont ->
+        val call = client.newCall(request)
+        cont.invokeOnCancellation { call.cancel() }
+        call.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) {
+                if (cont.isActive) cont.resumeWithException(ApiException(0, "Can't reach Deplay. Check your connection."))
+            }
+
+            override fun onResponse(call: Call, response: Response) {
+                response.use {
+                    if (!it.isSuccessful) {
+                        val text = runCatching { it.body?.string().orEmpty() }.getOrDefault("")
+                        if (cont.isActive) cont.resumeWithException(ApiException(it.code, messageOf(text, it.code)))
+                        return
+                    }
+                    val body = runCatching { it.body?.bytes() ?: ByteArray(0) }.getOrDefault(ByteArray(0))
+                    if (cont.isActive) cont.resume(body)
+                }
+            }
+        })
     }
 
     private suspend fun <T> get(path: String, serializer: KSerializer<T>): T =
