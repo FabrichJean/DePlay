@@ -50,10 +50,18 @@ git merge --ff-only origin/main
 echo "version : $(git log -1 --oneline)"
 
 after_android_change=false
+needs_full_app_build=true
+
 if git rev-parse --verify HEAD@{1} >/dev/null 2>&1; then
+  changed_paths=$(git diff --name-only HEAD@{1} HEAD)
   if git diff --name-only HEAD@{1} HEAD -- android | grep -q .; then after_android_change=true; fi
 else
+  changed_paths=$(git ls-tree -r --name-only HEAD)
   if git diff --name-only HEAD -- android | grep -q .; then after_android_change=true; fi
+fi
+
+if [ -n "$changed_paths" ] && ! printf '%s\n' "$changed_paths" | grep -qvE '^(android/|$)'; then
+  needs_full_app_build=false
 fi
 
 if [ "$after_android_change" = true ]; then
@@ -75,6 +83,10 @@ else
   echo "Android sources inchangées : build de release ignoré."
 fi
 
+if [ "$needs_full_app_build" = false ]; then
+  echo "modification Android-only détectée : build Nuxt complet ignoré."
+fi
+
 echo "==> droits"
 chown -R deplay:deplay "$APP"
 chown -R root:root "$APP/deploy" "$APP/config"
@@ -85,21 +97,27 @@ chmod 755 "$APP/deploy/service-route.sh" "$APP/deploy/update.sh" "$APP/deploy/fi
 chmod 750 "$APP/prisma"
 chmod 600 "$APP"/prisma/dev.db* 2>/dev/null || true
 
-if [ "$NO_DEP" -eq 1 ]; then
-  echo "==> dépendances : ignorées (--no-dep)"
+if [ "$needs_full_app_build" = true ]; then
+  if [ "$NO_DEP" -eq 1 ]; then
+    echo "==> dépendances : ignorées (--no-dep)"
+  else
+    echo "==> dépendances"
+    $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npm ci --no-audit --no-fund"
+  fi
+
+  echo "==> client Prisma"
+  $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx prisma generate"
+
+  echo "==> build"
+  $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx nuxi build"
+
+  echo "==> migrations"
+  $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx prisma migrate deploy"
 else
-  echo "==> dépendances"
-  $RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npm ci --no-audit --no-fund"
+  echo "==> build Nuxt complet : ignoré (Android-only change détectée)"
+  echo "==> client Prisma : ignoré (Android-only change détectée)"
+  echo "==> migrations : ignorées (Android-only change détectée)"
 fi
-
-echo "==> client Prisma"
-$RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx prisma generate"
-
-echo "==> build"
-$RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx nuxi build"
-
-echo "==> migrations"
-$RUN_AS_DEPLAY "cd $APP && . ./.env && PATH=/opt/node22/bin:\$PATH npx prisma migrate deploy"
 
 echo "==> variables chiffrées"
 # Chiffre les variables d'environnement encore en clair (sans effet si DEPLAY_SECRETS_KEY n'est pas définie : voir deploy/env.example)
@@ -151,11 +169,15 @@ systemctl enable deplay-honeypot >/dev/null 2>&1 || true
 systemctl restart deplay-honeypot || echo "attention : le honeypot SSH n'a pas démarré (journalctl -u deplay-honeypot)" >&2
 
 echo "==> redémarrage"
-# reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
-pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
-systemctl restart deplay-worker
-# Serveur de shell : absent tant que son unité n'est pas installée (deploy/README.md). Le redémarrer ferme les shells ouverts.
-if systemctl cat deplay-shell >/dev/null 2>&1; then systemctl restart deplay-shell; fi
+if [ "$needs_full_app_build" = true ]; then
+  # reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
+  pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
+  systemctl restart deplay-worker
+  # Serveur de shell : absent tant que son unité n'est pas installée (deploy/README.md). Le redémarrer ferme les shells ouverts.
+  if systemctl cat deplay-shell >/dev/null 2>&1; then systemctl restart deplay-shell; fi
+else
+  echo "redémarrage de l'app ignoré : changement Android-only détecté"
+fi
 
 # Filtre sortant des conteneurs (deploy/firewall/deplay-egress.sh) : règles idempotentes, relues à chaque mise à jour
 if [ -x "$APP/deploy/firewall/deplay-egress.sh" ]; then "$APP/deploy/firewall/deplay-egress.sh" apply || echo "attention : le filtre sortant des conteneurs n'a pas pu être appliqué" >&2; fi
