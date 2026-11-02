@@ -85,7 +85,7 @@ async function removeRelease(payload: { confirm: string }) {
 
 // ───────── suivi ─────────
 const states = [{ key: 'all', label: 'All' }, { key: 'active', label: 'Unused' }, { key: 'downloaded', label: 'Started' }, { key: 'completed', label: 'Completed' }, { key: 'expired', label: 'Expired' }, { key: 'revoked', label: 'Revoked' }]
-const whos = [{ key: 'all', label: 'Everyone' }, { key: 'account', label: 'Signed in' }, { key: 'visitor', label: 'Visitors' }]
+const whos = [{ key: 'all', label: 'Everyone' }, { key: 'account', label: 'Signed in' }, { key: 'visitor', label: 'Visitors' }, { key: 'shared', label: 'Shared by admin' }]
 const state = ref('all')
 const who = ref('all')
 const ip = ref('')
@@ -103,8 +103,8 @@ let timer: ReturnType<typeof setInterval> | undefined
 onMounted(() => { timer = setInterval(() => { refresh(); refreshLinks() }, 5_000) })
 onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 
-const stateLabel: Record<string, string> = { active: 'Unused', downloaded: 'Started', completed: 'Completed', expired: 'Expired', revoked: 'Revoked' }
-const stateTone: Record<string, 'ok' | 'warn' | 'danger' | 'info' | 'muted'> = { active: 'info', downloaded: 'warn', completed: 'ok', expired: 'muted', revoked: 'danger' }
+const stateLabel: Record<string, string> = { active: 'Unused', downloaded: 'Started', completed: 'Completed', expired: 'Expired', revoked: 'Revoked', exhausted: 'Used up' }
+const stateTone: Record<string, 'ok' | 'warn' | 'danger' | 'info' | 'muted'> = { active: 'info', downloaded: 'warn', completed: 'ok', expired: 'muted', revoked: 'danger', exhausted: 'muted' }
 
 async function revoke(id: string) {
   if (await run(`/api/admin/app/links/${id}/revoke`, { success: 'Link withdrawn.' })) { await refreshLinks(); await refresh() }
@@ -114,6 +114,45 @@ async function revokeAll() {
   const result = await run<{ revoked: number }>('/api/admin/app/links/revoke-all', { success: (r) => `${r.revoked} link(s) withdrawn.` })
   revokingAll.value = false
   if (result) { await refreshLinks(); await refresh() }
+}
+
+// ───────── lien partagé (créé ici) ─────────
+const durations: { key: string, label: string, minutes: number | null }[] = [
+  { key: '60', label: '1 hour', minutes: 60 }, { key: '1440', label: '1 day', minutes: 1440 }, { key: '4320', label: '3 days', minutes: 4320 },
+  { key: '10080', label: '7 days', minutes: 10080 }, { key: '43200', label: '30 days', minutes: 43200 }, { key: 'never', label: 'No expiry', minutes: null }, { key: 'custom', label: 'Custom', minutes: -1 },
+]
+const share = reactive({ releaseId: '', duration: '1440', custom: 14, unit: 'days', limited: false, maxDownloads: 5, label: '' })
+const sharing = ref(false)
+const createdLink = ref<{ url: string, expiresAt: string | null, maxDownloads: number | null, version: string } | null>(null)
+const copied = ref(false)
+const shareMinutes = computed<number | null>(() => {
+  if (share.duration === 'custom') return Math.round(Number(share.custom) * (share.unit === 'days' ? 1440 : share.unit === 'hours' ? 60 : 1))
+  return durations.find((item) => item.key === share.duration)?.minutes ?? null
+})
+async function createLink() {
+  if (sharing.value) return
+  sharing.value = true
+  try {
+    createdLink.value = await $fetch<any>('/api/admin/app/links', {
+      method: 'POST',
+      body: { releaseId: share.releaseId || undefined, expiresInMinutes: shareMinutes.value, maxDownloads: share.limited ? Number(share.maxDownloads) : null, label: share.label },
+    })
+    copied.value = false
+    ok('Link created. Copy it now: it is shown only once.')
+    share.label = ''
+    await refreshLinks()
+    await refresh()
+  } catch (problem) {
+    fail(errorText(problem))
+  } finally {
+    sharing.value = false
+  }
+}
+async function copyLink() {
+  if (!createdLink.value) return
+  await navigator.clipboard.writeText(createdLink.value.url)
+  copied.value = true
+  setTimeout(() => { copied.value = false }, 1500)
 }
 
 const published = computed(() => data.value?.releases.find((release: any) => release.published) ?? null)
@@ -258,6 +297,46 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
     </section>
 
     <section class="adm-card">
+      <h3>Create a download link</h3>
+      <p class="adm-muted" style="font-size: 12.5px; margin: 6px 0 12px">For a person you choose, without them visiting the site. It is not tied to a browser: anyone holding it can download until it expires, runs out of uses, or you withdraw it. The address is shown once.</p>
+      <form class="adm-page" style="gap: 12px" @submit.prevent="createLink">
+        <div class="adm-form-grid">
+          <div class="adm-field">
+            <label for="share-version">Version</label>
+            <select id="share-version" v-model="share.releaseId" class="adm-input">
+              <option value="">Published version{{ published ? ` (${published.versionName})` : ' — none' }}</option>
+              <option v-for="release in data.releases" :key="release.id" :value="release.id">{{ release.versionName }}{{ release.published ? ' · published' : '' }}</option>
+            </select>
+          </div>
+          <div class="adm-field"><label for="share-label">Note (who it is for)</label><input id="share-label" v-model="share.label" class="adm-input" maxlength="80" placeholder="e.g. Alice, beta tester"></div>
+        </div>
+        <div class="adm-field">
+          <label>Valid for</label>
+          <div class="adm-toolbar">
+            <button v-for="item in durations" :key="item.key" type="button" class="adm-chip" :class="{ 'is-active': share.duration === item.key }" :aria-pressed="share.duration === item.key" @click="share.duration = item.key">{{ item.label }}</button>
+          </div>
+          <div v-if="share.duration === 'custom'" class="adm-toolbar" style="margin-top: 8px">
+            <input v-model.number="share.custom" class="adm-input" style="max-width: 110px" type="number" min="1" max="3650" aria-label="Custom duration">
+            <button v-for="unit in ['minutes', 'hours', 'days']" :key="unit" type="button" class="adm-chip" :class="{ 'is-active': share.unit === unit }" @click="share.unit = unit">{{ unit }}</button>
+          </div>
+          <p v-if="shareMinutes === null" class="adm-muted" style="font-size: 12.5px; margin-top: 6px">The link never expires. Withdraw it below when you no longer want it to work.</p>
+        </div>
+        <div class="adm-field">
+          <label class="adm-check"><input v-model="share.limited" type="checkbox"><span>Limit the number of downloads<br><span class="adm-muted">Off: unlimited downloads until it expires.</span></span></label>
+          <input v-if="share.limited" v-model.number="share.maxDownloads" class="adm-input" style="max-width: 130px; margin-top: 8px" type="number" min="1" max="1000000" aria-label="Maximum downloads">
+        </div>
+        <div><button type="submit" class="btn btn-primary" :disabled="sharing || (shareMinutes !== null && (!shareMinutes || shareMinutes < 5)) || (!share.releaseId && !published)">{{ sharing ? 'Creating…' : 'Create link' }}</button></div>
+      </form>
+      <div v-if="createdLink" class="adm-banner" style="margin-top: 14px" role="status">
+        <p style="font-weight: 600; margin-bottom: 6px">Link for version {{ createdLink.version }} — {{ createdLink.expiresAt ? `valid until ${adminDate(createdLink.expiresAt)}` : 'no expiry' }}, {{ createdLink.maxDownloads ? `${createdLink.maxDownloads} download(s)` : 'unlimited downloads' }}</p>
+        <div style="display: flex; gap: 8px; align-items: center">
+          <code class="adm-mono" style="flex: 1; overflow-wrap: anywhere">{{ createdLink.url }}</code>
+          <button type="button" class="btn btn-small" @click="copyLink">{{ copied ? 'Copied' : 'Copy' }}</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="adm-card">
       <div class="adm-card-head">
         <h3>Download links</h3>
         <div class="adm-actions">
@@ -265,7 +344,7 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
           <button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="revokingAll = true">Withdraw all active links</button>
         </div>
       </div>
-      <p class="adm-muted" style="font-size: 12.5px; margin: 6px 0 10px">One row per link issued. “Started” means the download began; “Completed” means the whole file was sent. Rows are kept 180 days.</p>
+      <p class="adm-muted" style="font-size: 12.5px; margin: 6px 0 10px">One row per link issued. “Started” means the download began; “Completed” means the whole file was sent. Visitors' rows are kept 180 days; links you create are kept until you remove them.</p>
 
       <div class="adm-toolbar" style="margin-bottom: 10px">
         <button v-for="item in states" :key="item.key" type="button" class="adm-chip" :class="{ 'is-active': state === item.key }" :aria-pressed="state === item.key" @click="state = item.key">{{ item.label }}</button>
@@ -284,6 +363,7 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
               <td class="nowrap"><div class="adm-cell"><span class="main">{{ adminAgo(item.createdAt) }}</span><span class="meta">{{ adminDate(item.createdAt) }}</span></div></td>
               <td>
                 <NuxtLink v-if="item.user" :to="`/admin/users/${item.user.id}`" class="adm-link"><div class="adm-cell"><span class="main">{{ item.user.name }}</span><span class="meta">{{ item.user.email }}</span></div></NuxtLink>
+                <div v-else-if="item.shared" class="adm-cell"><span class="main">{{ item.label || 'Shared link' }}</span><span class="meta">by {{ item.createdBy || 'an admin' }}</span></div>
                 <span v-else class="adm-muted">Visitor</span>
               </td>
               <td class="nowrap">{{ item.version }}</td>
@@ -294,10 +374,10 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
                   <AdminPill :tone="stateTone[item.status]" :label="stateLabel[item.status]" />
                   <span v-if="item.completedAt" class="meta">done {{ adminAgo(item.completedAt) }}</span>
                   <span v-else-if="item.revokedAt" class="meta">{{ item.revokedBy }}</span>
-                  <span v-else-if="item.status === 'active'" class="meta">until {{ adminDate(item.expiresAt) }}</span>
+                  <span v-else-if="item.status === 'active' || (item.shared && item.status === 'downloaded')" class="meta">{{ item.expiresAt ? `until ${adminDate(item.expiresAt)}` : 'never expires' }}</span>
                 </div>
               </td>
-              <td class="nowrap">{{ item.downloads }}</td>
+              <td class="nowrap">{{ item.downloads }}<template v-if="item.shared"> / {{ item.maxDownloads ?? '∞' }}</template></td>
               <td class="actions"><button v-if="item.status === 'active' || item.status === 'downloaded'" type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="revoke(item.id)">Withdraw</button></td>
             </tr>
             <tr v-if="links && !links.items.length"><td colspan="8" class="adm-empty">No link matches.</td></tr>
@@ -308,7 +388,7 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
     </section>
 
     <ConfirmDialog :open="removing !== null" :title="`Delete version ${removing?.versionName ?? ''}`" message="The file is deleted from the server. Links issued for it stop working. Tracking rows are kept." :confirm-word="removing?.versionName" confirm-label="Delete" danger :busy="busy" @cancel="removing = null" @confirm="removeRelease" />
-    <ConfirmDialog :open="revokingAll" title="Withdraw all active links" message="Every link not yet used or still downloading stops working now. Visitors can ask for a new one." confirm-label="Withdraw all" danger :busy="busy" @cancel="revokingAll = false" @confirm="revokeAll" />
+    <ConfirmDialog :open="revokingAll" title="Withdraw all active links" message="Every link not yet used up or still downloading stops working now, including the ones you created. Visitors can ask for a new one." confirm-label="Withdraw all" danger :busy="busy" @cancel="revokingAll = false" @confirm="revokeAll" />
   </div>
 </template>
 
