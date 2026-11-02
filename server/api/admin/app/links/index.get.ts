@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   const { page, pageSize, skip } = pageOf(event, 25)
   const query = getQuery(event)
   const state = queryChoice(event, 'state', STATES, 'all')
-  const who = queryChoice(event, 'who', ['all', 'account', 'visitor'] as const, 'all')
+  const who = queryChoice(event, 'who', ['all', 'account', 'visitor', 'shared'] as const, 'all')
   const userId = typeof query.user === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(query.user) ? query.user : ''
   const releaseId = typeof query.release === 'string' && /^[A-Za-z0-9]{1,40}$/.test(query.release) ? query.release : ''
   const ip = typeof query.ip === 'string' ? query.ip.trim().slice(0, 64) : ''
@@ -19,10 +19,11 @@ export default defineEventHandler(async (event) => {
   if (state === 'revoked') where.push({ revokedAt: { not: null } })
   if (state === 'completed') where.push({ revokedAt: null, completedAt: { not: null } })
   if (state === 'downloaded') where.push({ revokedAt: null, completedAt: null, downloads: { gt: 0 } })
-  if (state === 'expired') where.push({ revokedAt: null, completedAt: null, downloads: 0, expiresAt: { lte: now } })
-  if (state === 'active') where.push({ revokedAt: null, completedAt: null, downloads: 0, expiresAt: { gt: now } })
-  if (who === 'account') where.push({ NOT: { userId: '' } })
-  if (who === 'visitor') where.push({ userId: '' })
+  if (state === 'expired') where.push({ revokedAt: null, completedAt: null, downloads: 0, noExpiry: false, expiresAt: { lte: now } })
+  if (state === 'active') where.push({ revokedAt: null, completedAt: null, downloads: 0, OR: [{ noExpiry: true }, { expiresAt: { gt: now } }] })
+  if (who === 'account') where.push({ shared: false, NOT: { userId: '' } })
+  if (who === 'visitor') where.push({ shared: false, userId: '' })
+  if (who === 'shared') where.push({ shared: true })
   if (userId) where.push({ userId })
   if (releaseId) where.push({ releaseId })
   if (ip) where.push({ ip: { contains: ip } })
@@ -44,12 +45,17 @@ export default defineEventHandler(async (event) => {
     total,
     items: rows.map((row) => {
       const user = row.userId ? users.get(row.userId) : null
-      const status = row.revokedAt ? 'revoked' : row.completedAt ? 'completed' : row.downloads > 0 ? 'downloaded' : row.expiresAt <= now ? 'expired' : 'active'
+      const expired = !row.noExpiry && row.expiresAt <= now
+      const status = row.revokedAt ? 'revoked' : row.completedAt ? 'completed' : row.shared && expired ? 'expired' : row.shared && row.maxDownloads !== null && row.downloads >= row.maxDownloads ? 'exhausted' : row.downloads > 0 ? 'downloaded' : expired ? 'expired' : 'active'
       return {
         id: row.id,
         status,
         createdAt: row.createdAt.toISOString(),
-        expiresAt: row.expiresAt.toISOString(),
+        expiresAt: row.noExpiry ? null : row.expiresAt.toISOString(),
+        shared: row.shared,
+        label: row.label,
+        createdBy: row.createdBy,
+        maxDownloads: row.maxDownloads,
         version: versions.get(row.releaseId) ?? 'deleted',
         user: row.userId ? { id: row.userId, name: user?.name ?? row.userId, email: user?.email ?? '' } : null,
         ip: row.ip,

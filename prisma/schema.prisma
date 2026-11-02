@@ -564,6 +564,14 @@ model AppLink {
   completedAt     DateTime?
   revokedAt       DateTime?
   revokedBy       String    @default("")
+  /// Lien créé par un administrateur : non lié à un navigateur, durée libre (jusqu'à « sans expiration »), nombre d'usages libre
+  shared          Boolean   @default(false)
+  /// Sans expiration : expiresAt vaut alors une date lointaine et n'est pas contrôlée
+  noExpiry        Boolean   @default(false)
+  /// Plafond d'usages d'un lien partagé (null : illimité). Les liens des visiteurs suivent la règle générale.
+  maxDownloads    Int?
+  label           String    @default("")
+  createdBy       String    @default("")
 
   @@index([createdAt])
   @@index([releaseId])
