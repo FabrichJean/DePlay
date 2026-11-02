@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Notifications
+import site.fabrich.ondeplay.ui.components.Banner
+import site.fabrich.ondeplay.ui.components.BannerKind
+import site.fabrich.ondeplay.ui.components.ListRow
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
@@ -56,7 +60,7 @@ import site.fabrich.ondeplay.ui.theme.C
 import site.fabrich.ondeplay.ui.theme.T
 
 @Composable
-fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null) {
+fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null, onOpen: (String) -> Unit = {}) {
     val account by vm.account.state.collectAsStateWithLifecycle()
     val projects by vm.projects.state.collectAsStateWithLifecycle()
     val uri = LocalUriHandler.current
@@ -134,6 +138,23 @@ fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null) {
                         }
                     }
                 }
+            }
+        }
+
+        item(key = "manage-h") { SectionHeader("Account") }
+        item(key = "manage") {
+            Panel(Modifier.fillMaxWidth()) {
+                Column {
+                    ListRow("Usage", subtitle = "Storage, traffic and builds per project", icon = Icons.Rounded.Dashboard, onClick = { onOpen("usage") })
+                    Hairline(Modifier.padding(start = 66.dp))
+                    ListRow("Notifications", subtitle = "E-mail and webhook alerts", icon = Icons.Rounded.Notifications, onClick = { onOpen("notifications") })
+                }
+            }
+        }
+
+        if (account.data?.adminEligible == true) {
+            item(key = "admin-hint") {
+                Banner("Your account is an administrator. In the web dashboard, Settings → CLI tokens, create a token with “Administration” ticked and sign in with it here to manage the whole platform.", BannerKind.Info, title = "Manage the platform from your phone")
             }
         }
 
@@ -215,87 +236,6 @@ fun Meter(fraction: Float, height: Int = 6) {
             Modifier.fillMaxWidth(animated.coerceAtLeast(0.015f)).height(height.dp)
                 .background(color?.let { androidx.compose.ui.graphics.SolidColor(it) } ?: C.brand, RoundedCornerShape(50)),
         )
-    }
-}
-
-@Composable
-fun AdminScreen(vm: AppViewModel, onBack: () -> Unit) {
-    val account by vm.account.state.collectAsStateWithLifecycle()
-    val uri = LocalUriHandler.current
-    val base = BuildConfig.BASE_URL
-    ScreenList(
-        title = "Administration",
-        subtitle = if (account.data?.admin == true) "Platform management" else "Admin access required",
-        refreshing = account.refreshing,
-        onRefresh = { vm.refreshAll(silent = false) },
-    ) {
-        if (account.data?.admin != true) {
-            item(key = "forbidden") {
-                Panel(Modifier.fillMaxWidth(), borderColor = C.warn.copy(alpha = 0.25f), color = C.warn.copy(alpha = 0.05f)) {
-                    Column(Modifier.padding(18.dp)) {
-                        Text("This token is not an admin token.", style = T.bodySemi, color = C.text)
-                        Spacer(Modifier.height(8.dp))
-                        Text("Generate an administrator token in the Deplay dashboard to access platform management actions.", style = T.small, color = C.muted)
-                    }
-                }
-            }
-        } else {
-            val sections = listOf(
-                "Overview" to "/admin",
-                "Users" to "/admin/users",
-                "Projects" to "/admin/projects",
-                "Deployments" to "/admin/deployments",
-                "Domains" to "/admin/domains",
-                "Announcements" to "/admin/announcements",
-                "Tokens" to "/admin/tokens",
-                "Security" to "/admin/security",
-                "System" to "/admin/system",
-            )
-
-            item(key = "admin-links") {
-                Panel(Modifier.fillMaxWidth()) {
-                    Column {
-                        sections.forEachIndexed { index, (label, path) ->
-                            LinkRow(
-                                when (label) {
-                                    "Overview" -> Icons.Rounded.Dashboard
-                                    "Users" -> Icons.Rounded.Key
-                                    "Projects" -> Icons.Rounded.Dashboard
-                                    "Deployments" -> Icons.Rounded.Description
-                                    "Domains" -> Icons.Rounded.Dashboard
-                                    "Announcements" -> Icons.Rounded.Description
-                                    "Tokens" -> Icons.Rounded.Key
-                                    "Security" -> Icons.Rounded.Terminal
-                                    else -> Icons.Rounded.Dashboard
-                                },
-                                label,
-                                when (label) {
-                                    "Overview" -> "Platform health and live activity"
-                                    "Users" -> "Accounts, permissions and sign-outs"
-                                    "Projects" -> "Project lifecycle and access"
-                                    "Deployments" -> "Build status and deployment history"
-                                    "Domains" -> "DNS, certificates and custom domains"
-                                    "Announcements" -> "Platform notices and release news"
-                                    "Tokens" -> "CLI tokens and revocations"
-                                    "Security" -> "Threats, audit and security posture"
-                                    else -> "Platform configuration and health"
-                                },
-                            ) { uri.openUri("$base$path") }
-                            if (index < sections.lastIndex) Hairline(Modifier.padding(start = 66.dp))
-                        }
-                    }
-                }
-            }
-        }
-        item(key = "back") {
-            Panel(Modifier.fillMaxWidth(), onClick = onBack) {
-                Row(Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.AutoMirrored.Rounded.Logout, null, Modifier.size(20.dp), tint = C.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Text("Back to account", style = T.bodyMedium, color = C.text)
-                }
-            }
-        }
     }
 }
 
