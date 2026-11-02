@@ -265,6 +265,10 @@ async function run() {
   })
 
   const apkPath = await findApk()
+  // Sans android/keystore.properties, Gradle sort « app-release-unsigned.apk » : Android refuse de l'installer. On ne la publie jamais.
+  if (/unsigned/i.test(apkPath)) {
+    throw new Error('The APK is not signed (no android/keystore.properties on this machine). Build it locally with the signing key and upload it from Administration → Android.')
+  }
   const { releaseId, sha256 } = await publishRelease(versionName, versionCode, apkPath, process.argv.includes('--manual') ? 'manual build' : 'automatic deploy')
 
   appendLog(`Android release ${versionName} ready (${sha256})`)
