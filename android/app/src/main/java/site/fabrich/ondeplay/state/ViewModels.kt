@@ -208,10 +208,28 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
     // Jeton révoqué (ou expiré) : on retombe sur l'écran de connexion, avec une explication
     private fun signOutQuietly() = unauthorized()
 
+    private var verifying = false
+
+    /**
+     * Une requête a reçu un 401. Certaines routes du serveur n'acceptent que les sessions du navigateur (ex. les annonces) et répondent 401
+     * à un jeton parfaitement valide : on ne déconnecte donc que si /api/cli/whoami refuse aussi ce jeton.
+     */
     fun unauthorized() {
-        if (_session.value == Session.SignedIn) {
-            signOut()
-            graph.toasts.tryEmit(Toast("This token was revoked or has expired. Sign in again with a new one.", ToastKind.Error))
+        if (_session.value != Session.SignedIn || verifying) return
+        verifying = true
+        viewModelScope.launch {
+            try {
+                api.whoami()
+            } catch (e: ApiException) {
+                if (e.code == 401 && _session.value == Session.SignedIn) {
+                    signOut()
+                    graph.toasts.tryEmit(Toast("This token was revoked or has expired. Sign in again with a new one.", ToastKind.Error))
+                }
+            } catch (e: Exception) {
+                // réseau coupé : on garde la session
+            } finally {
+                verifying = false
+            }
         }
     }
 
