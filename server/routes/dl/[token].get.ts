@@ -39,16 +39,19 @@ export default defineEventHandler(async (event) => {
   const settings = await getAppSettings()
   if (!settings.enabled) throw dead(503, 'The app download is turned off for now.')
   if (link.revokedAt) throw dead(410, 'This download link was withdrawn. Request a new one on deplay.fabrich.site.')
-  if (link.expiresAt < new Date()) throw dead(410, 'This download link has expired. Request a new one on deplay.fabrich.site.')
+  if (!link.noExpiry && link.expiresAt < new Date()) throw dead(410, 'This download link has expired. Request a new one on deplay.fabrich.site.')
 
-  // Le lien ne vaut que pour le navigateur qui l'a demandé
-  const session = visitorSession(event, false)
-  if (!session || session.hash !== link.sessionId) {
-    throw dead(403, 'This link was created for another browser session. Open deplay.fabrich.site in this browser and ask for your own link.')
+  // Le lien d'un visiteur ne vaut que pour le navigateur qui l'a demandé ; un lien créé par un administrateur se partage
+  if (!link.shared) {
+    const session = visitorSession(event, false)
+    if (!session || session.hash !== link.sessionId) {
+      throw dead(403, 'This link was created for another browser session. Open deplay.fabrich.site in this browser and ask for your own link.')
+    }
   }
 
   const release = await prisma.appRelease.findUnique({ where: { id: link.releaseId } })
-  if (!release || !release.published) throw dead(410, 'A newer version is available. Request a new link on deplay.fabrich.site.')
+  // Un lien partagé vise une version précise, même retirée du site ; celui d'un visiteur ne vaut que pour la version publiée
+  if (!release || (!link.shared && !release.published)) throw dead(410, 'A newer version is available. Request a new link on deplay.fabrich.site.')
   const info = await stat(releasePath(release.file)).catch(() => null)
   if (!info?.isFile()) throw dead(404, 'This version is not available right now.')
 
@@ -66,8 +69,9 @@ export default defineEventHandler(async (event) => {
     // Un téléchargement compte une fois, à son début : une reprise (Range à partir du milieu) ne consomme pas le lien
     if (!resumes) {
       const now = new Date()
+      const cap = link.shared ? link.maxDownloads : settings.maxDownloadsPerLink
       const claimed = await prisma.appLink.updateMany({
-        where: { id: link.id, downloads: { lt: settings.maxDownloadsPerLink } },
+        where: { id: link.id, ...(cap === null ? {} : { downloads: { lt: cap } }) },
         data: { downloads: { increment: 1 }, lastDownloadAt: now, ...(link.firstDownloadAt ? {} : { firstDownloadAt: now }) },
       })
       if (!claimed.count) throw dead(410, 'This download link was already used the maximum number of times. Request a new one on deplay.fabrich.site.')
@@ -94,7 +98,8 @@ export default defineEventHandler(async (event) => {
   const stream = createReadStream(releasePath(release.file), { start, end })
   // Fichier envoyé jusqu'au dernier octet : téléchargement complet (et non un abandon en route)
   stream.on('end', () => {
-    if (end === size - 1) prisma.appLink.update({ where: { id: link.id }, data: { completedAt: new Date() } }).catch(() => {})
+    // Un lien partagé sert plusieurs fois : son état ne passe pas à « terminé »
+    if (end === size - 1 && !link.shared) prisma.appLink.update({ where: { id: link.id }, data: { completedAt: new Date() } }).catch(() => {})
   })
   return sendStream(event, stream)
 })

@@ -144,5 +144,6 @@ export async function issueDownloadLink(event: H3Event) {
 
 // Nettoyage quotidien : les liens de plus de 180 jours sortent du suivi (le journal d'audit des actions d'administration reste, lui, intact)
 export async function pruneAppLinks(): Promise<void> {
-  await prisma.appLink.deleteMany({ where: { createdAt: { lt: new Date(Date.now() - 180 * 24 * 60 * 60_000) } } })
+  // Les liens créés par un administrateur ne sont pas purgés : ils peuvent durer des mois ou ne jamais expirer
+  await prisma.appLink.deleteMany({ where: { shared: false, createdAt: { lt: new Date(Date.now() - 180 * 24 * 60 * 60_000) } } })
 }
