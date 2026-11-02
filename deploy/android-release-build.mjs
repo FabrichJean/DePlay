@@ -110,8 +110,9 @@ function resolveAndroidSdk() {
 }
 
 function parseVersionInfo(text) {
-  const versionName = text.match(/versionName\s+'([^']+)'/)?.[1] ?? '0.0.0'
-  const versionCode = Number(text.match(/versionCode\s+(\d+)/)?.[1] ?? '0')
+  // build.gradle : « versionName 'x' » en dur, ou valeur par défaut d'une variable d'environnement (envVersionName ?: 'x')
+  const versionName = text.match(/versionName\s+'([^']+)'/)?.[1] ?? text.match(/envVersionName\s*\?:\s*'([^']+)'/)?.[1] ?? '0.0.0'
+  const versionCode = Number(text.match(/versionCode\s+(\d+)/)?.[1] ?? text.match(/Integer\.parseInt\(envVersionCode\)\s*:\s*(\d+)/)?.[1] ?? '0')
   return { versionName, versionCode }
 }
 
