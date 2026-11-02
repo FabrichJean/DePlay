@@ -98,7 +98,7 @@ import site.fabrich.ondeplay.ui.theme.T
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) {
+fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit, onManage: (String) -> Unit = {}, onDeleted: () -> Unit = {}) {
     val projectRes by vm.project.state.collectAsStateWithLifecycle()
     val historyRes by vm.history.state.collectAsStateWithLifecycle()
     val envRes by vm.env.state.collectAsStateWithLifecycle()
@@ -109,6 +109,9 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf(false) }
+    var restore by remember { mutableStateOf<HistoryItem?>(null) }
+    val restorer = site.fabrich.ondeplay.ui.components.rememberDoer()
+    val restoreApi = site.fabrich.ondeplay.ui.components.rememberApi()
     var envSheet by remember { mutableStateOf(false) }
     var envDraft by remember(project?.id) { mutableStateOf<List<EnvVar>>(emptyList()) }
     var envBusy by remember { mutableStateOf(false) }
@@ -193,6 +196,7 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
                     item(key = "stats") { Stats(project) }
                 }
                 item(key = "details") { Details(project) }
+                item(key = "manage") { site.fabrich.ondeplay.ui.screens.manage.ManageSection(project, onManage, onDeleted) }
 
                 val history = historyRes.data?.deployments.orEmpty()
                 if (project.type == "website" || project.type == "webservice") {
@@ -207,7 +211,7 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
                             Panel(Modifier.padding(horizontal = 16.dp).fillMaxWidth()) {
                                 Column {
                                     history.take(12).forEachIndexed { i, d ->
-                                        HistoryRow(d, first = i == 0, last = i == minOf(history.size, 12) - 1)
+                                        HistoryRow(d, first = i == 0, last = i == minOf(history.size, 12) - 1, onRestore = if (d.canRollback && !d.current) ({ restore = d }) else null)
                                     }
                                 }
                             }
@@ -235,6 +239,19 @@ fun ProjectScreen(vm: ProjectViewModel, onBack: () -> Unit, onLogs: () -> Unit) 
             Spacer(Modifier.weight(1f))
             if (project != null && project.url.isNotBlank()) RoundIconButton(Icons.Rounded.OpenInNew, "Open site", { uri.openUri(project.url) })
         }
+    }
+
+    restore?.let { target ->
+        site.fabrich.ondeplay.ui.components.ActionSheet(
+            "Restore this version?",
+            "Deplay republishes the ${if (target.commit.isNotBlank()) "commit ${target.commit.take(7)}" else "version"} built ${relative(target.createdAt)} without rebuilding it.",
+            "Restore", { restore = null }, {
+                restore = null
+                restorer.run(success = "Restoring…", onDone = { ok -> if (ok) { vm.refresh(silent = true); onLogs() } }) {
+                    restoreApi.call("POST", "/api/projects/${vm.id}/rollback", site.fabrich.ondeplay.data.obj("deploymentId" to target.id))
+                }
+            }, icon = Icons.Rounded.Undo,
+        )
     }
 
     if (confirm && project != null) {
@@ -432,9 +449,9 @@ private fun Details(project: Project) {
 }
 
 @Composable
-private fun HistoryRow(d: HistoryItem, first: Boolean, last: Boolean) {
+private fun HistoryRow(d: HistoryItem, first: Boolean, last: Boolean, onRestore: (() -> Unit)? = null) {
     val style = statusStyle(d.status)
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 16.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).then(if (onRestore != null) Modifier.clickable(onClick = onRestore) else Modifier).padding(horizontal = 16.dp)) {
         // Rail : un fil continu d'une ligne à l'autre, avec le point d'état à hauteur de la première ligne de texte
         Column(Modifier.width(20.dp).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.width(1.dp).height(13.dp).background(if (first) Color.Transparent else C.border))

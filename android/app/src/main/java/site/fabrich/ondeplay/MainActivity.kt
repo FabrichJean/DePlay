@@ -58,10 +58,12 @@ private fun Root(vm: AppViewModel) {
         if (session == Session.SignedIn) lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) { vm.poll() }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(site.fabrich.ondeplay.ui.components.LocalAppVm provides vm) {
     Box(Modifier.fillMaxSize().background(C.bg)) {
         Crossfade(session, animationSpec = tween(350), label = "session") { current ->
             if (current == Session.SignedIn) AppNav(vm) else OnboardingScreen(vm)
         }
         ToastHost(app.toasts, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 76.dp))
+    }
     }
 }

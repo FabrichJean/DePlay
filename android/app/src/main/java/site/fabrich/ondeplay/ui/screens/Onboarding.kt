@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -192,7 +193,8 @@ fun OnboardingScreen(vm: AppViewModel) {
 
             Spacer(Modifier.height(24.dp))
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("NO TOKEN YET?", style = T.caption, color = C.subtle)
+                Text("NO TOKEN YET? WATCH HOW", style = T.caption, color = C.subtle)
+                LoginSteps()
                 Step(1, "Open Deplay in your browser and sign in.")
                 Step(2, "Go to Settings → CLI tokens and create one named after this phone.")
                 Step(3, "Copy it (it is shown once), come back here and tap Paste.")
@@ -217,5 +219,31 @@ private fun Step(number: Int, text: String) {
         }
         Spacer(Modifier.width(12.dp))
         Text(text, style = T.small.copy(lineHeight = 21.sp), color = C.muted, modifier = Modifier.padding(top = 1.dp))
+    }
+}
+
+/** Démonstration animée des étapes pour obtenir un jeton (res/raw/login_steps.gif). Avant Android 9, seule la première image est montrée. */
+@Composable
+private fun LoginSteps() {
+    Box(Modifier.fillMaxWidth().aspectRatio(640f / 480f).clip(Shapes.card).border(1.dp, C.border, Shapes.card).background(C.bg)) {
+        androidx.compose.ui.viewinterop.AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { ctx ->
+                android.widget.ImageView(ctx).apply {
+                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "Step by step: sign in on the web, open Settings then CLI tokens, create and copy a token, paste it here and tap Connect."
+                    if (android.os.Build.VERSION.SDK_INT >= 28) {
+                        val drawable = android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(ctx.resources, R.raw.login_steps))
+                        setImageDrawable(drawable)
+                        if (drawable is android.graphics.drawable.AnimatedImageDrawable) {
+                            drawable.repeatCount = android.graphics.drawable.AnimatedImageDrawable.REPEAT_INFINITE
+                            drawable.start()
+                        }
+                    } else {
+                        setImageBitmap(android.graphics.BitmapFactory.decodeResource(ctx.resources, R.raw.login_steps))
+                    }
+                }
+            },
+        )
     }
 }

@@ -56,13 +56,27 @@ import site.fabrich.ondeplay.state.ProjectViewModel
 import site.fabrich.ondeplay.ui.components.pressable
 import site.fabrich.ondeplay.ui.components.rememberTick
 import site.fabrich.ondeplay.ui.screens.AccountScreen
-import site.fabrich.ondeplay.ui.screens.AdminScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminAndroidScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminAuditScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminContainersScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminControlsScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminDeploymentsScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminHomeScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminProjectsScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminThreatsScreen
+import site.fabrich.ondeplay.ui.screens.admin.AdminUsersScreen
 import site.fabrich.ondeplay.ui.screens.DeploymentsScreen
 import site.fabrich.ondeplay.ui.screens.HomeScreen
 import site.fabrich.ondeplay.ui.screens.LogsScreen
 import site.fabrich.ondeplay.ui.screens.ProjectScreen
 import site.fabrich.ondeplay.ui.screens.ProjectsScreen
+import site.fabrich.ondeplay.ui.screens.manage.BucketScreen
 import site.fabrich.ondeplay.ui.screens.manage.CreateProjectScreen
+import site.fabrich.ondeplay.ui.screens.manage.CronScreen
+import site.fabrich.ondeplay.ui.screens.manage.DeploySettingsScreen
+import site.fabrich.ondeplay.ui.screens.manage.DomainsScreen
+import site.fabrich.ondeplay.ui.screens.manage.NotificationsScreen
+import site.fabrich.ondeplay.ui.screens.manage.UsageScreen
 import site.fabrich.ondeplay.ui.theme.C
 import site.fabrich.ondeplay.ui.theme.T
 
@@ -87,20 +101,44 @@ fun AppNav(vm: AppViewModel) {
         popExitTransition = { slideOutHorizontally(slide) { it / 4 } + fadeOut(tween(200)) },
     ) {
         composable("tabs") {
-            TabsHost(vm, onOpenProject = { nav.navigate("project/$it") }, onOpenCreateProject = { nav.navigate("create-project") }, onOpenAdmin = { nav.navigate("admin") })
+            TabsHost(vm, onOpenProject = { nav.navigate("project/$it") }, onOpenCreateProject = { nav.navigate("create-project") }, onOpenAdmin = { nav.navigate("admin") }, onOpen = { nav.navigate(it) })
         }
         composable("create-project") {
             CreateProjectScreen(onBack = { nav.popBackStack() }, onCreated = { id -> nav.navigate("project/$id") { popUpTo("tabs") } })
         }
-        composable("admin") {
-            AdminScreen(vm, onBack = { nav.popBackStack() })
-        }
+        composable("admin") { AdminHomeScreen(onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }) }
+        composable("admin/users") { AdminUsersScreen { nav.popBackStack() } }
+        composable("admin/projects") { AdminProjectsScreen { nav.popBackStack() } }
+        composable("admin/deployments") { AdminDeploymentsScreen { nav.popBackStack() } }
+        composable("admin/containers") { AdminContainersScreen { nav.popBackStack() } }
+        composable("admin/threats") { AdminThreatsScreen { nav.popBackStack() } }
+        composable("admin/audit") { AdminAuditScreen { nav.popBackStack() } }
+        composable("admin/controls") { AdminControlsScreen { nav.popBackStack() } }
+        composable("admin/android") { AdminAndroidScreen { nav.popBackStack() } }
         composable("project/{id}") { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             val seed = vm.projects.state.value.data?.projects?.firstOrNull { it.id == id }
             val pvm: ProjectViewModel = viewModel(factory = viewModelFactory { initializer { ProjectViewModel(app, id, seed) } })
-            ProjectScreen(pvm, onBack = { nav.popBackStack() }, onLogs = { nav.navigate("logs/$id") { launchSingleTop = true } })
+            ProjectScreen(
+                pvm, onBack = { nav.popBackStack() }, onLogs = { nav.navigate("logs/$id") { launchSingleTop = true } },
+                onManage = { nav.navigate("project/$id/$it") },
+                onDeleted = { vm.projects.refresh(silent = true); vm.overview.refresh(silent = true); nav.popBackStack() },
+            )
         }
+        composable("project/{id}/domains") { entry -> DomainsScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
+        composable("project/{id}/cron") { entry -> CronScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() }) }
+        composable("project/{id}/deploy") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val p = vm.projects.state.value.data?.projects?.firstOrNull { it.id == id }
+            DeploySettingsScreen(id, p?.source ?: "git", p?.type ?: "website", onBack = { nav.popBackStack() }, onDeployed = { vm.projects.refresh(silent = true); nav.navigate("logs/$id") })
+        }
+        composable("project/{id}/files") { entry ->
+            val id = entry.arguments?.getString("id").orEmpty()
+            val p = vm.projects.state.value.data?.projects?.firstOrNull { it.id == id }
+            BucketScreen(id, p?.name ?: "Bucket", onBack = { nav.popBackStack() })
+        }
+        composable("usage") { UsageScreen(onBack = { nav.popBackStack() }) }
+        composable("notifications") { NotificationsScreen(onBack = { nav.popBackStack() }) }
         composable("logs/{id}") { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             val lvm: LogsViewModel = viewModel(factory = viewModelFactory { initializer { LogsViewModel(app, id) } })
@@ -115,6 +153,7 @@ private fun TabsHost(
     onOpenProject: (String) -> Unit,
     onOpenCreateProject: () -> Unit,
     onOpenAdmin: () -> Unit,
+    onOpen: (String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
     val holder = rememberSaveableStateHolder()
@@ -129,7 +168,7 @@ private fun TabsHost(
                         Tab.Home -> HomeScreen(vm, onOpenProject, onSeeProjects = { tab = Tab.Projects }, onSeeDeploys = { tab = Tab.Deploys })
                         Tab.Projects -> ProjectsScreen(vm, onOpenProject, onOpenCreateProject)
                         Tab.Deploys -> DeploymentsScreen(vm, onOpenProject)
-                        Tab.Account -> AccountScreen(vm, onOpenAdmin)
+                        Tab.Account -> AccountScreen(vm, onOpenAdmin, onOpen)
                     }
                 }
             }
