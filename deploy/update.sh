@@ -64,23 +64,13 @@ if [ -n "$changed_paths" ] && ! printf '%s\n' "$changed_paths" | grep -qvE '^(an
   needs_full_app_build=false
 fi
 
+# L'APK se construit sur le Mac du développeur (la clé de signature n'est pas sur le VPS : une build ici sortirait non signée) puis se
+# publie depuis l'administration. Le build automatique d'ici est donc désactivé ; deploy/android-release-build.mjs reste utilisable à la main
+# sur une machine qui possède android/keystore.properties.
 if [ "$after_android_change" = true ]; then
-  LOG_FILE=/tmp/deplay-android-build.log
-  LOCK_FILE=/tmp/deplay-android-build.lock
-  echo "==> build Android release (arrière-plan, non bloquant)"
-  (
-    if flock -n 9; then
-      echo "[$(date -Iseconds)] starting Android release build in background" >> "$LOG_FILE"
-      cd "$APP"
-      PATH=/opt/node22/bin:$PATH node "$APP/deploy/android-release-build.mjs" >> "$LOG_FILE" 2>&1
-      echo "[$(date -Iseconds)] Android release build finished with exit $?: $APP" >> "$LOG_FILE"
-    else
-      echo "[$(date -Iseconds)] Android release build is already running; skipping duplicate trigger" >> "$LOG_FILE"
-    fi
-  ) 9>"$LOCK_FILE" &
-  echo "android build launched in background (log: $LOG_FILE)"
+  echo "Sources Android modifiées : l'APK se construit en local (cd android && ./gradlew assembleRelease) puis se publie dans Administration → Android."
 else
-  echo "Android sources inchangées : build de release ignoré."
+  echo "Android sources inchangées."
 fi
 
 if [ "$needs_full_app_build" = false ]; then
