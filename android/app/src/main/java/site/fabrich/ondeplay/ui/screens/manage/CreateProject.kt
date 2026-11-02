@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.sp
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -51,7 +52,7 @@ import site.fabrich.ondeplay.BuildConfig
 import site.fabrich.ondeplay.data.bool
 import site.fabrich.ondeplay.data.child
 import site.fabrich.ondeplay.data.int
-import site.fabrich.ondeplay.data.items as objects
+import site.fabrich.ondeplay.data.items as rows
 import site.fabrich.ondeplay.data.obj
 import site.fabrich.ondeplay.data.str
 import site.fabrich.ondeplay.data.strOrNull
@@ -322,14 +323,14 @@ private fun RepoSheet(data: JsonObject?, error: String?, loading: Boolean, onRet
         Spacer(Modifier.height(14.dp))
         when {
             data == null && error != null -> Banner(error, BannerKind.Danger)
-            data == null || loading && data.objects("repositories").isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { repeat(4) { Skeleton(Modifier.fillMaxWidth().height(56.dp), Shapes.tile) } }
+            data == null || loading && data.rows("repositories").isEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { repeat(4) { Skeleton(Modifier.fillMaxWidth().height(56.dp), Shapes.tile) } }
             !data.bool("connected") -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Banner("Sign in to Deplay with GitHub from the dashboard (Settings → your account), then come back and pick a repository.", BannerKind.Warning, title = "GitHub isn't connected")
                 SecondaryButton("Open the dashboard", { uri.openUri("${BuildConfig.BASE_URL}/settings") }, Modifier.fillMaxWidth())
                 SecondaryButton("I connected it — reload", onRetry, Modifier.fillMaxWidth())
             }
             else -> {
-                val all = data.objects("repositories")
+                val all = data.rows("repositories")
                 SearchField(query, { query = it }, "Search ${all.size} repositories")
                 Spacer(Modifier.height(10.dp))
                 val shown = all.filter { query.isBlank() || it.str("fullName").contains(query, ignoreCase = true) }
@@ -352,7 +353,7 @@ private fun RepoSheet(data: JsonObject?, error: String?, loading: Boolean, onRet
 
 @Composable
 private fun AnalysisSheet(analysis: JsonObject, onDismiss: () -> Unit, onFix: (JsonObject) -> Unit) {
-    val findings = analysis.objects("findings").filter { it.str("level") != "ok" }
+    val findings = analysis.rows("findings").filter { it.str("level") != "ok" }
     val errors = analysis.child("summary").int("errors")
     Sheet(onDismiss) {
         Text("Fix this before deploying", style = T.title.copy(fontSize = 22.sp), color = C.text)
@@ -371,7 +372,7 @@ private fun AnalysisSheet(analysis: JsonObject, onDismiss: () -> Unit, onFix: (J
                             Text(f.str("title"), style = T.bodySemi, color = C.text, modifier = Modifier.weight(1f))
                         }
                         if (f.str("detail").isNotBlank()) Text(f.str("detail"), style = T.small, color = C.muted)
-                        f.objects("fixes").forEach { fix ->
+                        f.rows("fixes").forEach { fix ->
                             SecondaryButton(fix.str("label", "Apply"), { onFix(fix.child("patch")) }, Modifier.fillMaxWidth())
                         }
                     }

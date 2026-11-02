@@ -39,3 +39,11 @@ To create a key: `keytool -genkeypair -keystore deplay-release.jks -alias deplay
 
 `data/` API client and models · `state/` loaders and view models (30 s refresh while the app is visible) ·
 `ui/components/` shared pieces (cards, charts, pills) · `ui/screens/` one file per screen · `ui/Navigation.kt` tabs and routes.
+
+## Gestion complète depuis le téléphone (1.0.7)
+
+- **Créer** : site, service web (GitHub ou ZIP du téléphone, contrôle du dépôt comme sur le web) et bucket.
+- **Gérer un projet** : variables d'environnement, domaines (enregistrements DNS à copier), tâches planifiées, branche et déploiement à chaque push, nouvelle version par ZIP, restauration d'une version, disponibilité 24 h, suppression (nom à retaper), fichiers d'un bucket (envoi, téléchargement, liens publics, dossiers).
+- **Compte** : usage et notifications.
+- **Administration** (jeton d'administration seulement : cocher « Administration » en créant le jeton sur le web, valable 30 jours) : vue d'ensemble, comptes, projets, déploiements, conteneurs, sécurité, journal d'audit, pauses et annonce, versions de l'app.
+- L'écran de connexion contient un GIF explicatif (`res/raw/login_steps.gif`, dessiné, pas une capture d'écran).
