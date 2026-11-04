@@ -9,7 +9,9 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -117,44 +119,21 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * Télécharge la mise à jour (hors du fil principal), puis ouvre l'installateur d'Android.
+     * Le téléchargement reprend là où il s'est arrêté (en-tête Range) après une coupure du réseau ; un fichier incomplet n'est jamais installé.
+     */
     fun installUpdate(context: Context) {
         if (_updateProgress.value != null) return
+        // Affiché tout de suite : un second appui pendant la connexion ne lance pas un deuxième téléchargement
+        _updateProgress.value = UpdateDownloadProgress(0, 0L, 0L, "Downloading update...")
         viewModelScope.launch {
-            val update = _update.value ?: return@launch
+            val update = _update.value
+            if (update == null) { _updateProgress.value = null; return@launch }
             val file = File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "deplay-${update.latestVersion}.apk")
             try {
-                val request = okhttp3.Request.Builder().url(api.absolute("/api/app/latest")).get().build()
-                val response = api.client.newCall(request).execute()
-                val body = response.body ?: throw ApiException(response.code, "Update is unavailable.")
-                if (!response.isSuccessful) {
-                    val errorText = body.string()
-                    throw ApiException(response.code, errorText.ifBlank { "Update could not be downloaded." })
-                }
-
-                file.parentFile?.mkdirs()
-                val total = body.contentLength()
-                var downloaded = 0L
-                val input = body.byteStream()
-                val output = file.outputStream()
-                val buffer = ByteArray(8 * 1024)
-                try {
-                    input.use { inStream ->
-                        output.use { outStream ->
-                            while (true) {
-                                val read = inStream.read(buffer)
-                                if (read == -1) break
-                                outStream.write(buffer, 0, read)
-                                downloaded += read.toLong()
-                                val percent = if (total > 0L) ((downloaded * 100f) / total).toInt().coerceIn(0, 100) else 0
-                                _updateProgress.value = UpdateDownloadProgress(percent, downloaded, total, "Downloading update...")
-                            }
-                        }
-                    }
-                } finally {
-                    body.close()
-                }
-
-                _updateProgress.value = UpdateDownloadProgress(100, downloaded, total, "Installing update...")
+                withContext(Dispatchers.IO) { downloadWithResume(file) }
+                _updateProgress.value = UpdateDownloadProgress(100, file.length(), file.length(), "Installing update...")
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
                 val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
                     data = uri
@@ -163,14 +142,65 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(intent)
+                _updateProgress.value = null
             } catch (e: ApiException) {
                 _updateProgress.value = null
                 graph.toasts.tryEmit(Toast(e.message ?: "Update download failed.", ToastKind.Error))
+            } catch (e: java.io.IOException) {
+                _updateProgress.value = null
+                graph.toasts.tryEmit(Toast("Update download interrupted. Check your connection and try again.", ToastKind.Error))
             } catch (e: Exception) {
                 _updateProgress.value = null
                 graph.toasts.tryEmit(Toast("Update download failed.", ToastKind.Error))
             }
         }
+    }
+
+    private fun downloadWithResume(file: File) {
+        file.parentFile?.mkdirs()
+        file.delete()
+        val client = api.client.newBuilder().readTimeout(60, java.util.concurrent.TimeUnit.SECONDS).build()
+        var total = 0L
+        var lastError: java.io.IOException? = null
+        repeat(4) { attempt ->
+            if (attempt > 0) Thread.sleep(1500L * attempt)
+            try {
+                val have = file.length()
+                val builder = okhttp3.Request.Builder().url(api.absolute("/api/app/latest")).get()
+                if (have > 0) builder.header("Range", "bytes=$have-")
+                client.newCall(builder.build()).execute().use { response ->
+                    val body = response.body ?: throw ApiException(response.code, "Update is unavailable.")
+                    if (!response.isSuccessful) {
+                        val text = body.string()
+                        throw ApiException(response.code, text.ifBlank { "Update could not be downloaded." })
+                    }
+                    // 206 : le serveur reprend à l'octet demandé ; 200 : il renvoie tout depuis le début
+                    val resumed = response.code == 206 && have > 0
+                    if (!resumed && have > 0) file.delete()
+                    total = (if (resumed) have else 0L) + body.contentLength().coerceAtLeast(0L)
+                    var downloaded = if (resumed) have else 0L
+                    java.io.FileOutputStream(file, resumed).use { out ->
+                        val buffer = ByteArray(32 * 1024)
+                        body.byteStream().use { input ->
+                            while (true) {
+                                val read = input.read(buffer)
+                                if (read == -1) break
+                                out.write(buffer, 0, read)
+                                downloaded += read
+                                val percent = if (total > 0L) ((downloaded * 100f) / total).toInt().coerceIn(0, 99) else 0
+                                _updateProgress.value = UpdateDownloadProgress(percent, downloaded, total, "Downloading update...")
+                            }
+                        }
+                    }
+                }
+                if (total > 0L && file.length() != total) throw java.io.IOException("incomplete download")
+                return
+            } catch (e: java.io.IOException) {
+                lastError = e
+            }
+        }
+        file.delete()
+        throw lastError ?: java.io.IOException("download failed")
     }
 
     /** Boucle de fond, lancée seulement quand l'application est à l'écran (repeatOnLifecycle) */
