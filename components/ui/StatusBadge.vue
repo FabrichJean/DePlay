@@ -16,6 +16,6 @@ withDefaults(
   <span class="badge" :class="`badge-${tone}`">
     <AppIcon v-if="icon" :name="icon" :size="12" />
     <span v-else class="dot" :class="{ 'dot-pulse': pulse }" />
-    {{ label }}
+    {{ $t(label) }}
   </span>
 </template>

@@ -77,7 +77,7 @@ onMounted(async () => {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 </style>

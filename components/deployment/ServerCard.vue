@@ -9,7 +9,7 @@ defineProps<{
 <template>
   <AppCard>
     <div class="server-head">
-      <h2 class="card-title">Server</h2>
+      <h2 class="card-title">{{ $t('Server') }}</h2>
       <StatusBadge
         :label="server.status === 'online' ? 'Online' : 'Offline'"
         :tone="server.status === 'online' ? 'success' : 'neutral'"
@@ -18,15 +18,15 @@ defineProps<{
 
     <dl class="server-list">
       <div class="server-row">
-        <dt><AppIcon name="globe" :size="15" /> IP Address</dt>
+        <dt><AppIcon name="globe" :size="15" /> {{ $t('IP Address') }}</dt>
         <dd>{{ server.ip }}</dd>
       </div>
       <div class="server-row">
-        <dt><AppIcon name="server" :size="15" /> Provider</dt>
+        <dt><AppIcon name="server" :size="15" /> {{ $t('Provider') }}</dt>
         <dd>{{ server.provider }}</dd>
       </div>
       <div class="server-row">
-        <dt><AppIcon name="mapPin" :size="15" /> Location</dt>
+        <dt><AppIcon name="mapPin" :size="15" /> {{ $t('Location') }}</dt>
         <dd>
           <span class="flag" aria-hidden="true">{{ server.flag }}</span>
           {{ server.location }}

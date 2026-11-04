@@ -42,31 +42,31 @@ async function submit() {
   <div class="page">
     <NuxtLink to="/buckets" class="back-link">
       <AppIcon name="arrowLeft" :size="16" />
-      Back to buckets
+      {{ $t('Back to buckets') }}
     </NuxtLink>
 
     <form class="card" @submit.prevent="submit">
       <header>
-        <h1>New bucket</h1>
+        <h1>{{ $t('New bucket') }}</h1>
         <p class="muted">
-          A place to keep files, with a file manager to upload (files, folders, drag and drop), organise, preview, download as zip and share by link.
-          Files up to {{ Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024) }} MB, {{ maxBuckets }} buckets per account. What you store counts toward your account’s storage limit.
+          {{ $t('A place to keep files, with a file manager to upload (files, folders, drag and drop), organise, preview, download as zip and share by link.') }}
+          {{ $t('Files up to {0} MB, {1} buckets per account. What you store counts toward your account’s storage limit.', [Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024), maxBuckets]) }}
         </p>
       </header>
 
       <label class="field">
-        <span>Name</span>
-        <input v-model="name" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="my-files" required autofocus>
+        <span>{{ $t('Name') }}</span>
+        <input v-model="name" type="text" autocomplete="off" spellcheck="false" maxlength="40" :placeholder="$t('my-files')" required autofocus>
         <small v-if="nameError" class="bad">{{ nameError }}</small>
       </label>
 
       <p v-if="error" class="bad">{{ error }}</p>
 
       <div class="actions">
-        <NuxtLink to="/buckets" class="btn">Cancel</NuxtLink>
+        <NuxtLink to="/buckets" class="btn">{{ $t('Cancel') }}</NuxtLink>
         <button type="submit" class="btn btn-primary" :disabled="!canSubmit">
           <AppIcon name="database" :size="14" />
-          {{ submitting ? 'Creating…' : 'Create bucket' }}
+          {{ $t(submitting ? 'Creating…' : 'Create bucket') }}
         </button>
       </div>
     </form>
@@ -138,7 +138,7 @@ h1 {
 }
 
 .bad {
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 

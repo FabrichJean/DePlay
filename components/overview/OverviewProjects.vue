@@ -62,13 +62,13 @@ function detail(project: Project) {
 <template>
   <section class="card ov-panel">
     <header class="head">
-      <p class="label">Projects</p>
-      <input v-if="projects.length > LIMIT" v-model="query" class="search" type="search" placeholder="Filter by name or address" aria-label="Filter projects">
+      <p class="label">{{ $t('Projects') }}</p>
+      <input v-if="projects.length > LIMIT" v-model="query" class="search" type="search" :placeholder="$t('Filter by name or address')" :aria-label="$t('Filter projects')">
     </header>
 
-    <div v-if="tabs.length > 2" class="tabs" role="tablist" aria-label="Project type">
+    <div v-if="tabs.length > 2" class="tabs" role="tablist" :aria-label="$t('Project type')">
       <button v-for="tab in tabs" :key="tab.key" type="button" role="tab" :aria-selected="filter === tab.key" :class="{ on: filter === tab.key }" @click="filter = tab.key">
-        {{ tab.label }} <span>{{ tab.count }}</span>
+        {{ $t(tab.label) }} <span>{{ tab.count }}</span>
       </button>
     </div>
 
@@ -86,7 +86,7 @@ function detail(project: Project) {
         <span class="when mono">{{ project.updatedLabel }}</span>
       </NuxtLink>
     </div>
-    <p v-else class="empty">{{ projects.length ? 'No project matches.' : 'No project yet.' }}</p>
+    <p v-else class="empty">{{ $t(projects.length ? 'No project matches.' : 'No project yet.') }}</p>
 
     <footer v-if="filtered.length > LIMIT && !query" class="foot">
       <button type="button" class="more" @click="expanded = !expanded">{{ expanded ? 'Show fewer' : `Show all ${filtered.length}` }}</button>

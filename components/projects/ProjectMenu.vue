@@ -112,7 +112,7 @@ onBeforeUnmount(() => {
       ref="trigger"
       type="button"
       class="icon-btn small"
-      aria-label="More actions"
+      :aria-label="$t('More actions')"
       aria-haspopup="menu"
       :aria-expanded="open"
       @click="toggle"
@@ -140,32 +140,32 @@ onBeforeUnmount(() => {
           @click="close"
         >
           <AppIcon name="externalLink" :size="15" />
-          Visit
+          {{ $t('Visit') }}
         </a>
         <span v-else class="item is-disabled" role="menuitem" aria-disabled="true">
           <AppIcon name="externalLink" :size="15" />
-          Visit
+          {{ $t('Visit') }}
         </span>
         </template>
 
         <NuxtLink v-if="showManage && project.type !== 'shell' && project.type !== 'bucket'" :to="`/projects/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="settings" :size="15" />
-          Manage
+          {{ $t('Manage') }}
         </NuxtLink>
 
         <NuxtLink v-if="project.type === 'bucket'" :to="`/buckets/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="database" :size="15" />
-          Open files
+          {{ $t('Open files') }}
         </NuxtLink>
 
         <NuxtLink v-else :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="terminal" :size="15" />
-          Shell
+          {{ $t('Shell') }}
         </NuxtLink>
 
         <button v-if="project.type !== 'shell' && project.type !== 'bucket'" type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
           <AppIcon name="refresh" :size="15" />
-          {{ redeploying ? 'Starting…' : 'Redeploy' }}
+          {{ $t(redeploying ? 'Starting…' : 'Redeploy') }}
         </button>
         <p v-if="redeployError" class="confirm-error menu-error">{{ redeployError }}</p>
 
@@ -173,18 +173,18 @@ onBeforeUnmount(() => {
 
         <button type="button" class="item is-danger" role="menuitem" @click="confirming = true">
           <AppIcon name="trash" :size="15" />
-          Delete
+          {{ $t('Delete') }}
         </button>
       </template>
 
       <!-- Confirmation avant suppression : l'action est irréversible -->
-      <div v-else class="confirm" role="alertdialog" aria-label="Confirm delete">
-        <p class="confirm-text">Delete <strong>{{ project.name }}</strong> and {{ project.type === 'shell' ? 'its workspace files' : project.type === 'bucket' ? 'all the files it holds' : 'all its deployments' }}? This cannot be undone.</p>
+      <div v-else class="confirm" role="alertdialog" :aria-label="$t('Confirm delete')">
+        <p class="confirm-text">{{ $t('Delete') }} <strong>{{ project.name }}</strong> {{ $t('and') }} {{ $t(project.type === 'shell' ? 'its workspace files' : project.type === 'bucket' ? 'all the files it holds' : 'all its deployments') }}{{ $t('? This cannot be undone.') }}</p>
         <p v-if="deleteError" class="confirm-error">{{ deleteError }}</p>
         <div class="confirm-actions">
-          <button type="button" class="btn btn-small" :disabled="deleting" @click="confirming = false">Cancel</button>
+          <button type="button" class="btn btn-small" :disabled="deleting" @click="confirming = false">{{ $t('Cancel') }}</button>
           <button type="button" class="btn btn-small btn-danger" :disabled="deleting" @click="remove">
-            {{ deleting ? 'Deleting…' : 'Delete' }}
+            {{ $t(deleting ? 'Deleting…' : 'Delete') }}
           </button>
         </div>
       </div>
@@ -247,11 +247,11 @@ onBeforeUnmount(() => {
 }
 
 .item.is-danger {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .item.is-danger svg {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .divider {
@@ -279,7 +279,7 @@ onBeforeUnmount(() => {
 
 .confirm-error {
   font-size: 12px;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .confirm-actions {

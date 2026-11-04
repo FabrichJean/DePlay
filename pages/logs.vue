@@ -55,12 +55,12 @@ function formatDate(value: string): string {
 <template>
   <div class="page">
     <header class="head">
-      <h1>Logs</h1>
-      <p class="subtitle">Last build and, for web services, the running process. Refreshed every 5 seconds.</p>
+      <h1>{{ $t('Logs') }}</h1>
+      <p class="subtitle">{{ $t('Last build and, for web services, the running process. Refreshed every 5 seconds.') }}</p>
     </header>
 
     <label class="picker">
-      <span class="label">Project</span>
+      <span class="label">{{ $t('Project') }}</span>
       <select v-model="selectedId">
         <option v-for="project in projects" :key="project.id" :value="project.id">{{ project.name }}</option>
       </select>
@@ -70,28 +70,28 @@ function formatDate(value: string): string {
 
     <section v-if="logs" class="card">
       <header class="card-head">
-        <h2>Last build</h2>
+        <h2>{{ $t('Last build') }}</h2>
         <span v-if="logs.build" class="muted">{{ logs.build.status }} · {{ formatDate(logs.build.createdAt) }}</span>
       </header>
       <div class="terminal">
-        <p v-if="!logs.build" class="empty">No build yet.</p>
+        <p v-if="!logs.build" class="empty">{{ $t('No build yet.') }}</p>
         <template v-else>
           <p v-for="(line, index) in logs.build.lines" :key="index" class="line" :class="`tone-${line.tone}`">
             <span class="time">[{{ line.time }}]</span> {{ line.message }}
           </p>
-          <p v-if="!logs.build.lines.length" class="empty">The build did not write any output.</p>
+          <p v-if="!logs.build.lines.length" class="empty">{{ $t('The build did not write any output.') }}</p>
         </template>
       </div>
     </section>
 
     <section v-if="logs?.runtime" class="card">
       <header class="card-head">
-        <h2>Runtime</h2>
+        <h2>{{ $t('Runtime') }}</h2>
         <span class="muted">{{ logs.runtime.state }}</span>
       </header>
       <div class="terminal">
-        <p v-if="!logs.runtime.available" class="empty">Podman is not reachable from the app.</p>
-        <p v-else-if="!runtimeLines.length" class="empty">No output yet.</p>
+        <p v-if="!logs.runtime.available" class="empty">{{ $t('Podman is not reachable from the app.') }}</p>
+        <p v-else-if="!runtimeLines.length" class="empty">{{ $t('No output yet.') }}</p>
         <pre v-else>{{ runtimeLines.join('\n') }}</pre>
       </div>
     </section>
@@ -154,7 +154,7 @@ select {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 

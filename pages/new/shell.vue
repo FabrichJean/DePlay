@@ -57,56 +57,55 @@ async function submit() {
   <div class="page">
     <NuxtLink to="/shells" class="back-link">
       <AppIcon name="arrowLeft" :size="16" />
-      Back to shells
+      {{ $t('Back to shells') }}
     </NuxtLink>
 
     <form class="card" @submit.prevent="submit">
       <header>
-        <h1>New shell</h1>
+        <h1>{{ $t('New shell') }}</h1>
         <p class="muted">
-          A terminal in an isolated container, on a workspace that stays between sessions. Nothing is built or deployed:
-          prepare your code here, then deploy a folder of it as a web service. {{ maxShells }} shells per account.
+          {{ $t('A terminal in an isolated container, on a workspace that stays between sessions. Nothing is built or deployed: prepare your code here, then deploy a folder of it as a web service. {0} shells per account.', [maxShells]) }}
         </p>
       </header>
 
       <label class="field">
-        <span>Name</span>
-        <input v-model="form.name" type="text" autocomplete="off" spellcheck="false" maxlength="40" placeholder="my-playground" required>
+        <span>{{ $t('Name') }}</span>
+        <input v-model="form.name" type="text" autocomplete="off" spellcheck="false" maxlength="40" :placeholder="$t('my-playground')" required>
         <small v-if="nameError" class="bad">{{ nameError }}</small>
       </label>
 
       <fieldset class="field">
-        <legend>Environment</legend>
+        <legend>{{ $t('Environment') }}</legend>
         <div class="choices">
           <label v-for="(runtime, key) in runtimes" :key="key" class="choice" :class="{ 'is-active': form.runtime === key }">
             <input v-model="form.runtime" type="radio" name="runtime" :value="key">
-            {{ runtime.label }}
+            {{ $t(runtime.label) }}
           </label>
         </div>
       </fieldset>
 
       <label class="field">
-        <span>Start from</span>
+        <span>{{ $t('Start from') }}</span>
         <select v-model="form.repository">
-          <option value="">An empty workspace</option>
-          <option v-for="repo in repositories" :key="repo.fullName" :value="repo.fullName">Clone {{ repo.fullName }}{{ repo.private ? ' (private)' : '' }}</option>
+          <option value="">{{ $t('An empty workspace') }}</option>
+          <option v-for="repo in repositories" :key="repo.fullName" :value="repo.fullName">{{ $t('Clone {0}', [repo.fullName]) }}{{ repo.private ? ` (${$t('private')})` : '' }}</option>
         </select>
-        <small v-if="githubStatus === 'pending'" class="muted">Loading your GitHub repositories…</small>
-        <small v-else-if="github && !github.connected" class="muted">Connect GitHub from “New website” to clone one of your repositories.</small>
+        <small v-if="githubStatus === 'pending'" class="muted">{{ $t('Loading your GitHub repositories…') }}</small>
+        <small v-else-if="github && !github.connected" class="muted">{{ $t('Connect GitHub from “New website” to clone one of your repositories.') }}</small>
       </label>
 
       <label v-if="form.repository" class="field">
-        <span>Branch</span>
+        <span>{{ $t('Branch') }}</span>
         <input v-model="form.branch" type="text" autocomplete="off" spellcheck="false">
       </label>
 
       <p v-if="error" class="bad">{{ error }}</p>
 
       <div class="actions">
-        <NuxtLink to="/shells" class="btn">Cancel</NuxtLink>
+        <NuxtLink to="/shells" class="btn">{{ $t('Cancel') }}</NuxtLink>
         <button type="submit" class="btn btn-primary" :disabled="!canSubmit">
           <AppIcon name="terminal" :size="14" />
-          {{ submitting ? 'Creating…' : 'Create and open shell' }}
+          {{ $t(submitting ? 'Creating…' : 'Create and open shell') }}
         </button>
       </div>
     </form>
@@ -209,7 +208,7 @@ h1 {
 }
 
 .bad {
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 

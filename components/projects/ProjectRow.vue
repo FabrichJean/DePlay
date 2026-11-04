@@ -43,35 +43,35 @@ const subtitle = computed(() => {
 
       <div class="identity">
         <p class="name">{{ project.name }}</p>
-        <p class="url mono">{{ subtitle }}</p>
+        <p class="url mono">{{ $t(subtitle) }}</p>
       </div>
 
       <ProjectStatusBadge :status="project.status" :label="badgeLabel" :color="override?.color" />
 
       <dl v-if="published" class="stats mono">
         <div v-if="project.type === 'webservice'">
-          <dt>memory</dt>
+          <dt>{{ $t('memory') }}</dt>
           <dd>{{ service?.memory ? service.memory.split(' / ')[0] : '—' }}</dd>
         </div>
         <div v-else>
-          <dt>deploys</dt>
+          <dt>{{ $t('deploys') }}</dt>
           <dd>{{ project.stats.deployments }}</dd>
         </div>
         <div>
-          <dt>visits</dt>
+          <dt>{{ $t('visits') }}</dt>
           <dd>{{ project.stats.visits }}</dd>
         </div>
         <div>
-          <dt>errors</dt>
+          <dt>{{ $t('errors') }}</dt>
           <dd :class="{ bad: project.stats.errors !== '0%' }">{{ project.stats.errors }}</dd>
         </div>
         <div>
-          <dt>uptime</dt>
+          <dt>{{ $t('uptime') }}</dt>
           <dd :class="{ bad: health?.state === 'down' }">{{ health?.uptimePercent != null ? `${health.uptimePercent}%` : '—' }}</dd>
         </div>
       </dl>
       <p v-else-if="project.type === 'bucket'" class="plain mono">{{ formatSize(project.sizeBytes) }}</p>
-      <p v-else class="plain mono">terminal</p>
+      <p v-else class="plain mono">{{ $t('terminal') }}</p>
 
       <span class="spark" aria-hidden="true">
         <ProjectSparkline v-if="hasTraffic" :points="project.sparkline" color="#3b82f6" />
@@ -81,7 +81,7 @@ const subtitle = computed(() => {
     </NuxtLink>
 
     <div class="actions">
-      <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="icon-btn small visit" :aria-label="`Visit ${project.name}`" title="Visit">
+      <a v-if="siteUrl" :href="siteUrl" target="_blank" rel="noopener" class="icon-btn small visit" :aria-label="`Visit ${project.name}`" :title="$t('Visit')">
         <AppIcon name="externalLink" :size="15" />
       </a>
       <ProjectMenu :project="project" />

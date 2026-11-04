@@ -157,47 +157,47 @@ const snippet = `app.post('/api/cleanup', (req, res) => {
   <div class="pp-body">
     <div class="pp-head">
       <div>
-        <h3>Scheduled tasks</h3>
-        <p class="pp-muted">Call a path of your service on a schedule (cron, UTC): clean-ups, reports, syncs. At most {{ data?.max ?? 5 }} tasks per service.</p>
+        <h3>{{ $t('Scheduled tasks') }}</h3>
+        <p class="pp-muted">{{ $t('Call a path of your service on a schedule (cron, UTC): clean-ups, reports, syncs. At most {0} tasks per service.', [data?.max ?? 5]) }}</p>
       </div>
-      <button v-if="editing === null && (data?.jobs.length ?? 0) < (data?.max ?? 5)" type="button" class="btn btn-primary btn-small" @click="startNew"><AppIcon name="plus" :size="13" /> Add a task</button>
+      <button v-if="editing === null && (data?.jobs.length ?? 0) < (data?.max ?? 5)" type="button" class="btn btn-primary btn-small" @click="startNew"><AppIcon name="plus" :size="13" /> {{ $t('Add a task') }}</button>
     </div>
 
     <p v-if="failure" class="pp-note bad" role="alert">{{ failure }}</p>
     <p v-if="notice" class="pp-note accent" role="status">{{ notice }}</p>
-    <p v-if="data && !data.serviceLive" class="pp-note warn">The service is not live: tasks are skipped until it is.</p>
+    <p v-if="data && !data.serviceLive" class="pp-note warn">{{ $t('The service is not live: tasks are skipped until it is.') }}</p>
 
     <form v-if="editing !== null" class="pp-form" @submit.prevent="save">
       <div class="pp-field">
-        <label for="cron-name">Name</label>
-        <input id="cron-name" v-model="form.name" class="pp-input" maxlength="60" placeholder="Nightly clean-up" required>
+        <label for="cron-name">{{ $t('Name') }}</label>
+        <input id="cron-name" v-model="form.name" class="pp-input" maxlength="60" :placeholder="$t('Nightly clean-up')" required>
         <span v-if="errors.name" class="pp-err">{{ errors.name }}</span>
       </div>
       <div class="pp-field">
-        <label for="cron-path">Request</label>
+        <label for="cron-path">{{ $t('Request') }}</label>
         <div class="req">
-          <select v-model="form.method" class="pp-select" aria-label="Method"><option>POST</option><option>GET</option></select>
-          <input id="cron-path" v-model="form.path" class="pp-input mono" maxlength="200" placeholder="/api/cleanup" required>
+          <select v-model="form.method" class="pp-select" :aria-label="$t('Method')"><option>{{ $t('POST') }}</option><option>{{ $t('GET') }}</option></select>
+          <input id="cron-path" v-model="form.path" class="pp-input mono" maxlength="200" :placeholder="$t('/api/cleanup')" required>
         </div>
         <span v-if="errors.path" class="pp-err">{{ errors.path }}</span>
       </div>
       <div class="pp-field full">
-        <label for="cron-schedule">Schedule (minute hour day month weekday, UTC)</label>
+        <label for="cron-schedule">{{ $t('Schedule (minute hour day month weekday, UTC)') }}</label>
         <input id="cron-schedule" v-model="form.schedule" class="pp-input mono" maxlength="100" required>
         <div class="pp-actions presets">
-          <button v-for="preset in PRESETS" :key="preset.value" type="button" class="pp-chip" @click="form.schedule = preset.value">{{ preset.label }}</button>
+          <button v-for="preset in PRESETS" :key="preset.value" type="button" class="pp-chip" @click="form.schedule = preset.value">{{ $t(preset.label) }}</button>
         </div>
         <span v-if="preview.error || errors.schedule" class="pp-err">{{ errors.schedule || preview.error }}</span>
         <span v-else class="pp-sub">{{ preview.text || 'Custom schedule' }} · next: {{ preview.runs.map((date) => date.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false })).join(', ') }}</span>
       </div>
       <div class="pp-field">
-        <label for="cron-timeout">Timeout (seconds)</label>
+        <label for="cron-timeout">{{ $t('Timeout (seconds)') }}</label>
         <input id="cron-timeout" v-model.number="form.timeoutSec" type="number" min="1" max="300" class="pp-input">
         <span v-if="errors.timeoutSec" class="pp-err">{{ errors.timeoutSec }}</span>
       </div>
       <div class="pp-actions full">
-        <button type="submit" class="btn btn-primary" :disabled="busy || !!preview.error">{{ busy ? 'Saving…' : editing === 'new' ? 'Create task' : 'Save changes' }}</button>
-        <button type="button" class="btn" :disabled="busy" @click="editing = null">Cancel</button>
+        <button type="submit" class="btn btn-primary" :disabled="busy || !!preview.error">{{ $t(busy ? 'Saving…' : editing === 'new' ? 'Create task' : 'Save changes') }}</button>
+        <button type="button" class="btn" :disabled="busy" @click="editing = null">{{ $t('Cancel') }}</button>
       </div>
     </form>
 
@@ -206,43 +206,43 @@ const snippet = `app.post('/api/cleanup', (req, res) => {
         <div class="pp-row">
           <span class="pp-dot" :class="dot(job)" :title="job.lastStatus || 'never run'" />
           <div class="pp-grow">
-            <p class="pp-title">{{ job.name }} <span v-if="!job.enabled" class="pp-chip">Paused</span><span v-else-if="job.failures >= 3" class="pp-chip bad">{{ job.failures }} failures in a row</span></p>
+            <p class="pp-title">{{ job.name }} <span v-if="!job.enabled" class="pp-chip">{{ $t('Paused') }}</span><span v-else-if="job.failures >= 3" class="pp-chip bad">{{ $t('{0} failures in a row', [job.failures]) }}</span></p>
             <p class="pp-sub"><span class="mono">{{ job.schedule }}</span> · {{ job.description || 'Custom schedule' }} · <span class="mono">{{ job.method }} {{ job.path }}</span></p>
             <p class="pp-sub">
-              <template v-if="job.enabled && job.nextRunAt">Next {{ adminAgo(job.nextRunAt) }} · </template>
+              <template v-if="job.enabled && job.nextRunAt">{{ $t('Next {0} ·', [adminAgo(job.nextRunAt)]) }} </template>
               {{ job.lastRunAt ? `Last ${adminAgo(job.lastRunAt)}: ${job.lastStatus}${job.lastCode ? ` (HTTP ${job.lastCode})` : ''}` : 'Never ran' }}
             </p>
           </div>
           <button type="button" class="pp-switch" role="switch" :aria-checked="job.enabled" :aria-label="`${job.enabled ? 'Pause' : 'Enable'} ${job.name}`" @click="toggle(job)" />
         </div>
         <div class="pp-actions tools">
-          <button type="button" class="btn btn-small" :disabled="!job.enabled || job.runRequested" @click="runNow(job)"><AppIcon name="play" :size="12" /> {{ job.runRequested ? 'Queued…' : 'Run now' }}</button>
-          <button type="button" class="btn btn-small" @click="showRuns(job)">{{ expanded === job.id ? 'Hide history' : 'History' }}</button>
-          <button type="button" class="btn btn-small" @click="startEdit(job)">Edit</button>
-          <button type="button" class="btn btn-small btn-danger" @click="toDelete = job">Delete</button>
+          <button type="button" class="btn btn-small" :disabled="!job.enabled || job.runRequested" @click="runNow(job)"><AppIcon name="play" :size="12" /> {{ $t(job.runRequested ? 'Queued…' : 'Run now') }}</button>
+          <button type="button" class="btn btn-small" @click="showRuns(job)">{{ $t(expanded === job.id ? 'Hide history' : 'History') }}</button>
+          <button type="button" class="btn btn-small" @click="startEdit(job)">{{ $t('Edit') }}</button>
+          <button type="button" class="btn btn-small btn-danger" @click="toDelete = job">{{ $t('Delete') }}</button>
         </div>
         <ul v-if="expanded === job.id" class="runs">
-          <li v-if="!runs.length" class="pp-sub">No run yet.</li>
+          <li v-if="!runs.length" class="pp-sub">{{ $t('No run yet.') }}</li>
           <li v-for="run in runs" :key="run.id">
             <span class="pp-dot" :class="run.status === 'ok' ? 'ok' : run.status === 'failed' ? 'bad' : 'warn'" />
             <span class="when">{{ adminDate(run.startedAt) }}</span>
             <span>{{ run.status }}{{ run.httpStatus ? ` · HTTP ${run.httpStatus}` : '' }}{{ run.durationMs ? ` · ${run.durationMs} ms` : '' }}{{ run.trigger === 'manual' ? ' · manual' : '' }}</span>
-            <span class="pp-sub detail">{{ run.detail }}</span>
+            <span class="pp-sub detail">{{ $t(run.detail) }}</span>
           </li>
         </ul>
       </li>
     </ul>
-    <p v-else-if="editing === null" class="pp-muted">No scheduled task yet.</p>
+    <p v-else-if="editing === null" class="pp-muted">{{ $t('No scheduled task yet.') }}</p>
 
     <details class="how">
-      <summary>How your service recognises a scheduled call</summary>
-      <p class="pp-muted">The call comes from the server itself (127.0.0.1) with the header <span class="mono">x-deplay-cron-secret</span>. Compare it to the environment variable <span class="mono">DEPLAY_CRON_SECRET</span>, which Deplay gives your service once the first task exists (after its next deployment or restart). Anyone can reach your public address, so check the secret.</p>
+      <summary>{{ $t('How your service recognises a scheduled call') }}</summary>
+      <p class="pp-muted">{{ $t('The call comes from the server itself (127.0.0.1) with the header') }} <span class="mono">{{ $t('x-deplay-cron-secret') }}</span>{{ $t('. Compare it to the environment variable') }} <span class="mono">{{ $t('DEPLAY_CRON_SECRET') }}</span>{{ $t(', which Deplay gives your service once the first task exists (after its next deployment or restart). Anyone can reach your public address, so check the secret.') }}</p>
       <pre class="pp-code"><code>{{ snippet }}</code></pre>
     </details>
 
     <ConfirmDialog
       :open="!!toDelete"
-      title="Delete this task?"
+      :title="$t('Delete this task?')"
       :message="toDelete ? `“${toDelete.name}” and its history will be removed.` : ''"
       confirm-label="Delete"
       danger

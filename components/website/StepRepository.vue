@@ -146,7 +146,7 @@ function clearFiles() {
 
 <template>
   <div class="step-body">
-    <div class="segmented" role="tablist" aria-label="Source">
+    <div class="segmented" role="tablist" :aria-label="$t('Source')">
       <button
         v-for="source in SOURCES"
         :key="source.value"
@@ -157,7 +157,7 @@ function clearFiles() {
         :aria-selected="form.source === source.value"
         @click="setSource(source.value)"
       >
-        {{ source.label }}
+        {{ $t(source.label) }}
       </button>
     </div>
 
@@ -165,29 +165,29 @@ function clearFiles() {
     <template v-if="form.source === 'git'">
       <label class="search">
         <AppIcon name="search" :size="16" />
-        <input v-model="query" type="search" placeholder="Search repositories..." />
+        <input v-model="query" type="search" :placeholder="$t('Search repositories...')" />
       </label>
 
       <div v-if="github?.connected && !github?.privateAccess && !loadingRepositories" class="connect hint-block">
         <p class="muted hint">
-          Private repositories are missing: reconnect GitHub and allow the repository (repo) permission.
+          {{ $t('Private repositories are missing: reconnect GitHub and allow the repository (repo) permission.') }}
         </p>
         <button type="button" class="btn" :disabled="connecting" @click="connectGithub">
           <AppIcon name="github" :size="14" />
-          {{ connecting ? 'Redirecting to GitHub…' : 'Reconnect GitHub' }}
+          {{ $t(connecting ? 'Redirecting to GitHub…' : 'Reconnect GitHub') }}
         </button>
       </div>
-      <p v-if="loadingRepositories" class="muted empty">Loading your repositories…</p>
+      <p v-if="loadingRepositories" class="muted empty">{{ $t('Loading your repositories…') }}</p>
       <div v-else-if="!github?.connected" class="connect">
-        <p class="muted empty">Connect your GitHub account to import your repositories.</p>
+        <p class="muted empty">{{ $t('Connect your GitHub account to import your repositories.') }}</p>
         <button type="button" class="btn btn-primary" :disabled="connecting" @click="connectGithub">
           <AppIcon name="github" :size="14" />
-          {{ connecting ? 'Redirecting to GitHub…' : 'Connect GitHub' }}
+          {{ $t(connecting ? 'Redirecting to GitHub…' : 'Connect GitHub') }}
         </button>
         <p v-if="connectError" class="banner">{{ connectError }}</p>
       </div>
 
-      <ul v-else class="repos" role="listbox" aria-label="Repositories">
+      <ul v-else class="repos" role="listbox" :aria-label="$t('Repositories')">
         <li v-for="repo in visibleRepositories" :key="repo.fullName">
           <button
             type="button"
@@ -200,7 +200,7 @@ function clearFiles() {
             <span class="repo-main">
               <AppIcon name="github" :size="16" />
               <span class="repo-name">{{ repo.fullName }}</span>
-              <AppIcon v-if="repo.private" name="lock" :size="13" class="repo-lock" aria-label="Private repository" />
+              <AppIcon v-if="repo.private" name="lock" :size="13" class="repo-lock" :aria-label="$t('Private repository')" />
             </span>
             <span class="repo-meta">
               <span class="tag">{{ presetLabel(repo.detectedPreset) }}</span>
@@ -208,12 +208,12 @@ function clearFiles() {
             </span>
           </button>
         </li>
-        <li v-if="!visibleRepositories.length" class="muted empty">No repository matches "{{ query }}".</li>
+        <li v-if="!visibleRepositories.length" class="muted empty">{{ $t('No repository matches "{0}".', [query]) }}</li>
       </ul>
 
       <label class="field">
-        <span class="label">Branch</span>
-        <input v-model="form.branch" type="text" placeholder="main" />
+        <span class="label">{{ $t('Branch') }}</span>
+        <input v-model="form.branch" type="text" :placeholder="$t('main')" />
       </label>
     </template>
 
@@ -227,15 +227,15 @@ function clearFiles() {
         @drop.prevent="onDrop"
       >
         <span class="drop-icon"><AppIcon name="box" :size="20" /></span>
-        <span class="drop-title">Drop your project here</span>
-        <span class="muted">or pick files below</span>
+        <span class="drop-title">{{ $t('Drop your project here') }}</span>
+        <span class="muted">{{ $t('or pick files below') }}</span>
         <span class="picks">
           <span class="pick">
-            Choose files
+            {{ $t('Choose files') }}
             <input type="file" multiple class="sr-only" @change="onPick" />
           </span>
           <span class="pick">
-            Choose folder
+            {{ $t('Choose folder') }}
             <input type="file" multiple webkitdirectory class="sr-only" @change="onPick" />
           </span>
         </span>
@@ -246,7 +246,7 @@ function clearFiles() {
           <strong>{{ files.length }}</strong> file{{ files.length > 1 ? 's' : '' }}
           · {{ formatSize(totalSize) }}
         </span>
-        <button type="button" class="clear" @click="clearFiles">Clear</button>
+        <button type="button" class="clear" @click="clearFiles">{{ $t('Clear') }}</button>
       </div>
     </template>
 
@@ -269,7 +269,7 @@ function clearFiles() {
 
 .error {
   font-size: 12px;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .segmented {
@@ -420,7 +420,7 @@ function clearFiles() {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 
@@ -538,6 +538,6 @@ function clearFiles() {
 }
 
 .clear:hover {
-  color: #f87171;
+  color: var(--danger);
 }
 </style>

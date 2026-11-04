@@ -29,7 +29,7 @@ const pauses = computed(() => {
   <div v-if="platform?.announcement || pauses" class="notices">
     <p v-if="platform?.announcement" class="notice" :class="`is-${platform.announcement.level}`" role="status">
       <AppIcon :name="platform.announcement.level === 'info' ? 'info' : 'alert'" :size="15" />
-      <span>{{ platform.announcement.text }}</span>
+      <span>{{ $t(platform.announcement.text) }}</span>
     </p>
     <p v-if="pauses" class="notice is-warning" role="status">
       <AppIcon name="wrench" :size="15" />

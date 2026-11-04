@@ -49,44 +49,45 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 
 <template>
   <header class="topbar">
-    <button type="button" class="icon-btn toggle" aria-label="Toggle sidebar" @click="toggle">
+    <button type="button" class="icon-btn toggle" :aria-label="$t('Toggle sidebar')" @click="toggle">
       <AppIcon name="sidebar" :size="16" />
     </button>
 
-    <nav class="crumbs" aria-label="Breadcrumb">
-      <NuxtLink to="/" class="crumb-home" aria-label="Overview"><AppIcon name="home" :size="14" /></NuxtLink>
+    <nav class="crumbs" :aria-label="$t('Breadcrumb')">
+      <NuxtLink to="/" class="crumb-home" :aria-label="$t('Overview')"><AppIcon name="home" :size="14" /></NuxtLink>
       <template v-for="(crumb, index) in crumbs" :key="crumb">
         <AppIcon name="chevronRight" :size="13" class="sep" />
-        <span :class="{ last: index === crumbs.length - 1 }">{{ crumb }}</span>
+        <span :class="{ last: index === crumbs.length - 1 }">{{ $t(crumb) }}</span>
       </template>
     </nav>
 
     <div class="actions">
-      <button type="button" class="icon-btn" aria-label="Search" @click="openPalette"><AppIcon name="search" :size="15" /></button>
-      <button type="button" class="icon-btn add" aria-label="New project" @click="mobileSheet = 'new'"><AppIcon name="plus" :size="16" /></button>
-      <NuxtLink :to="docsUrl" external class="icon-btn docs" aria-label="Documentation"><AppIcon name="book" :size="15" /></NuxtLink>
+      <PrefsSwitch />
+      <button type="button" class="icon-btn" :aria-label="$t('Search')" @click="openPalette"><AppIcon name="search" :size="15" /></button>
+      <button type="button" class="icon-btn add" :aria-label="$t('New project')" @click="mobileSheet = 'new'"><AppIcon name="plus" :size="16" /></button>
+      <NuxtLink :to="docsUrl" external class="icon-btn docs" :aria-label="$t('Documentation')"><AppIcon name="book" :size="15" /></NuxtLink>
       <div ref="menuRoot" class="newwrap" @keydown.esc="menuOpen = false">
         <button type="button" class="btn btn-primary new" aria-haspopup="menu" :aria-expanded="menuOpen" @click="menuOpen = !menuOpen">
           <AppIcon name="plus" :size="14" />
-          New project
+          {{ $t('New project') }}
           <AppIcon name="chevronsUpDown" :size="13" class="caret" />
         </button>
         <div v-if="menuOpen" class="newmenu" role="menu">
           <NuxtLink to="/new/website" class="newitem" role="menuitem">
             <AppIcon name="globe" :size="16" />
-            <span><b>Website</b><small>Static site or framework project</small></span>
+            <span><b>{{ $t('Website') }}</b><small>{{ $t('Static site or framework project') }}</small></span>
           </NuxtLink>
           <NuxtLink to="/new/website?type=webservice" class="newitem" role="menuitem">
             <AppIcon name="server" :size="16" />
-            <span><b>Web service</b><small>Node.js or Python process</small></span>
+            <span><b>{{ $t('Web service') }}</b><small>{{ $t('Node.js or Python process') }}</small></span>
           </NuxtLink>
           <NuxtLink to="/new/bucket" class="newitem" role="menuitem">
             <AppIcon name="database" :size="16" />
-            <span><b>Bucket</b><small>File storage with a file manager</small></span>
+            <span><b>{{ $t('Bucket') }}</b><small>{{ $t('File storage with a file manager') }}</small></span>
           </NuxtLink>
           <NuxtLink to="/new/shell" class="newitem" role="menuitem">
             <AppIcon name="terminal" :size="16" />
-            <span><b>Shell</b><small>Terminal and workspace, no deployment</small></span>
+            <span><b>{{ $t('Shell') }}</b><small>{{ $t('Terminal and workspace, no deployment') }}</small></span>
           </NuxtLink>
         </div>
       </div>
@@ -176,7 +177,7 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
 }
 
 .newitem:hover {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--tint-2);
   color: var(--text);
 }
 
@@ -204,7 +205,7 @@ const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
     z-index: 30;
     gap: 10px;
     padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-    background: rgba(8, 8, 10, 0.88);
+    background: var(--bg-glass);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }

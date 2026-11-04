@@ -258,14 +258,14 @@ async function submit() {
   <div class="page">
     <NuxtLink to="/websites" class="back-link">
       <AppIcon name="arrowLeft" :size="16" />
-      Back to projects
+      {{ $t('Back to projects') }}
     </NuxtLink>
 
     <section v-if="created" class="card success">
       <span class="success-icon"><AppIcon name="check" :size="22" /></span>
-      <h2>Project “{{ created.name }}” created</h2>
-      <p class="muted">The first build will start shortly.</p>
-      <NuxtLink to="/websites" class="btn btn-primary">Go to websites</NuxtLink>
+      <h2>{{ $t('Project “{0}” created', [created.name]) }}</h2>
+      <p class="muted">{{ $t('The first build will start shortly.') }}</p>
+      <NuxtLink to="/websites" class="btn btn-primary">{{ $t('Go to websites') }}</NuxtLink>
     </section>
 
     <template v-else>
@@ -308,8 +308,8 @@ async function submit() {
       <p v-if="submitError" class="banner">{{ submitError }}</p>
 
       <footer class="actions">
-        <NuxtLink v-if="current === 0" to="/websites" class="btn">Cancel</NuxtLink>
-        <button v-else type="button" class="btn" @click="back">Back</button>
+        <NuxtLink v-if="current === 0" to="/websites" class="btn">{{ $t('Cancel') }}</NuxtLink>
+        <button v-else type="button" class="btn" @click="back">{{ $t('Back') }}</button>
 
         <button
           v-if="current < steps.length - 1"
@@ -317,7 +317,7 @@ async function submit() {
           class="btn btn-primary"
           @click="next"
         >
-          Continue
+          {{ $t('Continue') }}
         </button>
         <button
           v-else
@@ -326,7 +326,7 @@ async function submit() {
           :disabled="submitting"
           @click="submit"
         >
-          {{ submitting ? 'Deploying…' : 'Deploy' }}
+          {{ $t(submitting ? 'Deploying…' : 'Deploy') }}
         </button>
       </footer>
     </template>
@@ -429,7 +429,7 @@ h1 {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 

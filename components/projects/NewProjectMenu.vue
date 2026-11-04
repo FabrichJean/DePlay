@@ -48,7 +48,7 @@ onBeforeUnmount(() => {
       @click="open = !open"
     >
       <AppIcon name="plus" :size="16" />
-      New Project
+      {{ $t('New Project') }}
       <AppIcon name="chevronDown" :size="16" class="chevron" :class="{ 'is-flipped': open }" />
     </button>
 
@@ -63,8 +63,8 @@ onBeforeUnmount(() => {
         >
           <span class="menu-icon"><AppIcon :name="item.icon" :size="18" /></span>
           <span class="menu-text">
-            <span class="menu-label">{{ item.label }}</span>
-            <span class="menu-desc">{{ item.description }}</span>
+            <span class="menu-label">{{ $t(item.label) }}</span>
+            <span class="menu-desc">{{ $t(item.description) }}</span>
           </span>
         </NuxtLink>
 
@@ -72,10 +72,10 @@ onBeforeUnmount(() => {
           <span class="menu-icon"><AppIcon :name="item.icon" :size="18" /></span>
           <span class="menu-text">
             <span class="menu-label">
-              {{ item.label }}
-              <span class="soon">Soon</span>
+              {{ $t(item.label) }}
+              <span class="soon">{{ $t('Soon') }}</span>
             </span>
-            <span class="menu-desc">{{ item.description }}</span>
+            <span class="menu-desc">{{ $t(item.description) }}</span>
           </span>
         </div>
       </template>

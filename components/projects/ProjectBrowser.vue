@@ -100,10 +100,10 @@ function clear() {
         <input v-model="query" type="search" :placeholder="`Search ${noun}…`" :aria-label="`Search ${noun}`">
       </label>
 
-      <div v-if="statusFilters && chips.length > 2" class="filters" role="group" aria-label="Filter by state">
+      <div v-if="statusFilters && chips.length > 2" class="filters" role="group" :aria-label="$t('Filter by state')">
         <button v-for="chip in chips" :key="chip.key" type="button" class="chip" :class="{ 'is-active': filter === chip.key }" :aria-pressed="filter === chip.key" @click="filter = chip.key">
           <span v-if="chip.color" class="chip-dot" :style="{ background: chip.color }" />
-          {{ chip.label }}
+          {{ $t(chip.label) }}
           <span class="chip-count">{{ chip.count }}</span>
         </button>
       </div>
@@ -111,16 +111,16 @@ function clear() {
       <div class="toolbar-end">
         <label class="select">
           <select v-model="sort" :aria-label="`Sort ${noun}`">
-            <option value="last-updated">Last updated</option>
-            <option value="name">Name</option>
-            <option v-if="statusFilters" value="visits">Most visits</option>
+            <option value="last-updated">{{ $t('Last updated') }}</option>
+            <option value="name">{{ $t('Name') }}</option>
+            <option v-if="statusFilters" value="visits">{{ $t('Most visits') }}</option>
           </select>
           <AppIcon name="chevronDown" :size="14" />
         </label>
 
-        <div v-if="cards" class="view-toggle" role="group" aria-label="View mode">
-          <button type="button" class="icon-btn" :class="{ 'is-active': view === 'grid' }" aria-label="Grid view" :aria-pressed="view === 'grid'" @click="setView('grid')"><AppIcon name="grid" :size="17" /></button>
-          <button type="button" class="icon-btn" :class="{ 'is-active': view === 'list' }" aria-label="List view" :aria-pressed="view === 'list'" @click="setView('list')"><AppIcon name="list" :size="17" /></button>
+        <div v-if="cards" class="view-toggle" role="group" :aria-label="$t('View mode')">
+          <button type="button" class="icon-btn" :class="{ 'is-active': view === 'grid' }" :aria-label="$t('Grid view')" :aria-pressed="view === 'grid'" @click="setView('grid')"><AppIcon name="grid" :size="17" /></button>
+          <button type="button" class="icon-btn" :class="{ 'is-active': view === 'list' }" :aria-label="$t('List view')" :aria-pressed="view === 'list'" @click="setView('list')"><AppIcon name="list" :size="17" /></button>
         </div>
       </div>
     </div>
@@ -132,20 +132,20 @@ function clear() {
       </li>
     </ul>
     <div v-else class="nomatch">
-      <p>No {{ noun }} match{{ filtering ? ' your filters' : '' }}.</p>
-      <button v-if="filtering" type="button" class="btn btn-small" @click="clear">Clear filters</button>
+      <p>{{ $t(filtering ? 'No {0} match your filters.' : 'No {0} match.', [$t(noun)]) }}</p>
+      <button v-if="filtering" type="button" class="btn btn-small" @click="clear">{{ $t('Clear filters') }}</button>
     </div>
 
-    <p v-if="filtering && visible.length" class="count mono">{{ visible.length }} of {{ projects.length }}</p>
+    <p v-if="filtering && visible.length" class="count mono">{{ $t('{0} of {1}', [visible.length, projects.length]) }}</p>
   </div>
 
   <section v-else class="empty card">
     <span class="empty-icon"><AppIcon :name="emptyIcon" :size="22" /></span>
-    <h2>{{ emptyTitle }}</h2>
-    <p>{{ emptyText }}</p>
+    <h2>{{ $t(emptyTitle) }}</h2>
+    <p>{{ $t(emptyText) }}</p>
     <NuxtLink :to="newTo" class="btn btn-primary">
       <AppIcon name="plus" :size="14" />
-      {{ newLabel }}
+      {{ $t(newLabel) }}
     </NuxtLink>
   </section>
 </template>

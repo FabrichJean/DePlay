@@ -36,7 +36,7 @@ const sparkline = computed(() => {
 <template>
   <AppCard class="metric">
     <div class="metric-head">
-      <span class="metric-label">{{ label }}</span>
+      <span class="metric-label">{{ $t(label) }}</span>
       <AppIcon :name="icon" :size="16" class="metric-icon" />
     </div>
 

@@ -70,38 +70,38 @@ function formatDate(value: string | null): string {
     <div class="head">
       <span class="ico"><AppIcon name="key" :size="18" /></span>
       <div>
-        <h2 class="title">CLI tokens</h2>
-        <p class="muted">Deploy a local folder with <code>npx deplay-cli deploy</code>. A token gives access to your projects: keep it secret.</p>
+        <h2 class="title">{{ $t('CLI tokens') }}</h2>
+        <p class="muted">{{ $t('Deploy a local folder with') }} <code>{{ $t('npx deplay-cli deploy') }}</code>{{ $t('. A token gives access to your projects: keep it secret.') }}</p>
       </div>
     </div>
 
     <div v-if="created" class="reveal">
-      <p class="reveal-title">Token “{{ created.name }}” created — copy it now, it won't be shown again.</p>
+      <p class="reveal-title">{{ $t('Token “{0}” created — copy it now, it won\'t be shown again.', [created.name]) }}</p>
       <div class="code-row">
         <code>{{ created.token }}</code>
-        <button type="button" class="btn small" @click="copy(created.token, 'token')">{{ copied === 'token' ? 'Copied' : 'Copy' }}</button>
+        <button type="button" class="btn small" @click="copy(created.token, 'token')">{{ $t(copied === 'token' ? 'Copied' : 'Copy') }}</button>
       </div>
-      <p class="muted">Then, in your terminal:</p>
+      <p class="muted">{{ $t('Then, in your terminal:') }}</p>
       <div class="code-row">
         <code>{{ loginCommand }}</code>
-        <button type="button" class="btn small" @click="copy(loginCommand, 'command')">{{ copied === 'command' ? 'Copied' : 'Copy' }}</button>
+        <button type="button" class="btn small" @click="copy(loginCommand, 'command')">{{ $t(copied === 'command' ? 'Copied' : 'Copy') }}</button>
       </div>
-      <button type="button" class="link" @click="created = null">Done</button>
+      <button type="button" class="link" @click="created = null">{{ $t('Done') }}</button>
     </div>
 
     <form class="create" @submit.prevent="createToken">
-      <input v-model="name" type="text" maxlength="40" placeholder="Token name, e.g. MacBook" aria-label="Token name">
+      <input v-model="name" type="text" maxlength="40" :placeholder="$t('Token name, e.g. MacBook')" :aria-label="$t('Token name')">
       <button type="submit" class="btn btn-primary" :disabled="!name.trim() || creating">
-        {{ creating ? 'Creating…' : 'Create token' }}
+        {{ $t(creating ? 'Creating…' : 'Create token') }}
       </button>
     </form>
     <label class="shell-opt" :class="{ on: allowShell }">
       <input v-model="allowShell" type="checkbox">
-      <span><b>Shell access</b> Allow this token to open project shells (<code>deplay shell</code>). It then lets whoever holds it run code in your workspaces.</span>
+      <span><b>{{ $t('Shell access') }}</b> {{ $t('Allow this token to open project shells (') }}<code>{{ $t('deplay shell') }}</code>{{ $t('). It then lets whoever holds it run code in your workspaces.') }}</span>
     </label>
     <label v-if="isAdmin" class="shell-opt admin-opt" :class="{ on: allowAdmin }">
       <input v-model="allowAdmin" type="checkbox">
-      <span><b>Administration (Deplay for Android)</b> Let the Android app manage the whole platform with this token. Valid for 30 days; the account must still be an administrator when it is used. Whoever holds it can manage every account: keep it on your phone only.</span>
+      <span><b>{{ $t('Administration (Deplay for Android)') }}</b> {{ $t('Let the Android app manage the whole platform with this token. Valid for 30 days; the account must still be an administrator when it is used. Whoever holds it can manage every account: keep it on your phone only.') }}</span>
     </label>
     <p v-if="error" class="error">{{ error }}</p>
 
@@ -109,25 +109,25 @@ function formatDate(value: string | null): string {
       <li v-for="token in tokens" :key="token.id">
         <span class="ico small"><AppIcon name="terminal" :size="15" /></span>
         <div class="meta">
-          <p class="name">{{ token.name }}<span v-if="token.allowShell" class="tag">shell</span><span v-if="token.allowAdmin" class="tag admin">admin</span></p>
-          <p class="muted"><code>{{ token.prefix }}…</code> · created {{ formatDate(token.createdAt) }} · last used {{ formatDate(token.lastUsedAt) }}<template v-if="token.expiresAt"> · expires {{ formatDate(token.expiresAt) }}</template></p>
+          <p class="name">{{ token.name }}<span v-if="token.allowShell" class="tag">{{ $t('shell') }}</span><span v-if="token.allowAdmin" class="tag admin">{{ $t('admin') }}</span></p>
+          <p class="muted"><code>{{ token.prefix }}…</code> {{ $t('· created {0} · last used {1}', [formatDate(token.createdAt), formatDate(token.lastUsedAt)]) }}<template v-if="token.expiresAt"> {{ $t('· expires {0}', [formatDate(token.expiresAt)]) }}</template></p>
         </div>
         <button type="button" class="btn small danger" @click="revoke(token.id)" @blur="confirmingId = ''">
-          {{ confirmingId === token.id ? 'Confirm revoke' : 'Revoke' }}
+          {{ $t(confirmingId === token.id ? 'Confirm revoke' : 'Revoke') }}
         </button>
       </li>
     </ul>
-    <p v-else class="muted empty">No token yet.</p>
+    <p v-else class="muted empty">{{ $t('No token yet.') }}</p>
   </section>
 </template>
 
 <style scoped>
 .card {
   padding: 20px 22px;
-  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 var(--tint-1);
 }
 
 .head {
@@ -144,7 +144,7 @@ function formatDate(value: string | null): string {
   height: 38px;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint-1);
   color: var(--muted);
 }
 
@@ -159,7 +159,7 @@ function formatDate(value: string | null): string {
   padding: 1px 7px;
   border: 1px solid rgba(245, 158, 11, 0.4);
   border-radius: 999px;
-  color: #f59e0b;
+  color: var(--warn);
   font-size: 11px;
   font-weight: 500;
   vertical-align: 1px;
@@ -261,13 +261,13 @@ code {
 }
 
 .btn.danger:hover {
-  color: #f87171;
+  color: var(--danger);
   border-color: rgba(248, 113, 113, 0.4);
 }
 
 .error {
   margin-top: 8px;
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 
@@ -341,7 +341,7 @@ code {
 
 .tag.admin {
   border-color: rgba(248, 113, 113, 0.45);
-  color: #f87171;
+  color: var(--danger);
 }
 
 .shell-opt input {

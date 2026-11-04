@@ -102,23 +102,23 @@ onBeforeUnmount(() => {
         <span class="grip" aria-hidden="true" />
 
         <template v-if="sheet === 'projects'">
-          <h2>Projects</h2>
+          <h2>{{ $t('Projects') }}</h2>
           <NuxtLink v-for="page in projectPages" :key="page.to" :to="page.to" class="row" :class="{ 'is-active': isActive(page.to) }">
             <span class="ico"><AppIcon :name="page.icon" :size="18" /></span>
-            <span class="txt"><b>{{ page.label }}</b><small>{{ page.hint }}</small></span>
+            <span class="txt"><b>{{ $t(page.label) }}</b><small>{{ $t(page.hint) }}</small></span>
             <AppIcon name="chevronRight" :size="15" class="go" />
           </NuxtLink>
           <button type="button" class="cta" @click="sheet = 'new'">
             <AppIcon name="plus" :size="16" />
-            New project
+            {{ $t('New project') }}
           </button>
         </template>
 
         <template v-else-if="sheet === 'new'">
-          <h2>New project</h2>
+          <h2>{{ $t('New project') }}</h2>
           <NuxtLink v-for="item in createItems" :key="item.to" :to="item.to" class="row">
             <span class="ico"><AppIcon :name="item.icon" :size="18" /></span>
-            <span class="txt"><b>{{ item.label }}</b><small>{{ item.hint }}</small></span>
+            <span class="txt"><b>{{ $t(item.label) }}</b><small>{{ $t(item.hint) }}</small></span>
             <AppIcon name="chevronRight" :size="15" class="go" />
           </NuxtLink>
         </template>
@@ -131,29 +131,29 @@ onBeforeUnmount(() => {
           </div>
 
           <NuxtLink v-if="storage" to="/usage" class="storage" :class="{ warn: (storage.percent ?? 0) >= 80 }">
-            <span class="top"><span>Storage</span><b>{{ storage.value }}</b></span>
+            <span class="top"><span>{{ $t('Storage') }}</span><b>{{ storage.value }}</b></span>
             <span class="bar"><i :style="{ width: `${Math.min(100, storage.percent ?? 0)}%` }" /></span>
           </NuxtLink>
 
           <NuxtLink v-for="item in moreItems" :key="item.to" :to="item.to" class="row" :class="{ 'is-active': isActive(item.to) }">
             <span class="ico"><AppIcon :name="item.icon" :size="18" /></span>
-            <span class="txt"><b>{{ item.label }}</b></span>
+            <span class="txt"><b>{{ $t(item.label) }}</b></span>
             <AppIcon name="chevronRight" :size="15" class="go" />
           </NuxtLink>
 
           <div class="links">
-            <NuxtLink v-for="link in links" :key="link.label" :to="link.to" external>{{ link.label }}</NuxtLink>
+            <NuxtLink v-for="link in links" :key="link.label" :to="link.to" external>{{ $t(link.label) }}</NuxtLink>
           </div>
 
           <button type="button" class="row danger" @click="signOut">
             <span class="ico"><AppIcon name="logout" :size="18" /></span>
-            <span class="txt"><b>Sign out</b></span>
+            <span class="txt"><b>{{ $t('Sign out') }}</b></span>
           </button>
         </template>
       </section>
     </Transition>
 
-    <nav class="tabbar" aria-label="Main">
+    <nav class="tabbar" :aria-label="$t('Main')">
       <button
         v-for="tab in tabs"
         :key="tab.key"
@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
         @click="onTab(tab)"
       >
         <AppIcon :name="tab.icon" :size="20" />
-        <span>{{ tab.label }}</span>
+        <span>{{ $t(tab.label) }}</span>
       </button>
     </nav>
   </div>
@@ -278,7 +278,7 @@ h2 {
 
 .row:active,
 .row.is-active {
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--tint-2);
 }
 
 .ico {
@@ -289,7 +289,7 @@ h2 {
   height: 38px;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint-1);
   color: var(--muted);
 }
 
@@ -324,7 +324,7 @@ h2 {
 
 .row.danger,
 .row.danger .ico {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .cta {
@@ -370,7 +370,7 @@ h2 {
   padding: 12px 14px;
   border: 1px solid var(--border);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--tint-1);
   font-size: 12.5px;
   color: var(--muted);
 }
@@ -388,7 +388,7 @@ h2 {
 .bar {
   height: 4px;
   border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--tint-3);
   overflow: hidden;
 }
 
@@ -400,7 +400,7 @@ h2 {
 }
 
 .storage.warn .bar i {
-  background: #f59e0b;
+  background: var(--warn);
 }
 
 .links {

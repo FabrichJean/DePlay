@@ -32,7 +32,7 @@ const stats = computed<ListStat[]>(() => {
 <template>
   <div v-if="isSignedIn" class="page">
     <ListHead
-      title="Buckets"
+      :title="$t('Buckets')"
       subtitle="File storage with a file manager: upload, organise, preview and share files. Their content counts toward your storage limit."
       new-to="/new/bucket"
       new-label="New bucket"
