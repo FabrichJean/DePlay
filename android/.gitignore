@@ -7,3 +7,6 @@ local.properties
 build/
 app/build/
 *.apk
+
+# journaux du daemon de compilation Kotlin
+.kotlin/
