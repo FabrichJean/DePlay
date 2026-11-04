@@ -48,6 +48,8 @@ const lines = [
   ['10:21:44', 'Build finished in 24s', 'success'],
   ['10:21:45', 'Starting container…', 'default'],
 ]
+const FAKE_APK = Buffer.alloc(3 << 20, 7)
+const cutOnce = { done: false }
 const send = (res, code, body) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(body)) }
 
 createServer((req, res) => {
@@ -57,6 +59,16 @@ createServer((req, res) => {
   const p = url.pathname
   console.log(req.method, p)
   if (p === '/api/cli/whoami') return send(res, 200, { userId: 'u1', admin: true, adminEligible: false, token: 'Pixel 8', shell: true, projects: 5, storage: { used: 412_000_000, quota: 1_073_741_824 } })
+  // Mise à jour : un faux APK de 3 Mo ; la première connexion est coupée à 1 Mo pour vérifier la reprise (Range)
+  if (p === '/api/app/info') return send(res, 200, { available: true, requireAccount: false, signedIn: true, linkMinutes: 10, release: { version: '9.9.9', versionCode: 999, bytes: FAKE_APK.length, sha256: '', notes: 'Test update', publishedAt: new Date().toISOString() } })
+  if (p === '/api/app/latest') {
+    const m = /^bytes=(\d+)-/.exec(req.headers.range || '')
+    const start = m ? Number(m[1]) : 0
+    const body = FAKE_APK.subarray(start)
+    res.writeHead(start ? 206 : 200, { 'content-type': 'application/vnd.android.package-archive', 'content-length': body.length, 'accept-ranges': 'bytes', ...(start ? { 'content-range': `bytes ${start}-${FAKE_APK.length - 1}/${FAKE_APK.length}` } : {}) })
+    if (!start && !cutOnce.done) { cutOnce.done = true; res.write(body.subarray(0, 1 << 20)); return setTimeout(() => res.destroy(), 300) }
+    return res.end(body)
+  }
   if (p === '/api/platform') return send(res, 200, { announcement: { level: 'info', text: 'Scheduled maintenance on Sunday 02:00 UTC. Builds may pause for a few minutes.' }, paused: { builds: false, shells: false, uploads: false, message: '' }, suspended: null })
   if (p === '/api/overview') return send(res, 200, overview)
   if (p === '/api/projects') return send(res, 200, { projects, usage: { usedPercent: 38, period: 'Oct', items: [
