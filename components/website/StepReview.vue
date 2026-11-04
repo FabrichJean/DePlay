@@ -38,15 +38,15 @@ const rows = computed<Row[]>(() => {
 <template>
   <div class="step-body">
     <header class="step-head">
-      <h2>Review and deploy</h2>
-      <p class="muted">Check the settings below. You can go back to change anything.</p>
+      <h2>{{ $t('Review and deploy') }}</h2>
+      <p class="muted">{{ $t('Check the settings below. You can go back to change anything.') }}</p>
     </header>
 
     <dl class="summary">
       <div v-for="row in rows" :key="row.label" class="row">
-        <dt>{{ row.label }}</dt>
+        <dt>{{ $t(row.label) }}</dt>
         <dd>{{ row.value }}</dd>
-        <button type="button" class="edit" @click="emit('edit', row.step)">Edit</button>
+        <button type="button" class="edit" @click="emit('edit', row.step)">{{ $t('Edit') }}</button>
       </div>
     </dl>
   </div>

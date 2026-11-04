@@ -14,23 +14,23 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
 <template>
   <div class="step-body">
     <header class="step-head">
-      <h2>Configure project</h2>
-      <p class="muted">Deplay pre-filled these from your repository. Adjust anything that differs.</p>
+      <h2>{{ $t('Configure project') }}</h2>
+      <p class="muted">{{ $t('Deplay pre-filled these from your repository. Adjust anything that differs.') }}</p>
     </header>
 
     <label class="field">
-      <span class="label">Project name</span>
-      <input v-model="form.name" type="text" placeholder="my-website" autocomplete="off" />
+      <span class="label">{{ $t('Project name') }}</span>
+      <input v-model="form.name" type="text" :placeholder="$t('my-website')" autocomplete="off" />
       <span v-if="errors.name" class="error">{{ errors.name }}</span>
-      <span v-else class="hint">Lowercase letters, digits and dashes, 3 to 40 characters.</span>
+      <span v-else class="hint">{{ $t('Lowercase letters, digits and dashes, 3 to 40 characters.') }}</span>
     </label>
 
     <template v-if="form.type === 'webservice'">
       <div class="service-note">
-        <p>A web service runs your code as a process on a port. Deplay gives it a port and a public address.</p>
+        <p>{{ $t('A web service runs your code as a process on a port. Deplay gives it a port and a public address.') }}</p>
       </div>
       <fieldset class="presets">
-        <legend class="label">Runtime</legend>
+        <legend class="label">{{ $t('Runtime') }}</legend>
         <div class="preset-grid">
           <label
             v-for="(runtime, key) in RUNTIMES"
@@ -39,21 +39,21 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
             :class="{ 'is-selected': form.runtime === key }"
           >
             <input v-model="form.runtime" type="radio" name="runtime" :value="key" class="sr-only" />
-            <span class="preset-label">{{ runtime.label }}</span>
+            <span class="preset-label">{{ $t(runtime.label) }}</span>
             <span class="muted">{{ runtime.startPlaceholder }}</span>
           </label>
         </div>
       </fieldset>
       <label class="field">
-        <span class="label">Start command</span>
+        <span class="label">{{ $t('Start command') }}</span>
         <input v-model="form.startCommand" type="text" :placeholder="RUNTIMES[form.runtime]?.startPlaceholder" />
         <span v-if="errors.startCommand" class="error">{{ errors.startCommand }}</span>
-        <span v-else class="hint">The command that starts your server. It must listen on the PORT environment variable.</span>
+        <span v-else class="hint">{{ $t('The command that starts your server. It must listen on the PORT environment variable.') }}</span>
       </label>
     </template>
 
     <fieldset v-if="form.type === 'website'" class="presets">
-      <legend class="label">Framework preset</legend>
+      <legend class="label">{{ $t('Framework preset') }}</legend>
       <div class="preset-grid">
         <label
           v-for="preset in PRESETS"
@@ -62,30 +62,30 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
           :class="{ 'is-selected': form.preset === preset.value }"
         >
           <input v-model="form.preset" type="radio" name="preset" :value="preset.value" class="sr-only" />
-          <span class="preset-label">{{ preset.label }}</span>
-          <span class="muted">{{ preset.description }}</span>
+          <span class="preset-label">{{ $t(preset.label) }}</span>
+          <span class="muted">{{ $t(preset.description) }}</span>
         </label>
       </div>
     </fieldset>
 
     <div class="grid">
       <label class="field">
-        <span class="label">Root directory</span>
+        <span class="label">{{ $t('Root directory') }}</span>
         <input v-model="form.rootDirectory" type="text" />
       </label>
 
       <label class="field">
-        <span class="label">Install command</span>
-        <input v-model="form.installCommand" type="text" placeholder="npm install" />
+        <span class="label">{{ $t('Install command') }}</span>
+        <input v-model="form.installCommand" type="text" :placeholder="$t('npm install')" />
       </label>
 
       <label class="field">
-        <span class="label">Build command</span>
+        <span class="label">{{ $t('Build command') }}</span>
         <input v-model="form.buildCommand" type="text" :placeholder="form.type === 'webservice' ? 'Leave empty if none' : 'npm run build'" />
       </label>
 
       <label v-if="form.type === 'website'" class="field">
-        <span class="label">Output directory</span>
+        <span class="label">{{ $t('Output directory') }}</span>
         <input v-model="form.outputDirectory" type="text" />
       </label>
     </div>
@@ -116,7 +116,7 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
 
 .error {
   font-size: 12px;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .label {
