@@ -90,7 +90,7 @@ onBeforeUnmount(stopPolling)
   <div v-if="details" class="project-page">
     <p v-if="project?.status === 'suspended'" class="suspended-note" role="alert">
       <AppIcon name="lock" :size="15" />
-      <span>This project is suspended by the administration{{ project.suspendedReason ? `: ${project.suspendedReason}` : '.' }} It is offline and cannot be changed.</span>
+      <span>{{ $t('This project is suspended by the administration') }}{{ project.suspendedReason ? `: ${project.suspendedReason}` : '.' }} {{ $t('It is offline and cannot be changed.') }}</span>
     </p>
     <DeploymentDetails :deployment="details" :project="project" compact />
     <ProjectPanels v-if="project" :project="project" @changed="refreshData().then(startPolling)" />
@@ -98,14 +98,14 @@ onBeforeUnmount(stopPolling)
 
   <section v-else-if="project" class="empty card">
     <h1>{{ project.name }}</h1>
-    <p class="muted">No deployment yet. Start one to see its logs and metrics here.</p>
+    <p class="muted">{{ $t('No deployment yet. Start one to see its logs and metrics here.') }}</p>
     <p v-if="actionError" class="error">{{ actionError }}</p>
     <div class="empty-actions">
       <button class="btn btn-primary" type="button" :disabled="busy" @click="redeploy">
         <AppIcon name="refresh" :size="14" />
-        {{ redeploying ? 'Starting…' : 'Deploy' }}
+        {{ $t(redeploying ? 'Starting…' : 'Deploy') }}
       </button>
-      <NuxtLink to="/websites" class="btn">Back to websites</NuxtLink>
+      <NuxtLink to="/websites" class="btn">{{ $t('Back to websites') }}</NuxtLink>
     </div>
   </section>
 </template>
@@ -180,7 +180,7 @@ h1 {
 
 .error {
   font-size: 13px;
-  color: #f87171;
+  color: var(--danger);
 }
 
 .btn:disabled {

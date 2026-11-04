@@ -54,13 +54,13 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
   <div class="pp-body">
     <div class="pp-head">
       <div>
-        <h3>Versions</h3>
+        <h3>{{ $t('Versions') }}</h3>
         <p class="pp-muted">Put an earlier version back online in one click, without rebuilding. Deplay keeps the last {{ data?.kept ?? 3 }} previous version{{ (data?.kept ?? 3) > 1 ? 's' : '' }}.</p>
       </div>
     </div>
 
     <p v-if="failure" class="pp-note bad" role="alert">{{ failure }}</p>
-    <p v-if="error" class="pp-note bad" role="alert">The versions could not be loaded.</p>
+    <p v-if="error" class="pp-note bad" role="alert">{{ $t('The versions could not be loaded.') }}</p>
 
     <ul v-if="data?.deployments.length" class="pp-list">
       <li v-for="row in data.deployments" :key="row.id" class="pp-row">
@@ -68,10 +68,10 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
         <div class="pp-grow">
           <p class="pp-title">
             {{ row.deployedAt && row.deployedAt !== 'In progress' ? row.deployedAt : adminAgo(row.createdAt) }}
-            <span v-if="row.current" class="pp-chip on">Live</span>
+            <span v-if="row.current" class="pp-chip on">{{ $t('Live') }}</span>
             <span v-if="row.trigger !== 'manual'" class="pp-chip" :class="{ accent: row.trigger === 'rollback' }">{{ TRIGGERS[row.trigger] }}</span>
-            <span v-if="row.status === 'failed'" class="pp-chip bad">Failed</span>
-            <span v-if="row.status === 'building'" class="pp-chip accent">Building…</span>
+            <span v-if="row.status === 'failed'" class="pp-chip bad">{{ $t('Failed') }}</span>
+            <span v-if="row.status === 'building'" class="pp-chip accent">{{ $t('Building…') }}</span>
           </p>
           <p class="pp-sub">
             <span v-if="row.branch" class="mono">{{ row.branch }}</span><span v-if="row.commit" class="mono"> · {{ row.commit }}</span>
@@ -79,18 +79,18 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
             <span> · {{ adminAgo(row.createdAt) }}</span>
           </p>
         </div>
-        <NuxtLink :to="`/deployments/${row.id}`" class="btn btn-small">Logs</NuxtLink>
+        <NuxtLink :to="`/deployments/${row.id}`" class="btn btn-small">{{ $t('Logs') }}</NuxtLink>
         <button v-if="row.canRollback" type="button" class="btn btn-small" :disabled="busy || busyProject" @click="target = row">
           <AppIcon name="refresh" :size="13" />
-          Roll back
+          {{ $t('Roll back') }}
         </button>
       </li>
     </ul>
-    <p v-else class="pp-muted">No deployment yet.</p>
+    <p v-else class="pp-muted">{{ $t('No deployment yet.') }}</p>
 
     <ConfirmDialog
       :open="!!target"
-      title="Roll back to this version?"
+      :title="$t('Roll back to this version?')"
       :message="target ? `The version deployed on ${target.deployedAt}${target.commit ? ` (commit ${target.commit})` : ''} goes back online. Nothing is rebuilt. Your current environment variables are used.` : ''"
       confirm-label="Roll back"
       :busy="busy"

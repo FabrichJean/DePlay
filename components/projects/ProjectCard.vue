@@ -30,23 +30,23 @@ const color = computed(() => STATUS_META[props.project.status].color)
       <ProjectPreview :status="project.status" :thumbnail-url="project.thumbnailUrl" />
 
       <div class="summary">
-        <p class="description">{{ project.description }}</p>
+        <p class="description">{{ $t(project.description) }}</p>
 
         <dl class="stats">
           <div>
-            <dt>Deployments</dt>
+            <dt>{{ $t('Deployments') }}</dt>
             <dd>{{ project.stats.deployments }}</dd>
           </div>
           <div>
-            <dt>Visits</dt>
+            <dt>{{ $t('Visits') }}</dt>
             <dd>{{ project.stats.visits }}</dd>
           </div>
           <div>
-            <dt>Requests</dt>
+            <dt>{{ $t('Requests') }}</dt>
             <dd>{{ project.stats.requests }}</dd>
           </div>
           <div>
-            <dt>Errors</dt>
+            <dt>{{ $t('Errors') }}</dt>
             <dd>{{ project.stats.errors }}</dd>
           </div>
         </dl>
@@ -59,7 +59,7 @@ const color = computed(() => STATUS_META[props.project.status].color)
       <div class="meta">
         <span v-if="project.type === 'webservice'" class="branch">
           <AppIcon name="server" :size="14" />
-          Web service
+          {{ $t('Web service') }}
         </span>
         <template v-else-if="project.source === 'git'">
           <AppIcon name="github" :size="16" />
@@ -70,12 +70,12 @@ const color = computed(() => STATUS_META[props.project.status].color)
         </template>
         <span v-else class="branch">
           <AppIcon name="folder" :size="14" />
-          Uploaded files
+          {{ $t('Uploaded files') }}
         </span>
       </div>
 
       <div class="meta">
-        <span>Updated {{ project.updatedLabel }}</span>
+        <span>{{ $t('Updated {0}', [project.updatedLabel]) }}</span>
         <button class="go" type="button" :aria-label="`Open ${project.name}`">
           <AppIcon name="arrowRight" :size="14" />
         </button>

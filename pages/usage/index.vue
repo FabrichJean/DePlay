@@ -83,11 +83,11 @@ const stats = computed<ListStat[]>(() => {
 
 <template>
   <div v-if="isSignedIn" class="page">
-    <ListHead title="Usage" subtitle="What your account uses against its limits, and the traffic of your sites. Days are counted in UTC." :stats="stats" />
+    <ListHead :title="$t('Usage')" subtitle="What your account uses against its limits, and the traffic of your sites. Days are counted in UTC." :stats="stats" />
 
     <p v-if="loaded && failed.length" class="banner" role="status">
       <AppIcon name="alert" :size="14" />
-      Could not load: {{ failed.join(', ') }}. The numbers below may be incomplete. Retrying every 30 seconds.
+      {{ $t('Could not load: {0}. The numbers below may be incomplete. Retrying every 30 seconds.', [failed.join(', ')]) }}
     </p>
 
     <div v-if="usage" class="grid wide">
@@ -104,7 +104,7 @@ const stats = computed<ListStat[]>(() => {
 
     <UsageServices v-if="services && services.services.length" :services="services.services" :available="services.available" />
 
-    <p v-if="loaded && updatedLabel" class="updated mono">Updated {{ updatedLabel }}</p>
+    <p v-if="loaded && updatedLabel" class="updated mono">{{ $t('Updated {0}', [updatedLabel]) }}</p>
   </div>
 
   <LandingHero v-else-if="isLoaded" />

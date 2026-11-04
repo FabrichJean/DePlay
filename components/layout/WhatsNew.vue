@@ -44,13 +44,13 @@ const external = computed(() => !!current.value?.link.startsWith('http'))
 </script>
 
 <template>
-  <aside v-if="current" class="news" aria-label="What's new">
+  <aside v-if="current" class="news" :aria-label="$t('What\'s new')">
     <header class="top">
-      <span class="kicker">What's new</span>
-      <div v-if="visible.length > 1" class="dots" role="group" aria-label="News">
+      <span class="kicker">{{ $t('What\'s new') }}</span>
+      <div v-if="visible.length > 1" class="dots" role="group" :aria-label="$t('News')">
         <button v-for="(item, index) in visible" :key="item.id" type="button" class="dot" :class="{ on: item.id === current.id }" :aria-label="`${index + 1} of ${visible.length}: ${item.title}`" :aria-current="item.id === current.id" @click="position = index" />
       </div>
-      <button type="button" class="close" aria-label="Dismiss" title="Dismiss" @click="dismiss">
+      <button type="button" class="close" :aria-label="$t('Dismiss')" :title="$t('Dismiss')" @click="dismiss">
         <AppIcon name="x" :size="14" />
       </button>
     </header>
@@ -64,14 +64,14 @@ const external = computed(() => !!current.value?.link.startsWith('http'))
     >
       <span class="chip"><AppIcon :name="(current.icon as IconName)" :size="16" /></span>
       <span class="txt">
-        <span class="meta"><b v-if="fresh">New</b>{{ formatDate(current.date) }}</span>
-        <strong class="title">{{ current.title }}</strong>
-        <span v-if="current.text" class="desc">{{ current.text }}</span>
+        <span class="meta"><b v-if="fresh">{{ $t('New') }}</b>{{ formatDate(current.date) }}</span>
+        <strong class="title">{{ $t(current.title) }}</strong>
+        <span v-if="current.text" class="desc">{{ $t(current.text) }}</span>
       </span>
     </component>
 
     <button v-if="visible.length > 1" type="button" class="more" @click="next">
-      Next <span class="mono">{{ index + 1 }}/{{ visible.length }}</span>
+      {{ $t('Next') }} <span class="mono">{{ index + 1 }}/{{ visible.length }}</span>
       <AppIcon name="arrowRight" :size="12" />
     </button>
   </aside>
@@ -149,7 +149,7 @@ const external = computed(() => !!current.value?.link.startsWith('http'))
 
 .close:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--tint-3);
 }
 
 .item {
@@ -170,7 +170,7 @@ const external = computed(() => !!current.value?.link.startsWith('http'))
 }
 
 .item:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint-2);
 }
 
 .item.static {

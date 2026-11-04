@@ -43,7 +43,7 @@ const stats = computed<ListStat[]>(() => {
 <template>
   <div v-if="isSignedIn" class="page">
     <ListHead
-      title="Web services"
+      :title="$t('Web services')"
       :subtitle="`Long-running processes on a port, each with its own public address${limitText ? ` · ${limitText}` : ''}.`"
       new-to="/new/website?type=webservice"
       new-label="New web service"

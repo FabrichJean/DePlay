@@ -21,17 +21,17 @@ function since(iso: string | null) {
   <section class="card ov-panel">
     <header class="head">
       <div>
-        <p class="label">Uptime · 24 hours</p>
+        <p class="label">{{ $t('Uptime · 24 hours') }}</p>
         <p class="big">
           <template v-if="health.uptimePercent !== null">{{ health.uptimePercent }}%</template>
           <template v-else>—</template>
-          <span v-if="health.avgLatencyMs !== null">avg {{ health.avgLatencyMs }} ms</span>
+          <span v-if="health.avgLatencyMs !== null">{{ $t('avg {0} ms', [health.avgLatencyMs]) }}</span>
         </p>
       </div>
       <p v-if="health.monitored" class="counts mono">
-        <span class="ok">{{ health.up }} up</span>
-        <span v-if="health.down" class="bad">{{ health.down }} down</span>
-        <span v-if="health.unknown">{{ health.unknown }} pending</span>
+        <span class="ok">{{ $t('{0} up', [health.up]) }}</span>
+        <span v-if="health.down" class="bad">{{ $t('{0} down', [health.down]) }}</span>
+        <span v-if="health.unknown">{{ $t('{0} pending', [health.unknown]) }}</span>
       </p>
     </header>
 
@@ -42,8 +42,8 @@ function since(iso: string | null) {
           <span class="who">
             <strong>{{ item.name }}</strong>
             <span class="sub mono">
-              <template v-if="item.state === 'down'">down for {{ since(item.downSince) }}<template v-if="item.lastError"> · {{ item.lastError }}</template></template>
-              <template v-else-if="item.state === 'unknown'">waiting for the first checks</template>
+              <template v-if="item.state === 'down'">{{ $t('down for {0}', [since(item.downSince)]) }}<template v-if="item.lastError"> · {{ item.lastError }}</template></template>
+              <template v-else-if="item.state === 'unknown'">{{ $t('waiting for the first checks') }}</template>
               <template v-else>{{ item.uptimePercent !== null ? `${item.uptimePercent}%` : '—' }} · {{ item.avgLatencyMs !== null ? `${item.avgLatencyMs} ms` : '—' }}</template>
             </span>
           </span>
@@ -53,7 +53,7 @@ function since(iso: string | null) {
         </NuxtLink>
       </li>
     </ul>
-    <p v-else class="empty">Nothing to monitor yet. A website or web service that is live is checked every minute.</p>
+    <p v-else class="empty">{{ $t('Nothing to monitor yet. A website or web service that is live is checked every minute.') }}</p>
   </section>
 </template>
 

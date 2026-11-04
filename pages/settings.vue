@@ -90,16 +90,16 @@ const perBuild = computed(() => [
 <template>
   <div class="page">
     <header class="head">
-      <h1>Settings</h1>
-      <p class="subtitle">Your account, connections, limits, notifications and command-line access.</p>
+      <h1>{{ $t('Settings') }}</h1>
+      <p class="subtitle">{{ $t('Your account, connections, limits, notifications and command-line access.') }}</p>
     </header>
 
     <section v-if="!(isLoaded && isSignedIn)" class="panel">
-      <p class="muted">Sign in to see your settings.</p>
+      <p class="muted">{{ $t('Sign in to see your settings.') }}</p>
     </section>
 
     <div v-else class="layout">
-      <nav class="tabs" aria-label="Settings sections">
+      <nav class="tabs" :aria-label="$t('Settings sections')">
         <button
           v-for="entry in TABS"
           :key="entry.key"
@@ -110,70 +110,70 @@ const perBuild = computed(() => [
           @click="select(entry.key)"
         >
           <AppIcon :name="entry.icon" :size="16" />
-          {{ entry.label }}
+          {{ $t(entry.label) }}
         </button>
       </nav>
 
       <div class="body">
         <!-- Compte -->
         <template v-if="tab === 'account'">
-          <section class="hero" aria-label="Profile">
+          <section class="hero" :aria-label="$t('Profile')">
             <img v-if="user?.imageUrl" :src="user.imageUrl" class="avatar" alt="" referrerpolicy="no-referrer">
             <span v-else class="avatar" aria-hidden="true">{{ initials }}</span>
             <div class="who">
               <h2>{{ displayName }}</h2>
               <p class="muted">{{ email || '—' }}</p>
               <div class="chips">
-                <span v-if="memberSince" class="chip"><AppIcon name="calendar" :size="12" /> Member since {{ memberSince }}</span>
-                <span v-if="githubAccount" class="chip ok"><AppIcon name="github" :size="12" /> GitHub</span>
-                <span v-if="platform?.admin" class="chip accent"><AppIcon name="shield" :size="12" /> Administrator</span>
+                <span v-if="memberSince" class="chip"><AppIcon name="calendar" :size="12" /> {{ $t('Member since {0}', [memberSince]) }}</span>
+                <span v-if="githubAccount" class="chip ok"><AppIcon name="github" :size="12" /> {{ $t('GitHub') }}</span>
+                <span v-if="platform?.admin" class="chip accent"><AppIcon name="shield" :size="12" /> {{ $t('Administrator') }}</span>
               </div>
             </div>
             <div class="hero-actions">
-              <button type="button" class="btn btn-primary" @click="openProfile"><AppIcon name="edit" :size="14" /> Edit profile</button>
+              <button type="button" class="btn btn-primary" @click="openProfile"><AppIcon name="edit" :size="14" /> {{ $t('Edit profile') }}</button>
             </div>
           </section>
 
           <section class="panel">
-            <h3>Account details</h3>
+            <h3>{{ $t('Account details') }}</h3>
             <dl class="facts">
               <div>
-                <dt>Name</dt>
+                <dt>{{ $t('Name') }}</dt>
                 <dd>{{ user?.fullName || '—' }}</dd>
               </div>
               <div>
-                <dt>Email</dt>
+                <dt>{{ $t('Email') }}</dt>
                 <dd class="wrap">{{ email || '—' }}</dd>
               </div>
               <div class="wide">
-                <dt>Account ID</dt>
+                <dt>{{ $t('Account ID') }}</dt>
                 <dd class="idrow">
                   <code>{{ user?.id || '—' }}</code>
                   <button type="button" class="btn btn-small" :disabled="!user?.id" @click="copyId">
                     <AppIcon :name="copied ? 'check' : 'copy'" :size="13" />
-                    {{ copied ? 'Copied' : 'Copy' }}
+                    {{ $t(copied ? 'Copied' : 'Copy') }}
                   </button>
                 </dd>
-                <p class="hint">Your permanent identifier. It never changes, even if you change your email.</p>
+                <p class="hint">{{ $t('Your permanent identifier. It never changes, even if you change your email.') }}</p>
               </div>
             </dl>
           </section>
 
           <section class="panel">
-            <h3>Security</h3>
+            <h3>{{ $t('Security') }}</h3>
             <div class="line">
               <div>
-                <p class="name">Password, two-factor authentication and sessions</p>
-                <p class="muted">Managed in your account profile.</p>
+                <p class="name">{{ $t('Password, two-factor authentication and sessions') }}</p>
+                <p class="muted">{{ $t('Managed in your account profile.') }}</p>
               </div>
-              <button type="button" class="btn" @click="openProfile"><AppIcon name="shield" :size="14" /> Manage</button>
+              <button type="button" class="btn" @click="openProfile"><AppIcon name="shield" :size="14" /> {{ $t('Manage') }}</button>
             </div>
             <div class="line">
               <div>
-                <p class="name">Sign out</p>
-                <p class="muted">End this session on this device.</p>
+                <p class="name">{{ $t('Sign out') }}</p>
+                <p class="muted">{{ $t('End this session on this device.') }}</p>
               </div>
-              <button type="button" class="btn btn-danger" @click="signOut"><AppIcon name="logout" :size="14" /> Sign out</button>
+              <button type="button" class="btn btn-danger" @click="signOut"><AppIcon name="logout" :size="14" /> {{ $t('Sign out') }}</button>
             </div>
           </section>
         </template>
@@ -181,12 +181,12 @@ const perBuild = computed(() => [
         <!-- Connexions -->
         <template v-else-if="tab === 'connections'">
           <section class="panel">
-            <h3>Connected accounts</h3>
+            <h3>{{ $t('Connected accounts') }}</h3>
             <div class="line">
               <div class="provider">
                 <span class="ico"><AppIcon name="github" :size="20" /></span>
                 <div>
-                  <p class="name">GitHub</p>
+                  <p class="name">{{ $t('GitHub') }}</p>
                   <p class="muted">
                     {{ githubAccount
                       ? `Connected${githubAccount.username ? ` as @${githubAccount.username}` : ''}. Deplay can list your repositories.`
@@ -195,11 +195,11 @@ const perBuild = computed(() => [
                 </div>
               </div>
               <div class="side">
-                <span class="status" :class="{ on: !!githubAccount }">{{ githubAccount ? 'Connected' : 'Not connected' }}</span>
-                <button type="button" class="btn btn-small" @click="openProfile">{{ githubAccount ? 'Manage' : 'Connect' }}</button>
+                <span class="status" :class="{ on: !!githubAccount }">{{ $t(githubAccount ? 'Connected' : 'Not connected') }}</span>
+                <button type="button" class="btn btn-small" @click="openProfile">{{ $t(githubAccount ? 'Manage' : 'Connect') }}</button>
               </div>
             </div>
-            <p class="hint">Deplay only reads the repositories you choose to import. Your GitHub token is never given to the command line or to a shell unless you ask for it.</p>
+            <p class="hint">{{ $t('Deplay only reads the repositories you choose to import. Your GitHub token is never given to the command line or to a shell unless you ask for it.') }}</p>
           </section>
         </template>
 
@@ -207,31 +207,31 @@ const perBuild = computed(() => [
         <template v-else-if="tab === 'limits'">
           <section class="panel">
             <div class="panel-head">
-              <h3>Resources</h3>
-              <NuxtLink to="/usage" class="more">Detailed usage <AppIcon name="arrowRight" :size="13" /></NuxtLink>
+              <h3>{{ $t('Resources') }}</h3>
+              <NuxtLink to="/usage" class="more">{{ $t('Detailed usage') }} <AppIcon name="arrowRight" :size="13" /></NuxtLink>
             </div>
             <div class="meters">
               <component :is="meter.to ? 'NuxtLink' : 'div'" v-for="meter in meters" :key="meter.label" :to="meter.to" class="meter" :class="{ warn: (meter.percent ?? 0) >= 80 && (meter.percent ?? 0) < 100, full: (meter.percent ?? 0) >= 100 }">
                 <span class="m-top">
                   <span class="ico"><AppIcon :name="meter.icon" :size="16" /></span>
-                  <span class="m-label">{{ meter.label }}</span>
+                  <span class="m-label">{{ $t(meter.label) }}</span>
                   <b class="m-value">{{ meter.value }}</b>
                 </span>
                 <span v-if="meter.percent !== null" class="bar" role="progressbar" :aria-valuenow="meter.percent" aria-valuemin="0" aria-valuemax="100" :aria-label="meter.label"><i :style="{ width: `${meter.percent}%` }" /></span>
-                <span class="m-hint">{{ meter.hint }}</span>
+                <span class="m-hint">{{ $t(meter.hint) }}</span>
               </component>
             </div>
           </section>
 
           <section class="panel">
-            <h3>Per build and service</h3>
+            <h3>{{ $t('Per build and service') }}</h3>
             <dl class="facts">
               <div v-for="item in perBuild" :key="item.label">
-                <dt>{{ item.label }}</dt>
+                <dt>{{ $t(item.label) }}</dt>
                 <dd>{{ item.value }}</dd>
               </div>
             </dl>
-            <p class="hint">These limits apply to your account. Ask the platform owner if you need more.</p>
+            <p class="hint">{{ $t('These limits apply to your account. Ask the platform owner if you need more.') }}</p>
           </section>
         </template>
 
@@ -315,12 +315,12 @@ h3 {
 
 .tab:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint-2);
 }
 
 .tab.is-active {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--tint-3);
 }
 
 .tab.is-active svg {
@@ -337,10 +337,10 @@ h3 {
 .panel,
 .hero {
   padding: 20px 22px;
-  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 var(--tint-1);
 }
 
 .panel h3 {
@@ -370,7 +370,7 @@ h3 {
   gap: 18px;
   background:
     radial-gradient(120% 140% at 0% 0%, rgba(59, 130, 246, 0.12), transparent 60%),
-    linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+    linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
 }
 
 .avatar {
@@ -385,7 +385,7 @@ h3 {
   font-size: 22px;
   font-weight: 700;
   object-fit: cover;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.06);
+  box-shadow: 0 0 0 3px var(--tint-2);
 }
 
 .who {
@@ -423,7 +423,7 @@ h3 {
 }
 
 .chip.ok {
-  color: #4ade80;
+  color: var(--ok-text);
   border-color: rgba(74, 222, 128, 0.3);
 }
 
@@ -510,7 +510,7 @@ h3 {
   height: 38px;
   border: 1px solid var(--border);
   border-radius: 11px;
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint-1);
   color: var(--muted);
 }
 
@@ -530,7 +530,7 @@ h3 {
 }
 
 .status.on {
-  color: #4ade80;
+  color: var(--ok-text);
   border-color: rgba(74, 222, 128, 0.3);
   background: rgba(74, 222, 128, 0.08);
 }
@@ -548,13 +548,13 @@ h3 {
   padding: 14px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--tint-1);
   transition: border-color 0.15s, background 0.15s;
 }
 
 a.meter:hover {
   border-color: var(--border-strong);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint-2);
 }
 
 .m-top {
@@ -591,7 +591,7 @@ a.meter:hover {
   display: block;
   height: 5px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--tint-3);
   overflow: hidden;
 }
 
@@ -604,11 +604,11 @@ a.meter:hover {
 }
 
 .meter.warn .bar i {
-  background: #f59e0b;
+  background: var(--warn);
 }
 
 .meter.full .bar i {
-  background: #ef4444;
+  background: var(--danger-solid);
 }
 
 @media (max-width: 900px) {
@@ -628,7 +628,7 @@ a.meter:hover {
     padding: 8px 16px;
     overflow-x: auto;
     scrollbar-width: none;
-    background: rgba(8, 8, 10, 0.88);
+    background: var(--bg-glass);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }

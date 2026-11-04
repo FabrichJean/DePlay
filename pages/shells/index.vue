@@ -30,7 +30,7 @@ const stats = computed<ListStat[]>(() => {
 <template>
   <div v-if="isSignedIn" class="page">
     <ListHead
-      title="Shells"
+      :title="$t('Shells')"
       subtitle="A terminal on a permanent workspace, with no deployment of its own. Deploy a folder of it as a web service from the shell."
       new-to="/new/shell"
       new-label="New shell"

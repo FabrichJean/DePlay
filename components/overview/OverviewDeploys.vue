@@ -18,23 +18,23 @@ const shown = computed(() => (hover.value === null ? null : props.days[hover.val
   <section class="card ov-panel">
     <header class="head">
       <div>
-        <p class="label">Deployments · 14 days</p>
+        <p class="label">{{ $t('Deployments · 14 days') }}</p>
         <p class="big">
-          <template v-if="deployments.successPercent !== null">{{ deployments.successPercent }}% <span>succeeded</span></template>
+          <template v-if="deployments.successPercent !== null">{{ deployments.successPercent }}% <span>{{ $t('succeeded') }}</span></template>
           <template v-else>—</template>
         </p>
       </div>
-      <NuxtLink to="/deployments" class="link">All deployments</NuxtLink>
+      <NuxtLink to="/deployments" class="link">{{ $t('All deployments') }}</NuxtLink>
     </header>
 
     <div class="readout" aria-live="polite">
       <template v-if="shown">
-        <strong>{{ dayLabel(shown.day) }}</strong> <span class="muted">UTC</span> · {{ shown.deployed }} deployed · {{ shown.failed }} failed
+        <strong>{{ dayLabel(shown.day) }}</strong> <span class="muted">{{ $t('UTC') }}</span> {{ $t('· {0} deployed · {1} failed', [shown.deployed, shown.failed]) }}
       </template>
       <span v-else class="muted">{{ total ? `${deployments.deployed} deployed, ${deployments.failed} failed.` : 'No deployment in the last 14 days.' }}</span>
     </div>
 
-    <div class="bars" role="img" aria-label="Deployments per day over the last 14 days" @pointerleave="hover = null">
+    <div class="bars" role="img" :aria-label="$t('Deployments per day over the last 14 days')" @pointerleave="hover = null">
       <div v-for="(day, index) in days" :key="day.day" class="col" :class="{ on: hover === index }" @pointerenter="hover = index" @pointerdown="hover = index">
         <div class="stack">
           <span v-if="day.failed" class="seg bad" :style="{ height: `${(day.failed / max) * 100}%` }" />
@@ -46,8 +46,8 @@ const shown = computed(() => (hover.value === null ? null : props.days[hover.val
     </div>
 
     <ul class="legend">
-      <li><span class="sw ok" /> Deployed</li>
-      <li><span class="sw bad" /> Failed</li>
+      <li><span class="sw ok" /> {{ $t('Deployed') }}</li>
+      <li><span class="sw bad" /> {{ $t('Failed') }}</li>
     </ul>
   </section>
 </template>

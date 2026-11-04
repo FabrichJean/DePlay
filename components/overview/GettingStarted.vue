@@ -50,15 +50,15 @@ watch(finished, (value) => emit('done', value), { immediate: true })
 
 <template>
   <section v-if="!finished" class="gs">
-    <p class="label"><AppIcon name="rocket" :size="13" /> Getting started</p>
+    <p class="label"><AppIcon name="rocket" :size="13" /> {{ $t('Getting started') }}</p>
     <ul>
       <li v-for="step in steps" :key="step.key" :class="{ done: step.done }">
         <span class="mark"><AppIcon v-if="step.done" name="check" :size="13" /></span>
         <div class="txt">
-          <strong>{{ step.title }}<em v-if="step.optional"> · optional</em></strong>
-          <span>{{ step.text }}</span>
+          <strong>{{ $t(step.title) }}<em v-if="step.optional"> {{ $t('· optional') }}</em></strong>
+          <span>{{ $t(step.text) }}</span>
         </div>
-        <NuxtLink v-if="!step.done" :to="step.to" class="btn go">{{ step.action }}</NuxtLink>
+        <NuxtLink v-if="!step.done" :to="step.to" class="btn go">{{ $t(step.action) }}</NuxtLink>
       </li>
     </ul>
   </section>
@@ -69,7 +69,7 @@ watch(finished, (value) => emit('done', value), { immediate: true })
   padding: 22px 24px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, #0d0d10, var(--card));
+  background: linear-gradient(180deg, var(--card-top), var(--card));
 }
 
 .label {

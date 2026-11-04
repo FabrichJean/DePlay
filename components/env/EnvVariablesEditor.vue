@@ -55,37 +55,37 @@ function applyPaste() {
           v-model="variable.key"
           class="key"
           type="text"
-          placeholder="NAME"
+          :placeholder="$t('NAME')"
           autocomplete="off"
           spellcheck="false"
-          aria-label="Variable name"
+          :aria-label="$t('Variable name')"
         />
         <div class="value">
           <input
             v-model="variable.value"
             :type="revealed[index] ? 'text' : 'password'"
-            placeholder="value"
+            :placeholder="$t('value')"
             autocomplete="off"
             spellcheck="false"
-            aria-label="Variable value"
+            :aria-label="$t('Variable value')"
           />
           <button type="button" class="icon" :aria-label="revealed[index] ? 'Hide value' : 'Show value'" @click="revealed[index] = !revealed[index]">
-            {{ revealed[index] ? 'Hide' : 'Show' }}
+            {{ $t(revealed[index] ? 'Hide' : 'Show') }}
           </button>
         </div>
-        <button type="button" class="icon danger" aria-label="Remove variable" @click="remove(index)">
+        <button type="button" class="icon danger" :aria-label="$t('Remove variable')" @click="remove(index)">
           <AppIcon name="trash" :size="14" />
         </button>
       </li>
     </ul>
-    <p v-else class="muted">No variables yet.</p>
+    <p v-else class="muted">{{ $t('No variables yet.') }}</p>
 
     <div class="import">
       <button type="button" class="btn" @click="fileInput?.click()">
         <AppIcon name="file" :size="14" />
-        Import .env file
+        {{ $t('Import .env file') }}
       </button>
-      <button type="button" class="btn" @click="pasting = !pasting">Paste .env content</button>
+      <button type="button" class="btn" @click="pasting = !pasting">{{ $t('Paste .env content') }}</button>
       <input ref="fileInput" type="file" hidden @change="onFile" />
     </div>
 
@@ -96,9 +96,9 @@ function applyPaste() {
         placeholder="API_URL=https://api.example.com&#10;VITE_FLAG=1"
         spellcheck="false"
         autocomplete="off"
-        aria-label="Content of a .env file"
+        :aria-label="$t('Content of a .env file')"
       />
-      <button type="button" class="btn btn-primary" :disabled="!pasted.trim()" @click="applyPaste">Import</button>
+      <button type="button" class="btn btn-primary" :disabled="!pasted.trim()" @click="applyPaste">{{ $t('Import') }}</button>
     </div>
     <p v-if="importMessage" class="muted">{{ importMessage }}</p>
 
@@ -109,7 +109,7 @@ function applyPaste() {
       @click="add"
     >
       <AppIcon name="plus" :size="14" />
-      Add variable
+      {{ $t('Add variable') }}
     </button>
 
     <p v-if="error" class="error">{{ error }}</p>
@@ -184,7 +184,7 @@ input {
 }
 
 .icon.danger:hover {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .import {
@@ -235,7 +235,7 @@ input {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
   background: rgba(248, 113, 113, 0.1);
-  color: #f87171;
+  color: var(--danger);
   font-size: 13px;
 }
 

@@ -17,20 +17,20 @@ defineProps<{
     <div class="top">
       <NuxtLink to="/websites" class="back-link">
         <AppIcon name="arrowLeft" :size="14" />
-        Projects
+        {{ $t('Projects') }}
       </NuxtLink>
 
       <div class="actions">
         <a v-if="deployment.url" class="btn" :href="absoluteUrl(deployment.url)" target="_blank" rel="noopener">
-          Visit
+          {{ $t('Visit') }}
           <AppIcon name="externalLink" :size="13" />
         </a>
         <NuxtLink v-if="project" :to="`/shell/${project.id}`" class="btn">
           <AppIcon name="terminal" :size="13" />
-          Shell
+          {{ $t('Shell') }}
         </NuxtLink>
         <ProjectMenu v-if="project" :project="project" :show-manage="false" />
-        <button v-else class="icon-btn" type="button" aria-label="More actions">
+        <button v-else class="icon-btn" type="button" :aria-label="$t('More actions')">
           <AppIcon name="more" :size="16" />
         </button>
       </div>
@@ -40,14 +40,14 @@ defineProps<{
       <h1>{{ deployment.name }}</h1>
       <span class="state" :class="`is-${deployment.status}`">
         <span class="sdot" />
-        {{ deployment.status === 'deployed' ? 'Deployed' : deployment.status === 'building' ? 'Building' : 'Failed' }}
+        {{ $t(deployment.status === 'deployed' ? 'Deployed' : deployment.status === 'building' ? 'Building' : 'Failed') }}
       </span>
       <time class="when">{{ deployment.deployedAt }}</time>
     </div>
 
     <p class="meta mono">{{ deployment.type }} · {{ deployment.runtime }} · {{ deployment.environment }}</p>
 
-    <p v-if="deployment.description" class="description">{{ deployment.description }}</p>
+    <p v-if="deployment.description" class="description">{{ $t(deployment.description) }}</p>
 
     <div class="chips">
       <a v-if="deployment.url" class="chip" :href="absoluteUrl(deployment.url)" target="_blank" rel="noopener">

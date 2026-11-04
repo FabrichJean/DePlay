@@ -15,7 +15,7 @@ const meta = computed(() => ({ label: props.label ?? STATUS_META[props.status].l
 <template>
   <span class="badge" :style="{ '--c': meta.color }">
     <span class="badge-dot" />
-    {{ meta.label }}
+    {{ $t(meta.label) }}
   </span>
 </template>
 

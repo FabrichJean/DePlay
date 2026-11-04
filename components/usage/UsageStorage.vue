@@ -22,8 +22,8 @@ const level = computed(() => (props.storage.percent >= 90 ? 'bad' : props.storag
   <section class="card ov-panel">
     <header class="head">
       <div>
-        <p class="label">Storage</p>
-        <p class="big">{{ formatSize(storage.usedBytes) }} <span>of {{ formatSize(storage.quotaBytes) }}</span></p>
+        <p class="label">{{ $t('Storage') }}</p>
+        <p class="big">{{ formatSize(storage.usedBytes) }} <span>{{ $t('of {0}', [formatSize(storage.quotaBytes)]) }}</span></p>
       </div>
       <p class="pct mono" :class="level">{{ storage.percent }}%</p>
     </header>
@@ -33,8 +33,8 @@ const level = computed(() => (props.storage.percent >= 90 ? 'bad' : props.storag
     </div>
 
     <ul class="legend">
-      <li v-for="segment in segments" :key="segment.type"><span class="sw" :style="{ background: segment.color }" /> {{ segment.label }} <span class="mono">{{ formatSize(segment.bytes) }}</span></li>
-      <li class="free"><span class="sw" /> Free <span class="mono">{{ formatSize(left) }}</span></li>
+      <li v-for="segment in segments" :key="segment.type"><span class="sw" :style="{ background: segment.color }" /> {{ $t(segment.label) }} <span class="mono">{{ formatSize(segment.bytes) }}</span></li>
+      <li class="free"><span class="sw" /> {{ $t('Free') }} <span class="mono">{{ formatSize(left) }}</span></li>
     </ul>
 
     <ol v-if="top.length" class="top">
@@ -44,8 +44,8 @@ const level = computed(() => (props.storage.percent >= 90 ? 'bad' : props.storag
         <span class="mono muted">{{ formatSize(project.storageBytes) }}</span>
       </li>
     </ol>
-    <p v-else class="empty">Nothing stored yet.</p>
-    <p class="hint">Counted: uploaded sources, the last published version of each project and the files in your buckets.</p>
+    <p v-else class="empty">{{ $t('Nothing stored yet.') }}</p>
+    <p class="hint">{{ $t('Counted: uploaded sources, the last published version of each project and the files in your buckets.') }}</p>
   </section>
 </template>
 

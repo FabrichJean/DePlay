@@ -17,7 +17,7 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
     <header class="head">
       <h2 class="title">
         <AppIcon name="activity" :size="16" />
-        Workspace Usage
+        {{ $t('Workspace Usage') }}
       </h2>
       <span class="period">{{ usage.period }}</span>
     </header>
@@ -37,7 +37,7 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
       </svg>
       <div class="gauge-label">
         <span class="gauge-value">{{ usage.usedPercent }}%</span>
-        <span class="gauge-caption">Used</span>
+        <span class="gauge-caption">{{ $t('Used') }}</span>
       </div>
     </div>
 
@@ -48,7 +48,7 @@ const dashOffset = computed(() => CIRCUMFERENCE * (1 - props.usage.usedPercent /
         </span>
         <div class="item-body">
           <div class="item-row">
-            <span class="label">{{ item.label }}</span>
+            <span class="label">{{ $t(item.label) }}</span>
             <span class="value">{{ item.value }}</span>
           </div>
           <div v-if="item.percent !== null" class="bar" role="progressbar" :aria-valuenow="item.percent" aria-valuemin="0" aria-valuemax="100">

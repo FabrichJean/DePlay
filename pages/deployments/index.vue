@@ -30,11 +30,11 @@ const visible = computed(() =>
 <template>
   <div class="page">
     <header class="head">
-      <h1>Deployments</h1>
-      <p class="subtitle">Every deployment across your projects, most recent first.</p>
+      <h1>{{ $t('Deployments') }}</h1>
+      <p class="subtitle">{{ $t('Every deployment across your projects, most recent first.') }}</p>
     </header>
 
-    <div class="filters" role="group" aria-label="Filter by status">
+    <div class="filters" role="group" :aria-label="$t('Filter by status')">
       <button
         v-for="item in FILTERS"
         :key="item.key"
@@ -44,7 +44,7 @@ const visible = computed(() =>
         :aria-pressed="filter === item.key"
         @click="filter = item.key"
       >
-        {{ item.label }}
+        {{ $t(item.label) }}
         <span class="count">{{ counts[item.key] }}</span>
       </button>
     </div>
@@ -61,17 +61,17 @@ const visible = computed(() =>
           <p class="meta">
             <span class="mono">{{ item.branch || '—' }}</span>
             <span class="sep">·</span>
-            <span>{{ item.url ? item.url.replace(/^https?:\/\//, '') : 'Not published yet' }}</span>
+            <span>{{ $t(item.url ? item.url.replace(/^https?:\/\//, '') : 'Not published yet') }}</span>
           </p>
         </div>
 
         <StatusBadge
           v-if="item.status === 'deployed'"
-          label="Deployed"
+          :label="$t('Deployed')"
           icon="check"
         />
-        <StatusBadge v-else-if="item.status === 'building'" label="Building" tone="info" pulse />
-        <StatusBadge v-else label="Failed" tone="danger" />
+        <StatusBadge v-else-if="item.status === 'building'" :label="$t('Building')" tone="info" pulse />
+        <StatusBadge v-else :label="$t('Failed')" tone="danger" />
 
         <div class="when">
           <span>{{ item.createdLabel }}</span>
@@ -80,7 +80,7 @@ const visible = computed(() =>
       </NuxtLink>
 
       <p v-if="!visible.length" class="empty">
-        {{ deployments.length ? 'No deployment with this status.' : 'No deployment yet. Create a project to get started.' }}
+        {{ $t(deployments.length ? 'No deployment with this status.' : 'No deployment yet. Create a project to get started.') }}
       </p>
     </section>
   </div>
