@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
+    <!-- Les mises à jour sont écrites dans getExternalFilesDir(DIRECTORY_DOWNLOADS), soit « Download » (sans s) :
+         tout le dossier de fichiers de l'application est déclaré pour ne pas dépendre de ce nom -->
     <external-files-path
         name="downloads"
-        path="Downloads/" />
+        path="." />
 </paths>
