@@ -29,6 +29,7 @@ import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import site.fabrich.ondeplay.ui.Text
+import site.fabrich.ondeplay.ui.components.pressable
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -116,7 +117,16 @@ fun HomeScreen(vm: AppViewModel, onOpenProject: (String) -> Unit, onSeeProjects:
                                 )
                             }
                         }
-                    } else null,
+                    } else {
+                        // Secours : si l'installation intégrée échoue, le navigateur télécharge l'APK et on l'installe depuis ses téléchargements
+                        @Composable {
+                            Text(
+                                text = "Problem installing? Download manually",
+                                style = T.smallMedium, color = C.primary,
+                                modifier = Modifier.pressable { openManualDownload(context) }.padding(vertical = 4.dp),
+                            )
+                        }
+                    },
                 )
             }
         }
@@ -414,5 +424,14 @@ private fun HomeSkeleton() {
             Skeleton(Modifier.weight(1f).height(118.dp), RoundedCornerShape(16.dp))
         }
         Skeleton(Modifier.fillMaxWidth().height(250.dp), RoundedCornerShape(16.dp))
+    }
+}
+
+
+/** Télécharge l'APK dans le navigateur (en-tête « attachment ») : repli quand l'installation intégrée échoue */
+private fun openManualDownload(context: android.content.Context) {
+    runCatching {
+        val link = android.net.Uri.parse(site.fabrich.ondeplay.BuildConfig.BASE_URL.trimEnd('/') + "/api/app/latest")
+        context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, link).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
