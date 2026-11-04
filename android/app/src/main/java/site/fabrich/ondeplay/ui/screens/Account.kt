@@ -31,7 +31,7 @@ import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import site.fabrich.ondeplay.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -175,6 +175,9 @@ fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null, onOpen: (
             }
         }
 
+        item(key = "prefs-h") { SectionHeader("Preferences") }
+        item(key = "prefs") { site.fabrich.ondeplay.ui.components.DisplayPrefsPanel() }
+
         item(key = "links-h") { SectionHeader("Deplay on the web") }
         item(key = "links") {
             Panel(Modifier.fillMaxWidth()) {
@@ -249,7 +252,7 @@ private fun LinkRow(icon: ImageVector, title: String, subtitle: String, onClick:
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = T.bodyMedium, color = C.text)
-            Text(subtitle, style = T.small, color = C.muted, maxLines = 1)
+            Text(subtitle, style = T.small, color = C.muted, maxLines = 2)
         }
         Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp), tint = C.subtle)
     }
