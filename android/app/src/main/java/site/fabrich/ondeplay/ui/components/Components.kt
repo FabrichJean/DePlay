@@ -41,7 +41,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import site.fabrich.ondeplay.ui.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.WifiOff
@@ -225,7 +225,7 @@ fun Skeleton(modifier: Modifier = Modifier, shape: RoundedCornerShape = RoundedC
     Box(
         modifier.clip(shape).background(
             Brush.horizontalGradient(
-                listOf(C.surfaceHi, Color(0xFF1A1A1F), C.surfaceHi),
+                listOf(C.surfaceHi, C.border, C.surfaceHi),
                 startX = x * 600f, endX = x * 600f + 500f,
             ),
         ),
@@ -267,7 +267,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit, count: Int? = null) {
     val bg by animateColorAsState(if (selected) C.primary.copy(alpha = 0.14f) else C.surface, tween(160), label = "chipbg")
     val line by animateColorAsState(if (selected) C.primary.copy(alpha = 0.5f) else C.border, tween(160), label = "chipline")
-    val fg by animateColorAsState(if (selected) Color(0xFF8DB8FF) else C.muted, tween(160), label = "chipfg")
+    val fg by animateColorAsState(if (selected) C.primaryText else C.muted, tween(160), label = "chipfg")
     Row(
         Modifier.clip(Shapes.pill).background(bg, Shapes.pill).border(1.dp, line, Shapes.pill)
             .pressable(haptic = true, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp),
@@ -395,7 +395,7 @@ fun ToastHost(toasts: kotlinx.coroutines.flow.Flow<Toast>, modifier: Modifier = 
             if (toast != null) {
                 val color = when (toast.kind) { ToastKind.Success -> C.ok; ToastKind.Error -> C.danger; ToastKind.Info -> C.primary }
                 Row(
-                    Modifier.fillMaxWidth().clip(Shapes.tile).background(Color(0xFF141418), Shapes.tile).border(1.dp, color.copy(alpha = 0.4f), Shapes.tile).padding(14.dp),
+                    Modifier.fillMaxWidth().clip(Shapes.tile).background(C.surfaceHi, Shapes.tile).border(1.dp, color.copy(alpha = 0.4f), Shapes.tile).padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(Modifier.size(8.dp).background(color, CircleShape))
