@@ -36,7 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import site.fabrich.ondeplay.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -131,6 +132,7 @@ fun OnboardingScreen(vm: AppViewModel) {
                 Brush.radialGradient(listOf(C.primary.copy(alpha = 0.22f), C.cyan.copy(alpha = 0.08f), Color.Transparent), center = Offset(540f, 330f), radius = 760f),
             ),
         )
+        site.fabrich.ondeplay.ui.components.QuickPrefs(Modifier.align(Alignment.TopEnd).zIndex(1f).statusBarsPadding().padding(top = 8.dp, end = 16.dp))
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

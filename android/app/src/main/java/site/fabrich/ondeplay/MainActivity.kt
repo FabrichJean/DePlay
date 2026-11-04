@@ -39,11 +39,17 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
-        )
-        setContent { DeplayTheme { Root(vm) } }
+        setContent {
+            DeplayTheme {
+                // Icônes des barres système : claires sur fond sombre, sombres sur fond clair
+                val light = C.light
+                androidx.compose.runtime.SideEffect {
+                    val style = if (light) SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT) else SystemBarStyle.dark(Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                }
+                Root(vm)
+            }
+        }
     }
 }
 

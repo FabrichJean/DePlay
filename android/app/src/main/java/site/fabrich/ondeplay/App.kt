@@ -25,6 +25,7 @@ class App : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        site.fabrich.ondeplay.ui.Prefs.load(this)
         store = TokenStore(this)
         token = store.read()
         api = Api(BuildConfig.BASE_URL) { token }
