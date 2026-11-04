@@ -135,9 +135,9 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
                 withContext(Dispatchers.IO) { downloadWithResume(file) }
                 _updateProgress.value = UpdateDownloadProgress(100, file.length(), file.length(), "Installing update...")
                 val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                val intent = Intent(Intent.ACTION_INSTALL_PACKAGE).apply {
-                    data = uri
-                    type = "application/vnd.android.package-archive"
+                // setDataAndType : définir `type` après `data` efface l'adresse du fichier (Intent.setType), et Android ne trouvait plus d'installateur
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, "application/vnd.android.package-archive")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
