@@ -149,6 +149,12 @@ class AppViewModel(private val app: Application) : AndroidViewModel(app) {
             } catch (e: java.io.IOException) {
                 _updateProgress.value = null
                 graph.toasts.tryEmit(Toast("Update download interrupted. Check your connection and try again.", ToastKind.Error))
+            } catch (e: android.content.ActivityNotFoundException) {
+                _updateProgress.value = null
+                graph.toasts.tryEmit(Toast("Android could not open the installer. Open the downloaded file from your Files app.", ToastKind.Error))
+            } catch (e: IllegalArgumentException) {
+                _updateProgress.value = null
+                graph.toasts.tryEmit(Toast("The update was downloaded but could not be handed to the installer.", ToastKind.Error))
             } catch (e: Exception) {
                 _updateProgress.value = null
                 graph.toasts.tryEmit(Toast("Update download failed.", ToastKind.Error))

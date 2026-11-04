@@ -13,8 +13,8 @@ if (keystoreFile.exists()) keystoreFile.withInputStream { keystoreProps.load(it)
 
 def envVersionName = System.getenv('DEPLAY_VERSION_NAME')
 def envVersionCode = System.getenv('DEPLAY_VERSION_CODE')
-def resolvedVersionName = envVersionName ?: '1.0.11'
-def resolvedVersionCode = envVersionCode ? Integer.parseInt(envVersionCode) : 11
+def resolvedVersionName = envVersionName ?: '1.0.12'
+def resolvedVersionCode = envVersionCode ? Integer.parseInt(envVersionCode) : 12
 
 android {
     namespace 'site.fabrich.ondeplay'
