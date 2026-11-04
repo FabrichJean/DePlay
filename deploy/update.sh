@@ -53,6 +53,20 @@ echo "version : $(git log -1 --oneline)"
 # sinon c'est le vrai Docker (socket refusé à deplay) qui est lancé et tous les builds échouent
 [ "$(readlink "$APP/bin" 2>/dev/null)" = "$APP/deploy/bin" ] || { rm -rf "$APP/bin"; ln -s "$APP/deploy/bin" "$APP/bin"; }
 
+# Podman rootless doit utiliser runc : crun (installé avec podman par apt) ne peut pas écrire dans le cgroup délégué
+# depuis un service système (« crun: writing file …/cgroup.procs: Permission denied »), ce qui casse tous les shells
+# et les builds. Réglage idempotent, sans toucher aux autres options du fichier.
+PODMAN_CONF=/home/deplay/.config/containers/containers.conf
+if [ -f "$PODMAN_CONF" ] && ! grep -qE '^runtime *= *"runc"' "$PODMAN_CONF"; then
+  if grep -q '^\[engine\]' "$PODMAN_CONF"; then
+    echo "ATTENTION : $PODMAN_CONF a déjà une section [engine] sans runtime = \"runc\" ; à régler à la main"
+  else
+  printf '\n[engine]\nruntime = "runc"\n' >> "$PODMAN_CONF"
+  chown deplay:deplay "$PODMAN_CONF"
+  echo "podman : runtime épinglé sur runc"
+  fi
+fi
+
 after_android_change=false
 needs_full_app_build=true
 
