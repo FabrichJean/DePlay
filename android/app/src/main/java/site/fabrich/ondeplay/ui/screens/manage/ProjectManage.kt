@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
@@ -106,7 +107,7 @@ private fun UptimeCard(id: String) {
                     Text(data.long("avgLatencyMs").takeIf { it > 0 }?.let { "$it ms" } ?: "—", style = T.monoMedium.copy(fontSize = 18.sp), color = C.text)
                 }
             }
-            UptimeStrip(bars, Modifier.fillMaxWidth())
+            UptimeStrip(bars, Modifier.fillMaxWidth().height(30.dp))
             if (data.str("state") == "down") Text("Down since ${data.str("downSince").take(16).replace('T', ' ')} · ${data.str("lastError")}", style = T.small, color = C.danger)
         }
     }
