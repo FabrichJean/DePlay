@@ -49,6 +49,10 @@ git fetch --quiet origin main
 git merge --ff-only origin/main
 echo "version : $(git log -1 --oneline)"
 
+# Le worker appelle « docker » via PATH=/opt/deplay/bin : ce dossier doit pointer vers le shim podman du dépôt,
+# sinon c'est le vrai Docker (socket refusé à deplay) qui est lancé et tous les builds échouent
+[ "$(readlink "$APP/bin" 2>/dev/null)" = "$APP/deploy/bin" ] || { rm -rf "$APP/bin"; ln -s "$APP/deploy/bin" "$APP/bin"; }
+
 after_android_change=false
 needs_full_app_build=true
 
