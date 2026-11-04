@@ -24,7 +24,9 @@ RestartSec=5
 # Peut rester à false : le worker n'appelle plus sudo (sites écrits dans DEPLOY_SITES_DIR)
 NoNewPrivileges=false
 ProtectHome=false
-PrivateTmp=true
+# PrivateTmp doit rester à false : le processus pause de Podman rootless survit au worker et garde le /tmp privé
+# de l'ancienne instance (supprimé au redémarrage) ; tous les conteneurs suivants échouent alors sur « tmpfs /tmp »
+PrivateTmp=false
 ReadWritePaths=/opt/deplay/prisma /opt/deplay/storage /home/deplay
 
 [Install]
