@@ -56,12 +56,28 @@ createServer((req, res) => {
   if (!auth.startsWith('Bearer dpl_demo')) return send(res, 401, { statusCode: 401, statusMessage: 'Invalid or revoked API token' })
   const p = url.pathname
   console.log(req.method, p)
-  if (p === '/api/cli/whoami') return send(res, 200, { userId: 'u1', token: 'Pixel 8', shell: true, projects: 5, storage: { used: 412_000_000, quota: 1_073_741_824 } })
+  if (p === '/api/cli/whoami') return send(res, 200, { userId: 'u1', admin: true, adminEligible: false, token: 'Pixel 8', shell: true, projects: 5, storage: { used: 412_000_000, quota: 1_073_741_824 } })
   if (p === '/api/platform') return send(res, 200, { announcement: { level: 'info', text: 'Scheduled maintenance on Sunday 02:00 UTC. Builds may pause for a few minutes.' }, paused: { builds: false, shells: false, uploads: false, message: '' }, suspended: null })
   if (p === '/api/overview') return send(res, 200, overview)
   if (p === '/api/projects') return send(res, 200, { projects, usage: { usedPercent: 38, period: 'Oct', items: [
     { label: 'Web services', value: '1 / 3', percent: 33 }, { label: 'Buckets', value: '1 / 2', percent: 50 }, { label: 'Custom domains', value: '2 / 5', percent: 40 } ] } })
   if (p === '/api/deployments') return send(res, 200, { deployments })
+  if (p === '/api/admin/overview') return send(res, 200, {
+    users: { total: 128, newThisWeek: 9, suspended: 1 }, projects: { total: 342, live: 301, building: 3, attention: 4, suspended: 2 },
+    deployments: { total: 2210, queued: 0, building: 3, deployed24h: 87, failed24h: 2 },
+    storage: { bytes: 41_300_000_000, files: 1_240_000, disk: { percent: 46 } },
+    runtime: { worker: { alive: true, activeBuilds: 3, maxBuilds: 4 }, shell: { alive: true, sessions: 5, maxSessions: 20 } },
+    alerts: [{ level: 'warning', text: '2 custom domains need attention (error or certificate expiring).' }],
+    recentAudit: [
+      { action: 'project.suspend', target: 'promo-landing', targetType: 'project', at: ago(12) },
+      { action: 'user.unsuspend', target: 'alice@example.com', targetType: 'user', at: ago(95) },
+      { action: 'app.release.publish', target: '1.0.8', targetType: 'app-release', at: ago(180) } ] })
+  if (p === '/api/admin/users') return send(res, 200, { page: 1, pageSize: 25, total: 128, items: [
+    { id: 'u2', user: { name: 'Alice Martin', email: 'alice@example.com', banned: false }, projects: 6, storageBytes: 210_000_000, tokens: 2, suspended: false, admin: false },
+    { id: 'u3', user: { name: 'Karim Benali', email: 'karim@example.com', banned: false }, projects: 3, storageBytes: 88_000_000, tokens: 1, suspended: false, admin: false },
+    { id: 'u4', user: { name: 'Léa Dubois', email: 'lea@example.com', banned: false }, projects: 11, storageBytes: 640_000_000, tokens: 4, suspended: true, admin: false },
+    { id: 'u1', user: { name: 'You', email: 'you@example.com', banned: false }, projects: 5, storageBytes: 412_000_000, tokens: 3, suspended: false, admin: true } ] })
+  if (p.endsWith('/uptime')) return send(res, 200, { monitored: true, state: 'up', uptimePercent: 99.97, avgLatencyMs: 112, checks: 1440, bars: Array.from({ length: 24 }, (_, i) => ({ checks: 60, failures: i === 9 ? 3 : 0 })) })
   let m
   if ((m = p.match(/^\/api\/projects\/(\w+)$/))) return send(res, 200, projects.find((x) => x.id === m[1]) ?? projects[0])
   if (p.endsWith('/history')) return send(res, 200, { kept: 5, deployments: [

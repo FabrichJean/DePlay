@@ -169,7 +169,7 @@ fun AccountScreen(vm: AppViewModel, onOpenAdmin: (() -> Unit)? = null, onOpen: (
                             Text("Admin center", style = T.bodyMedium, color = C.text)
                             Text("Users, projects, domains, security and platform settings", style = T.small, color = C.muted)
                         }
-                        Icon(Icons.Rounded.OpenInNew, null, Modifier.size(18.dp), tint = C.subtle)
+                        Icon(Icons.Rounded.ChevronRight, null, Modifier.size(18.dp), tint = C.subtle)
                     }
                 }
             }
