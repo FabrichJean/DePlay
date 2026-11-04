@@ -14,3 +14,6 @@ storage/
 prisma/*.bak*
 worker/capture/node_modules/
 worker/capture/package-lock.json
+
+# fichiers créés par macOS (Finder)
+.DS_Store
