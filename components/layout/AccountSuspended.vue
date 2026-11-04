@@ -9,10 +9,10 @@ async function signOut() {
 <template>
   <section class="suspended card" role="alert">
     <AppIcon name="lock" :size="22" />
-    <h1>This account is suspended</h1>
+    <h1>{{ $t('This account is suspended') }}</h1>
     <p v-if="reason" class="reason">{{ reason }}</p>
-    <p class="muted">Your projects are offline and the API is closed for this account. Contact the platform administrator if you think this is a mistake.</p>
-    <button type="button" class="btn" @click="signOut">Sign out</button>
+    <p class="muted">{{ $t('Your projects are offline and the API is closed for this account. Contact the platform administrator if you think this is a mistake.') }}</p>
+    <button type="button" class="btn" @click="signOut">{{ $t('Sign out') }}</button>
   </section>
 </template>
 

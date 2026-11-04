@@ -16,7 +16,7 @@ const display = (value: KeyValueRow['value']) => (value === null || value === un
 <template>
   <dl class="kv">
     <div v-for="row in props.rows" :key="row.label" class="kv-row">
-      <dt>{{ row.label }}</dt>
+      <dt>{{ $t(row.label) }}</dt>
       <dd :class="{ mono: row.mono }">{{ display(row.value) }}</dd>
     </div>
   </dl>

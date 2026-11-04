@@ -41,12 +41,12 @@ const emit = defineEmits<{
             :aria-current="index === current ? 'step' : undefined"
             @click="emit('go', index)"
           >
-            {{ step.label }}
+            {{ $t(step.label) }}
           </button>
 
           <template v-if="index < current">
-            <span v-if="step.summary" class="summary">{{ step.summary }}</span>
-            <button type="button" class="edit" @click="emit('go', index)">Edit</button>
+            <span v-if="step.summary" class="summary">{{ $t(step.summary) }}</span>
+            <button type="button" class="edit" @click="emit('go', index)">{{ $t('Edit') }}</button>
           </template>
         </div>
 

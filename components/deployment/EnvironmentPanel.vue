@@ -60,13 +60,13 @@ async function save(redeploy: boolean) {
   <div class="env-panel">
     <template v-if="projectId">
       <p class="hint">
-        Changes apply to the next deployment. Values are written into the built files.
+        {{ $t('Changes apply to the next deployment. Values are written into the built files.') }}
       </p>
       <EnvVariablesEditor v-model="draft" :error="error" />
       <div class="actions">
-        <button type="button" class="btn" :disabled="!dirty || saving" @click="save(false)">Save</button>
+        <button type="button" class="btn" :disabled="!dirty || saving" @click="save(false)">{{ $t('Save') }}</button>
         <button type="button" class="btn btn-primary" :disabled="saving" @click="save(true)">
-          {{ saving ? 'Saving…' : 'Save and redeploy' }}
+          {{ $t(saving ? 'Saving…' : 'Save and redeploy') }}
         </button>
       </div>
     </template>

@@ -173,26 +173,26 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
   <Teleport to="body">
     <Transition name="palette">
       <div v-if="isOpen" class="overlay" @mousedown.self="close">
-        <div class="panel" role="dialog" aria-modal="true" aria-label="Command palette">
+        <div class="panel" role="dialog" aria-modal="true" :aria-label="$t('Command palette')">
           <div class="search">
             <AppIcon name="search" :size="16" />
             <input
               ref="input"
               v-model="query"
               type="text"
-              placeholder="Type a command or search a project…"
+              :placeholder="$t('Type a command or search a project…')"
               autocomplete="off"
               spellcheck="false"
-              aria-label="Search"
+              :aria-label="$t('Search')"
             >
-            <kbd>esc</kbd>
+            <kbd>{{ $t('esc') }}</kbd>
           </div>
 
           <div ref="list" class="results" role="listbox">
-            <p v-if="!results.length" class="none">No result for “{{ query }}”.</p>
+            <p v-if="!results.length" class="none">{{ $t('No result for “{0}”.', [query]) }}</p>
 
             <section v-for="group in grouped" :key="group.title" class="group">
-              <p class="label group-title">{{ group.title }}</p>
+              <p class="label group-title">{{ $t(group.title) }}</p>
               <button
                 v-for="item in group.items"
                 :key="item.id"
@@ -206,17 +206,17 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 @click="item.run()"
               >
                 <AppIcon :name="item.icon" :size="15" />
-                <span class="item-label">{{ item.label }}</span>
-                <span v-if="item.hint" class="item-hint">{{ item.hint }}</span>
+                <span class="item-label">{{ $t(item.label) }}</span>
+                <span v-if="item.hint" class="item-hint">{{ $t(item.hint) }}</span>
                 <AppIcon v-if="item.index === active" name="arrowRight" :size="13" class="item-go" />
               </button>
             </section>
           </div>
 
           <footer class="foot">
-            <span><kbd>↑</kbd><kbd>↓</kbd> move</span>
-            <span><kbd>↵</kbd> open</span>
-            <span><kbd>esc</kbd> close</span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> {{ $t('move') }}</span>
+            <span><kbd>↵</kbd> {{ $t('open') }}</span>
+            <span><kbd>{{ $t('esc') }}</kbd> {{ $t('close') }}</span>
           </footer>
         </div>
       </div>

@@ -7,12 +7,12 @@ defineProps<{
 </script>
 
 <template>
-  <ol class="pipeline" aria-label="Deployment progress">
+  <ol class="pipeline" :aria-label="$t('Deployment progress')">
     <li v-for="step in steps" :key="step.key" class="step" :class="`is-${step.status}`">
       <span class="mark">
         <AppIcon v-if="step.status === 'done'" name="check" :size="12" />
       </span>
-      <span class="step-label">{{ step.label }}</span>
+      <span class="step-label">{{ $t(step.label) }}</span>
       <span class="step-duration">{{ step.duration }}</span>
     </li>
   </ol>

@@ -102,7 +102,8 @@ const greeting = computed(() => {
   const hour = new Date().getHours()
   return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
 })
-const today = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
+const { lang: prefLang } = usePrefs()
+const today = computed(() => new Date().toLocaleDateString(prefLang.value === 'fr' ? 'fr-FR' : undefined, { weekday: 'long', month: 'long', day: 'numeric' }))
 const updatedLabel = computed(() => (updatedAt.value ? updatedAt.value.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : ''))
 
 // ───────────── chiffres ─────────────
@@ -210,11 +211,11 @@ const checklistDone = ref(false)
     <header class="head">
       <div>
         <p class="label">{{ today }}</p>
-        <h1>{{ greeting }}<template v-if="firstName">, <span class="name">{{ firstName }}</span></template></h1>
+        <h1>{{ $t(greeting) }}<template v-if="firstName">, <span class="name">{{ firstName }}</span></template></h1>
       </div>
       <div class="head-side">
-        <span class="status" :class="`is-${status.tone}`"><span class="sdot" /> {{ status.label }}</span>
-        <button type="button" class="refresh" :disabled="refreshing" :title="updatedLabel ? `Updated ${updatedLabel}` : 'Refresh'" aria-label="Refresh" @click="load">
+        <span class="status" :class="`is-${status.tone}`"><span class="sdot" /> {{ $t(status.label) }}</span>
+        <button type="button" class="refresh" :disabled="refreshing" :title="updatedLabel ? `Updated ${updatedLabel}` : 'Refresh'" :aria-label="$t('Refresh')" @click="load">
           <AppIcon name="refresh" :size="14" :class="{ spin: refreshing }" />
           <span v-if="updatedLabel" class="mono">{{ updatedLabel }}</span>
         </button>
@@ -223,39 +224,39 @@ const checklistDone = ref(false)
 
     <p v-if="loaded && failedSources.length" class="banner" role="status">
       <AppIcon name="alert" :size="14" />
-      {{ failedSources.length === 4 ? 'The server did not answer.' : `Could not load: ${failedSources.join(', ')}.` }} The numbers below may be incomplete. Retrying every 30 seconds.
+      {{ failedSources.length === 4 ? $t('The server did not answer.') : $t('Could not load: {0}.', [failedSources.join(', ')]) }} {{ $t('The numbers below may be incomplete. Retrying every 30 seconds.') }}
     </p>
 
     <!-- Chiffres clés : chaque bloc mène à sa page -->
-    <section class="strip" aria-label="Summary">
+    <section class="strip" :aria-label="$t('Summary')">
       <NuxtLink to="/websites" class="cell">
-        <span class="label">Websites</span>
+        <span class="label">{{ $t('Websites') }}</span>
         <span class="num">{{ loaded ? liveWebsites : '—' }}<small>/{{ websites.length }}</small></span>
         <span class="note" :class="{ bad: websites.length - liveWebsites > 0 && loaded }">{{ loaded ? `${liveWebsites} online` : '' }}{{ loaded && downIds.size ? ` · ${downIds.size} down` : '' }}</span>
       </NuxtLink>
       <NuxtLink to="/webservices" class="cell">
-        <span class="label">Web services</span>
+        <span class="label">{{ $t('Web services') }}</span>
         <span class="num">{{ loaded && (servicesAvailable || !webServices.length) ? runningServices : '—' }}<small>/{{ webServices.length }}</small></span>
-        <span class="note">{{ !loaded ? '' : !webServices.length ? 'none yet' : servicesAvailable ? 'running' : 'state unavailable' }}</span>
+        <span class="note">{{ $t(!loaded ? '' : !webServices.length ? 'none yet' : servicesAvailable ? 'running' : 'state unavailable') }}</span>
       </NuxtLink>
       <a class="cell" href="#uptime">
-        <span class="label">Uptime · 24 h</span>
+        <span class="label">{{ $t('Uptime · 24 h') }}</span>
         <span class="num">{{ overview?.health.uptimePercent != null ? `${overview.health.uptimePercent}` : '—' }}<small v-if="overview?.health.uptimePercent != null">%</small></span>
         <span class="note">{{ overview?.health.avgLatencyMs != null ? `${overview.health.avgLatencyMs} ms average` : 'no checks yet' }}</span>
       </a>
       <NuxtLink to="/deployments" class="cell">
-        <span class="label">Deployments · 14 d</span>
+        <span class="label">{{ $t('Deployments · 14 d') }}</span>
         <span class="num">{{ overview?.deployments.successPercent != null ? overview.deployments.successPercent : '—' }}<small v-if="overview?.deployments.successPercent != null">%</small></span>
         <span class="note" :class="{ bad: (overview?.deployments.failed ?? 0) > 0 }">{{ overview ? `${overview.deployments.deployed} ok · ${overview.deployments.failed} failed` : '' }}</span>
       </NuxtLink>
       <NuxtLink to="/usage" class="cell">
-        <span class="label">Visits · 14 d</span>
+        <span class="label">{{ $t('Visits · 14 d') }}</span>
         <span class="num">{{ overview ? overview.traffic.visits.toLocaleString() : '—' }}</span>
         <span class="spark" aria-hidden="true"><ProjectSparkline v-if="visitsSeries.some((value) => value > 0)" :points="visitsSeries" color="#3b82f6" /></span>
         <span v-if="!visitsSeries.some((value) => value > 0)" class="note">{{ overview ? `${overview.traffic.requests.toLocaleString()} requests` : '' }}</span>
       </NuxtLink>
       <NuxtLink to="/usage" class="cell">
-        <span class="label">Storage</span>
+        <span class="label">{{ $t('Storage') }}</span>
         <span class="num">{{ storagePercent !== null ? storagePercent : '—' }}<small v-if="storagePercent !== null">%</small></span>
         <span v-if="storagePercent !== null" class="meter" :class="{ warn: storagePercent >= 75, bad: storagePercent >= 90 }"><span :style="{ width: `${Math.max(storagePercent > 0 ? 2 : 0, storagePercent)}%` }" /></span>
         <span class="note">{{ storageLabel }}</span>
@@ -263,12 +264,12 @@ const checklistDone = ref(false)
     </section>
 
     <!-- À traiter d'abord : n'apparaît que s'il y a quelque chose -->
-    <section v-if="alerts.length" class="alerts" aria-label="Needs attention">
-      <p class="label alerts-title">Needs attention <span>{{ alerts.length }}</span></p>
+    <section v-if="alerts.length" class="alerts" :aria-label="$t('Needs attention')">
+      <p class="label alerts-title">{{ $t('Needs attention') }} <span>{{ alerts.length }}</span></p>
       <NuxtLink v-for="item in shownAlerts" :key="item.key" :to="item.to" class="alert" :class="`is-${item.tone}`">
         <span class="sdot" />
-        <span class="alert-text">{{ item.text }}</span>
-        <span class="muted note-text">{{ item.note }}</span>
+        <span class="alert-text">{{ $t(item.text) }}</span>
+        <span class="muted note-text">{{ $t(item.note) }}</span>
         <AppIcon name="arrowRight" :size="13" />
       </NuxtLink>
       <button v-if="alerts.length > ALERTS_SHOWN" type="button" class="alerts-more" @click="showAllAlerts = !showAllAlerts">
@@ -278,14 +279,14 @@ const checklistDone = ref(false)
 
     <section v-if="loaded && !projects.length && !failedSources.includes('projects')" class="start card">
       <div>
-        <h2>Publish your first project</h2>
-        <p class="muted">Pick what you want to run. You get a public address in under a minute.</p>
+        <h2>{{ $t('Publish your first project') }}</h2>
+        <p class="muted">{{ $t('Pick what you want to run. You get a public address in under a minute.') }}</p>
       </div>
       <div class="start-grid">
         <NuxtLink v-for="item in newItems" :key="item.label" :to="item.to" class="start-item">
           <AppIcon :name="item.icon" :size="18" />
-          <strong>{{ item.label }}</strong>
-          <span>{{ item.text }}</span>
+          <strong>{{ $t(item.label) }}</strong>
+          <span>{{ $t(item.text) }}</span>
         </NuxtLink>
       </div>
     </section>
@@ -301,8 +302,8 @@ const checklistDone = ref(false)
 
         <section class="card panel feed-panel">
           <header class="panel-head">
-            <p class="label">Activity</p>
-            <NuxtLink to="/deployments" class="link">See all</NuxtLink>
+            <p class="label">{{ $t('Activity') }}</p>
+            <NuxtLink to="/deployments" class="link">{{ $t('See all') }}</NuxtLink>
           </header>
           <ol v-if="deployments.length" class="feed">
             <li v-for="item in deployments.slice(0, 8)" :key="item.id">
@@ -310,13 +311,13 @@ const checklistDone = ref(false)
                 <span class="sdot" :class="`is-${item.status}`" />
                 <span class="event-text">
                   <strong>{{ item.projectName }}</strong>
-                  <span class="muted mono">{{ STATUS_TEXT[item.status] ?? item.status }} · {{ item.branch || 'upload' }}</span>
+                  <span class="muted mono">{{ $t(STATUS_TEXT[item.status] ?? item.status) }} · {{ item.branch || $t("upload") }}</span>
                 </span>
                 <span class="when mono">{{ item.createdLabel }}</span>
               </NuxtLink>
             </li>
           </ol>
-          <p v-else class="empty">No deployments yet.</p>
+          <p v-else class="empty">{{ $t('No deployments yet.') }}</p>
         </section>
       </div>
 
@@ -356,7 +357,7 @@ h1 {
 }
 
 h1 .name {
-  background: linear-gradient(90deg, #7db0ff, #22d3ee);
+  background: linear-gradient(90deg, var(--primary-text), #22d3ee);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -475,8 +476,8 @@ h2 {
   grid-template-columns: repeat(6, minmax(0, 1fr));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  background: linear-gradient(180deg, #0d0d10, var(--card));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  background: linear-gradient(180deg, var(--card-top), var(--card));
+  box-shadow: inset 0 1px 0 var(--tint-1);
 }
 
 .cell {
@@ -601,7 +602,7 @@ h2 {
 }
 
 .alert:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--tint-1);
   color: var(--text);
 }
 
@@ -617,7 +618,7 @@ h2 {
 }
 
 .alerts-more:hover {
-  background: rgba(255, 255, 255, 0.025);
+  background: var(--tint-1);
   color: var(--text);
 }
 

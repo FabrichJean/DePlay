@@ -35,7 +35,7 @@ const stats = computed<ListStat[]>(() => {
 
 <template>
   <div v-if="isSignedIn" class="page">
-    <ListHead title="Websites" subtitle="Static sites published from your repositories or uploaded files." new-to="/new/website" new-label="New website" :stats="stats" />
+    <ListHead :title="$t('Websites')" subtitle="Static sites published from your repositories or uploaded files." new-to="/new/website" new-label="New website" :stats="stats" />
     <ProjectBrowser
       :projects="projects"
       noun="websites"

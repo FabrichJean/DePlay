@@ -16,21 +16,21 @@ defineProps<{
   <header class="lh">
     <div class="lh-top">
       <div>
-        <h1>{{ title }}</h1>
-        <p class="subtitle">{{ subtitle }}</p>
+        <h1>{{ $t(title) }}</h1>
+        <p class="subtitle">{{ $t(subtitle) }}</p>
       </div>
       <NuxtLink v-if="newTo" :to="newTo" class="btn btn-primary">
         <AppIcon name="plus" :size="14" />
-        {{ newLabel ?? 'New' }}
+        {{ $t(newLabel ?? 'New') }}
       </NuxtLink>
     </div>
 
     <section v-if="stats.length" class="strip" :style="{ '--n': stats.length }" :aria-label="`${title} summary`">
       <div v-for="stat in stats" :key="stat.label" class="cell">
-        <span class="label">{{ stat.label }}</span>
+        <span class="label">{{ $t(stat.label) }}</span>
         <span class="num">{{ stat.value }}</span>
         <span v-if="stat.percent != null" class="meter" :class="{ warn: stat.percent >= 75, bad: stat.percent >= 90 }"><span :style="{ width: `${Math.max(stat.percent > 0 ? 2 : 0, stat.percent)}%` }" /></span>
-        <span class="note" :class="stat.tone">{{ stat.note }}</span>
+        <span class="note" :class="stat.tone">{{ $t(stat.note) }}</span>
       </div>
     </section>
   </header>
@@ -41,7 +41,7 @@ defineProps<{
 .lh-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
 h1 { font-size: 26px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; }
 .subtitle { margin-top: 4px; max-width: 720px; color: var(--muted); font-size: 13.5px; }
-.strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-lg); background: linear-gradient(180deg, #0d0d10, var(--card)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035); overflow: hidden; }
+.strip { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius-lg); background: linear-gradient(180deg, var(--card-top), var(--card)); box-shadow: inset 0 1px 0 var(--tint-1); overflow: hidden; }
 .cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 15px 18px; }
 .cell + .cell { border-left: 1px solid var(--border); }
 .cell .label { font-size: 10px; white-space: nowrap; }

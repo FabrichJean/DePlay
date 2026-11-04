@@ -5,8 +5,8 @@ defineProps<{ services: { id: string, name: string, state: string, memory: strin
 
 <template>
   <section class="card ov-panel">
-    <header><p class="label">Web service memory</p></header>
-    <p v-if="!available" class="empty">The state of the containers cannot be read right now.</p>
+    <header><p class="label">{{ $t('Web service memory') }}</p></header>
+    <p v-if="!available" class="empty">{{ $t('The state of the containers cannot be read right now.') }}</p>
     <ul v-else-if="services.length" class="list">
       <li v-for="service in services" :key="service.id">
         <NuxtLink :to="`/projects/${service.id}`" class="row">
@@ -16,7 +16,7 @@ defineProps<{ services: { id: string, name: string, state: string, memory: strin
         </NuxtLink>
       </li>
     </ul>
-    <p v-else class="empty">No web service yet.</p>
+    <p v-else class="empty">{{ $t('No web service yet.') }}</p>
   </section>
 </template>
 

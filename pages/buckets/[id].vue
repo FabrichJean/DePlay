@@ -798,7 +798,7 @@ h1 {
   padding: 9px 13px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.03);
+  background: var(--tint-1);
   font-size: 13px;
   color: var(--text);
 }

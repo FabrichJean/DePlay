@@ -4,30 +4,38 @@ defineProps<{ mode: 'sign-in' | 'sign-up' }>()
 
 const siteUrl = import.meta.dev ? '/' : 'https://deplay.fabrich.site'
 
-// Habillage du composant Clerk, aligné sur la console (noir, filets fins, accent bleu)
-const appearance = {
-  variables: {
-    colorPrimary: '#3b82f6',
-    colorBackground: '#0b0b0d',
-    colorText: '#f2f2f2',
-    colorTextSecondary: '#8b8b93',
-    colorInputBackground: '#050506',
-    colorInputText: '#f2f2f2',
-    colorNeutral: '#f2f2f2',
-    borderRadius: '0.5rem',
-    fontFamily: 'Inter, system-ui, sans-serif',
-  },
-  elements: {
-    rootBox: { width: '100%' },
-    cardBox: { width: '100%', boxShadow: 'none', border: '1px solid #1b1b1f', borderRadius: '14px', background: '#0b0b0d' },
-    card: { boxShadow: 'none', background: 'transparent' },
-    footer: { background: 'transparent' },
-    formButtonPrimary: { background: 'linear-gradient(180deg,#4b8ff8,#3b82f6)', boxShadow: '0 8px 20px -10px rgba(59,130,246,.8)', textTransform: 'none', fontWeight: 600 },
-    socialButtonsBlockButton: { border: '1px solid #2a2a30', background: 'transparent' },
-    formFieldInput: { border: '1px solid #2a2a30' },
-    headerTitle: { letterSpacing: '-0.02em' },
-  },
-}
+const { resolved } = usePrefs()
+
+// Habillage du composant Clerk, aligné sur la console (filets fins, accent bleu), clair ou sombre
+const appearance = computed(() => {
+  const light = resolved.value === 'light'
+  const card = light ? '#ffffff' : '#0b0b0d'
+  const text = light ? '#17171a' : '#f2f2f2'
+  const line = light ? '#cfcfd6' : '#2a2a30'
+  return {
+    variables: {
+      colorPrimary: light ? '#2563eb' : '#3b82f6',
+      colorBackground: card,
+      colorText: text,
+      colorTextSecondary: light ? '#5f5f69' : '#8b8b93',
+      colorInputBackground: light ? '#f4f4f6' : '#050506',
+      colorInputText: text,
+      colorNeutral: text,
+      borderRadius: '0.5rem',
+      fontFamily: 'Inter, system-ui, sans-serif',
+    },
+    elements: {
+      rootBox: { width: '100%' },
+      cardBox: { width: '100%', boxShadow: 'none', border: `1px solid ${light ? '#e3e3e8' : '#1b1b1f'}`, borderRadius: '14px', background: card },
+      card: { boxShadow: 'none', background: 'transparent' },
+      footer: { background: 'transparent' },
+      formButtonPrimary: { background: 'linear-gradient(180deg,#4b8ff8,#3b82f6)', boxShadow: '0 8px 20px -10px rgba(59,130,246,.8)', textTransform: 'none', fontWeight: 600 },
+      socialButtonsBlockButton: { border: `1px solid ${line}`, background: 'transparent' },
+      formFieldInput: { border: `1px solid ${line}` },
+      headerTitle: { letterSpacing: '-0.02em' },
+    },
+  }
+})
 </script>
 
 <template>
@@ -35,42 +43,42 @@ const appearance = {
     <aside class="brand">
       <NuxtLink :to="siteUrl" external class="brand-top">
         <svg width="26" height="26" viewBox="12 26 103 108" fill="none" aria-hidden="true"><defs><linearGradient id="dpl-auth" x1="20" y1="20" x2="115" y2="135" gradientUnits="userSpaceOnUse"><stop stop-color="#3B82F6"/><stop offset="1" stop-color="#06B6D4"/></linearGradient></defs><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl-auth)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl-auth)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl-auth)"/></svg>
-        Deplay
+        {{ $t('Deplay') }}
       </NuxtLink>
 
       <div class="pitch">
-        <h1>Ship your <span>sites</span> and <span>APIs</span> without DevOps.</h1>
-        <p>Import a repository or a folder, watch it build, get a public address.</p>
+        <h1>{{ $t('Ship your') }} <span>{{ $t('sites') }}</span> {{ $t('and') }} <span>{{ $t('APIs') }}</span> {{ $t('without DevOps.') }}</h1>
+        <p>{{ $t('Import a repository or a folder, watch it build, get a public address.') }}</p>
 
         <div class="term" aria-hidden="true">
-          <div class="term-bar"><i /><i /><i /><span>example</span></div>
+          <div class="term-bar"><i /><i /><i /><span>{{ $t('example') }}</span></div>
           <div class="term-body">
-            <div><b>$</b> npx deplay-cli deploy</div>
-            <div class="mut">› Packing 12 files</div>
-            <div class="mut">› Following the build…</div>
-            <div class="ok">✔ Live at https://my-site.fabrich.site</div>
+            <div><b>$</b> {{ $t('npx deplay-cli deploy') }}</div>
+            <div class="mut">{{ $t('› Packing 12 files') }}</div>
+            <div class="mut">{{ $t('› Following the build…') }}</div>
+            <div class="ok">{{ $t('✔ Live at https://my-site.fabrich.site') }}</div>
           </div>
         </div>
 
         <ul class="facts">
-          <li>Sign in with GitHub, your repositories appear</li>
-          <li>Every build runs in an isolated container</li>
-          <li>700 MB of storage per account · no credit card</li>
+          <li>{{ $t('Sign in with GitHub, your repositories appear') }}</li>
+          <li>{{ $t('Every build runs in an isolated container') }}</li>
+          <li>{{ $t('700 MB of storage per account · no credit card') }}</li>
         </ul>
       </div>
 
-      <NuxtLink :to="siteUrl" external class="back">← deplay.fabrich.site</NuxtLink>
+      <NuxtLink :to="siteUrl" external class="back">{{ $t('← deplay.fabrich.site') }}</NuxtLink>
     </aside>
 
     <main class="panel">
+      <div class="auth-prefs"><PrefsSwitch /></div>
       <div class="clerk">
         <SignIn v-if="mode === 'sign-in'" :appearance="appearance" />
         <SignUp v-else :appearance="appearance" />
         <p class="agree">
-          By continuing, you accept the
-          <NuxtLink :to="`${siteUrl}/terms`" external>Terms</NuxtLink>,
-          the <NuxtLink :to="`${siteUrl}/privacy`" external>Privacy Policy</NuxtLink>
-          and the <NuxtLink :to="`${siteUrl}/acceptable-use`" external>Acceptable Use Policy</NuxtLink>.
+          {{ $t('By continuing, you accept the') }}
+          <NuxtLink :to="`${siteUrl}/terms`" external>{{ $t('Terms') }}</NuxtLink>{{ $t(', the') }} <NuxtLink :to="`${siteUrl}/privacy`" external>{{ $t('Privacy Policy') }}</NuxtLink>
+          {{ $t('and the') }} <NuxtLink :to="`${siteUrl}/acceptable-use`" external>{{ $t('Acceptable Use Policy') }}</NuxtLink>.
         </p>
       </div>
     </main>
@@ -78,6 +86,8 @@ const appearance = {
 </template>
 
 <style scoped>
+.panel { position: relative; }
+.auth-prefs { position: absolute; top: 18px; right: 22px; }
 .auth {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -130,7 +140,7 @@ h1 {
 }
 
 h1 span {
-  color: #7db0ff;
+  color: var(--primary-text);
 }
 
 .pitch > p {
@@ -198,7 +208,7 @@ h1 span {
 .facts li::before {
   content: '✓';
   margin-right: 10px;
-  color: #7db0ff;
+  color: var(--primary-text);
   font-weight: 700;
 }
 
@@ -239,7 +249,7 @@ h1 span {
 .agree {
   margin: 18px 0 0;
   max-width: 400px;
-  color: #8b8b93;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
   text-align: center;
@@ -248,7 +258,7 @@ h1 span {
 .agree a {
   color: #c9ccd3;
   text-decoration: underline;
-  text-decoration-color: #2a2a30;
+  text-decoration-color: var(--border-strong);
   text-underline-offset: 3px;
 }
 </style>

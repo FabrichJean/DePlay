@@ -334,7 +334,7 @@ function styleOf(item: T) {
 }
 
 .grip:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--tint-2);
   color: var(--text);
 }
 

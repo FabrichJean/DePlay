@@ -45,13 +45,13 @@ const arrow = (key: Key) => (sort.value.key === key ? (sort.value.desc ? '↓' :
 <template>
   <section class="card ov-panel">
     <header class="head">
-      <p class="label">By project · 14 days</p>
-      <input v-if="projects.length > 6" v-model="query" class="search" type="search" placeholder="Filter by name" aria-label="Filter projects">
+      <p class="label">{{ $t('By project · 14 days') }}</p>
+      <input v-if="projects.length > 6" v-model="query" class="search" type="search" :placeholder="$t('Filter by name')" :aria-label="$t('Filter projects')">
     </header>
 
     <div v-if="rows.length" class="table" role="table">
       <div class="tr th" role="row">
-        <button type="button" class="col-name" :aria-sort="sort.key === 'name' ? (sort.desc ? 'descending' : 'ascending') : 'none'" @click="sortBy('name')">Project {{ arrow('name') }}</button>
+        <button type="button" class="col-name" :aria-sort="sort.key === 'name' ? (sort.desc ? 'descending' : 'ascending') : 'none'" @click="sortBy('name')">{{ $t('Project {0}', [arrow('name')]) }}</button>
         <button v-for="column in COLUMNS" :key="column.key" type="button" class="num" :class="{ hide: column.hide }" :aria-sort="sort.key === column.key ? (sort.desc ? 'descending' : 'ascending') : 'none'" @click="sortBy(column.key)">{{ column.label }} {{ arrow(column.key) }}</button>
       </div>
       <div v-for="project in rows" :key="project.id" class="tr" role="row">
@@ -73,8 +73,8 @@ const arrow = (key: Key) => (sort.value.key === key ? (sort.value.desc ? '↓' :
         <span class="num mono hide">{{ project.deployments || '—' }}</span>
       </div>
     </div>
-    <p v-else class="empty">{{ projects.length ? 'No project matches.' : 'No project yet.' }}</p>
-    <p class="hint">Traffic comes from the nginx logs of published sites and services. Shells and buckets have no public traffic.</p>
+    <p v-else class="empty">{{ $t(projects.length ? 'No project matches.' : 'No project yet.') }}</p>
+    <p class="hint">{{ $t('Traffic comes from the nginx logs of published sites and services. Shells and buckets have no public traffic.') }}</p>
   </section>
 </template>
 

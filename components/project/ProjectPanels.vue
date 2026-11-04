@@ -24,7 +24,7 @@ const current = ref(tabs.value.some((tab) => tab.key === requested) ? requested 
 </script>
 
 <template>
-  <section class="pp" aria-label="Project tools">
+  <section class="pp" :aria-label="$t('Project tools')">
     <div class="pp-tabs" role="tablist">
       <button
         v-for="tab in tabs"
@@ -37,7 +37,7 @@ const current = ref(tabs.value.some((tab) => tab.key === requested) ? requested 
         @click="current = tab.key"
       >
         <AppIcon :name="tab.icon" :size="15" />
-        {{ tab.label }}
+        {{ $t(tab.label) }}
       </button>
     </div>
 

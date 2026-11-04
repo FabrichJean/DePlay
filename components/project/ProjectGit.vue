@@ -83,88 +83,88 @@ const OUTCOMES = { queued: { label: 'Deployed', css: 'on' }, ignored: { label: '
   <div class="pp-body">
     <div class="pp-head">
       <div>
-        <h3>Automatic deployment</h3>
-        <p class="pp-muted">Deploy this project every time you push to <span class="mono">{{ data?.branch || project.branch }}</span> on GitHub. It is off until you turn it on.</p>
+        <h3>{{ $t('Automatic deployment') }}</h3>
+        <p class="pp-muted">{{ $t('Deploy this project every time you push to') }} <span class="mono">{{ data?.branch || project.branch }}</span> {{ $t('on GitHub. It is off until you turn it on.') }}</p>
       </div>
-      <span v-if="data?.supported" class="pp-chip" :class="{ on: data.autoDeploy }">{{ data.autoDeploy ? 'On' : 'Off' }}</span>
+      <span v-if="data?.supported" class="pp-chip" :class="{ on: data.autoDeploy }">{{ $t(data.autoDeploy ? 'On' : 'Off') }}</span>
     </div>
 
-    <p v-if="!isGit || !data?.supported" class="pp-note">Automatic deployment is available for projects imported from a GitHub repository. This project was created from uploaded files.</p>
+    <p v-if="!isGit || !data?.supported" class="pp-note">{{ $t('Automatic deployment is available for projects imported from a GitHub repository. This project was created from uploaded files.') }}</p>
 
     <template v-else>
       <p v-if="failure" class="pp-note bad" role="alert">{{ failure }}</p>
 
       <form class="branch" @submit.prevent="saveBranch">
-        <label for="git-branch">Branch to deploy</label>
+        <label for="git-branch">{{ $t('Branch to deploy') }}</label>
         <div class="branch-row">
           <input id="git-branch" v-model="branchInput" class="pp-input mono" maxlength="100" autocomplete="off" spellcheck="false">
-          <button type="submit" class="btn btn-small" :disabled="busy || !branchInput.trim() || branchInput.trim() === data.branch">Save</button>
-          <span v-if="branchSaved" class="pp-chip on">Saved</span>
+          <button type="submit" class="btn btn-small" :disabled="busy || !branchInput.trim() || branchInput.trim() === data.branch">{{ $t('Save') }}</button>
+          <span v-if="branchSaved" class="pp-chip on">{{ $t('Saved') }}</span>
         </div>
-        <p class="pp-sub">If a deployment fails with “Remote branch … not found”, set the branch your repository really uses (often <span class="mono">master</span>), then redeploy.</p>
+        <p class="pp-sub">{{ $t('If a deployment fails with “Remote branch … not found”, set the branch your repository really uses (often') }} <span class="mono">{{ $t('master') }}</span>{{ $t('), then redeploy.') }}</p>
       </form>
 
       <div v-if="!data.autoDeploy" class="pp-actions">
         <button type="button" class="btn btn-primary" :disabled="busy" @click="setAuto(true)">
           <AppIcon name="gitBranch" :size="14" />
-          {{ busy ? 'Turning on…' : 'Turn on automatic deployment' }}
+          {{ $t(busy ? 'Turning on…' : 'Turn on automatic deployment') }}
         </button>
       </div>
 
       <template v-else>
         <div v-if="revealed" class="pp-note accent" role="status">
           <AppIcon name="key" :size="16" />
-          <span>Copy the secret now: it is shown only once. If you lose it, create a new one and update GitHub.</span>
+          <span>{{ $t('Copy the secret now: it is shown only once. If you lose it, create a new one and update GitHub.') }}</span>
         </div>
 
         <ol class="steps">
           <li>
-            <p class="pp-title">Open the webhook page of your repository</p>
-            <a class="btn btn-small" :href="hookPage" target="_blank" rel="noopener">Open on GitHub <AppIcon name="externalLink" :size="12" /></a>
+            <p class="pp-title">{{ $t('Open the webhook page of your repository') }}</p>
+            <a class="btn btn-small" :href="hookPage" target="_blank" rel="noopener">{{ $t('Open on GitHub') }} <AppIcon name="externalLink" :size="12" /></a>
           </li>
           <li>
-            <p class="pp-title">Payload URL</p>
-            <div class="pp-code"><code>{{ data.webhookUrl }}</code><button type="button" class="btn btn-small" @click="copy(data.webhookUrl, 'url')">{{ copied === 'url' ? 'Copied' : 'Copy' }}</button></div>
+            <p class="pp-title">{{ $t('Payload URL') }}</p>
+            <div class="pp-code"><code>{{ data.webhookUrl }}</code><button type="button" class="btn btn-small" @click="copy(data.webhookUrl, 'url')">{{ $t(copied === 'url' ? 'Copied' : 'Copy') }}</button></div>
           </li>
           <li>
-            <p class="pp-title">Content type: <span class="mono">application/json</span></p>
+            <p class="pp-title">{{ $t('Content type:') }} <span class="mono">{{ $t('application/json') }}</span></p>
           </li>
           <li>
-            <p class="pp-title">Secret</p>
-            <div v-if="revealed" class="pp-code"><code>{{ revealed.secret }}</code><button type="button" class="btn btn-small" @click="copy(revealed.secret, 'secret')">{{ copied === 'secret' ? 'Copied' : 'Copy' }}</button></div>
-            <p v-else class="pp-muted">Set when you turned it on, and hidden since. <button type="button" class="linkish" :disabled="busy" @click="regenerate">Create a new secret</button> if you need it again.</p>
+            <p class="pp-title">{{ $t('Secret') }}</p>
+            <div v-if="revealed" class="pp-code"><code>{{ revealed.secret }}</code><button type="button" class="btn btn-small" @click="copy(revealed.secret, 'secret')">{{ $t(copied === 'secret' ? 'Copied' : 'Copy') }}</button></div>
+            <p v-else class="pp-muted">{{ $t('Set when you turned it on, and hidden since.') }} <button type="button" class="linkish" :disabled="busy" @click="regenerate">{{ $t('Create a new secret') }}</button> {{ $t('if you need it again.') }}</p>
           </li>
           <li>
-            <p class="pp-title">Events: “Just the push event”, then Add webhook</p>
-            <p class="pp-muted">GitHub sends a test (ping): it appears below within seconds.</p>
+            <p class="pp-title">{{ $t('Events: “Just the push event”, then Add webhook') }}</p>
+            <p class="pp-muted">{{ $t('GitHub sends a test (ping): it appears below within seconds.') }}</p>
           </li>
         </ol>
 
         <div class="pp-actions">
-          <button type="button" class="btn" :disabled="busy" @click="regenerate"><AppIcon name="refresh" :size="13" /> New secret</button>
-          <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmOff = true">Turn off</button>
+          <button type="button" class="btn" :disabled="busy" @click="regenerate"><AppIcon name="refresh" :size="13" /> {{ $t('New secret') }}</button>
+          <button type="button" class="btn btn-danger" :disabled="busy" @click="confirmOff = true">{{ $t('Turn off') }}</button>
         </div>
       </template>
 
       <div>
-        <h3 class="sub">Recent deliveries</h3>
+        <h3 class="sub">{{ $t('Recent deliveries') }}</h3>
         <ul v-if="data.deliveries.length" class="pp-list">
           <li v-for="row in data.deliveries" :key="row.id" class="pp-row">
             <span class="pp-chip" :class="OUTCOMES[row.outcome].css">{{ OUTCOMES[row.outcome].label }}</span>
             <div class="pp-grow">
               <p class="pp-title">{{ row.event }}<span v-if="row.commit" class="mono"> · {{ row.commit }}</span></p>
-              <p class="pp-sub">{{ row.detail }}</p>
+              <p class="pp-sub">{{ $t(row.detail) }}</p>
             </div>
             <span class="pp-sub">{{ adminAgo(row.createdAt) }}</span>
           </li>
         </ul>
-        <p v-else class="pp-muted">Nothing received yet.</p>
+        <p v-else class="pp-muted">{{ $t('Nothing received yet.') }}</p>
       </div>
     </template>
 
     <ConfirmDialog
       :open="confirmOff"
-      title="Turn off automatic deployment?"
+      :title="$t('Turn off automatic deployment?')"
       message="Pushes to GitHub will no longer deploy this project. You can turn it on again later; the secret is kept."
       confirm-label="Turn off"
       danger

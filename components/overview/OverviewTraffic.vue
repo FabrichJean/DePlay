@@ -52,20 +52,20 @@ function onMove(event: PointerEvent) {
   <section class="card ov-panel">
     <header class="head">
       <div>
-        <p class="label">Traffic · 14 days</p>
+        <p class="label">{{ $t('Traffic · 14 days') }}</p>
         <p class="big">{{ total.toLocaleString() }} <span>{{ metric }}</span></p>
       </div>
-      <div class="seg" role="tablist" aria-label="Metric">
-        <button type="button" role="tab" :aria-selected="metric === 'visits'" :class="{ on: metric === 'visits' }" @click="metric = 'visits'">Visits</button>
-        <button type="button" role="tab" :aria-selected="metric === 'requests'" :class="{ on: metric === 'requests' }" @click="metric = 'requests'">Requests</button>
+      <div class="seg" role="tablist" :aria-label="$t('Metric')">
+        <button type="button" role="tab" :aria-selected="metric === 'visits'" :class="{ on: metric === 'visits' }" @click="metric = 'visits'">{{ $t('Visits') }}</button>
+        <button type="button" role="tab" :aria-selected="metric === 'requests'" :class="{ on: metric === 'requests' }" @click="metric = 'requests'">{{ $t('Requests') }}</button>
       </div>
     </header>
 
     <div class="readout" aria-live="polite">
       <template v-if="shown">
-        <strong>{{ dayLabel(shown.day) }}</strong> <span class="muted">UTC</span> · {{ shown.visits.toLocaleString() }} visits · {{ shown.requests.toLocaleString() }} requests
+        <strong>{{ dayLabel(shown.day) }}</strong> <span class="muted">{{ $t('UTC') }}</span> {{ $t('· {0} visits · {1} requests', [shown.visits.toLocaleString(), shown.requests.toLocaleString()]) }}
       </template>
-      <span v-else class="muted">Hover the chart for a day. Days are counted in UTC.</span>
+      <span v-else class="muted">{{ $t('Hover the chart for a day. Days are counted in UTC.') }}</span>
     </div>
 
     <svg
@@ -91,19 +91,19 @@ function onMove(event: PointerEvent) {
         <text v-if="(days.length - 1 - index) % 3 === 0" :x="index * step" :y="H - 6" class="axis" :text-anchor="index === 0 ? 'start' : index === days.length - 1 ? 'end' : 'middle'">{{ dayLabel(day.day) }}</text>
       </g>
     </svg>
-    <p v-else class="empty">No traffic recorded yet. Visits appear here once a published site or service receives requests.</p>
+    <p v-else class="empty">{{ $t('No traffic recorded yet. Visits appear here once a published site or service receives requests.') }}</p>
 
     <dl class="facts">
-      <div><dt>Requests</dt><dd>{{ traffic.requests.toLocaleString() }}</dd></div>
-      <div><dt>Server errors (5xx)</dt><dd :class="{ bad: traffic.errors > 0 }">{{ traffic.errors.toLocaleString() }} <small v-if="traffic.requests">{{ errorRate < 10 ? errorRate.toFixed(1) : Math.round(errorRate) }}%</small></dd></div>
-      <div><dt>Data sent</dt><dd>{{ size(traffic.bytes) }}</dd></div>
+      <div><dt>{{ $t('Requests') }}</dt><dd>{{ traffic.requests.toLocaleString() }}</dd></div>
+      <div><dt>{{ $t('Server errors (5xx)') }}</dt><dd :class="{ bad: traffic.errors > 0 }">{{ traffic.errors.toLocaleString() }} <small v-if="traffic.requests">{{ errorRate < 10 ? errorRate.toFixed(1) : Math.round(errorRate) }}%</small></dd></div>
+      <div><dt>{{ $t('Data sent') }}</dt><dd>{{ size(traffic.bytes) }}</dd></div>
     </dl>
 
     <ol v-if="traffic.top.length" class="top">
       <li v-for="entry in traffic.top" :key="entry.id">
         <NuxtLink :to="`/projects/${entry.id}`">{{ entry.name }}</NuxtLink>
         <span class="bar"><span :style="{ width: `${traffic.top[0].requests ? Math.max(4, (entry.requests / traffic.top[0].requests) * 100) : 0}%` }" /></span>
-        <span class="mono muted">{{ entry.visits.toLocaleString() }} visits</span>
+        <span class="mono muted">{{ $t('{0} visits', [entry.visits.toLocaleString()]) }}</span>
       </li>
     </ol>
   </section>

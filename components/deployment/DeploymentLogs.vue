@@ -72,12 +72,12 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
           @click="activeTab = tab.key"
         >
           <AppIcon :name="tab.icon" :size="14" />
-          {{ tab.label }}
+          {{ $t(tab.label) }}
         </button>
       </nav>
 
       <div class="logs-actions">
-        <StatusBadge v-if="live" label="Live" pulse tone="success" />
+        <StatusBadge v-if="live" :label="$t('Live')" pulse tone="success" />
         <button class="icon-btn" :class="{ 'is-copied': copied }" type="button" :aria-label="copied ? 'Logs copied' : 'Copy logs'" @click="copyLogs">
           <AppIcon :name="copied ? 'check' : 'copy'" :size="16" />
         </button>
@@ -102,14 +102,14 @@ onBeforeUnmount(() => clearTimeout(copiedTimer))
         <EnvironmentPanel v-else-if="activeTab === 'environment'" :deployment="deployment" />
         <DetailsPanel v-else-if="activeTab === 'details'" :deployment="deployment" />
       </div>
-      <p v-else class="terminal-empty">No data available for this tab yet.</p>
+      <p v-else class="terminal-empty">{{ $t('No data available for this tab yet.') }}</p>
     </div>
 
     <footer class="logs-footer">
-      <span class="prompt">&gt;</span>
-      <template v-if="deployment?.status === 'deployed'">Deployment finished in {{ duration }}</template>
-      <template v-else-if="deployment?.status === 'failed'">Deployment failed</template>
-      <template v-else>Building…</template>
+      <span class="prompt">{{ $t('&gt;') }}</span>
+      <template v-if="deployment?.status === 'deployed'">{{ $t('Deployment finished in {0}', [duration]) }}</template>
+      <template v-else-if="deployment?.status === 'failed'">{{ $t('Deployment failed') }}</template>
+      <template v-else>{{ $t('Building…') }}</template>
     </footer>
   </AppCard>
 </template>

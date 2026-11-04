@@ -26,13 +26,13 @@ const rows = computed<Row[]>(() => [
 
 <template>
   <AppCard>
-    <h2 class="card-title">Application Information</h2>
+    <h2 class="card-title">{{ $t('Application Information') }}</h2>
 
     <dl class="info-list">
       <div v-for="row in rows" :key="row.label" class="info-row">
         <dt>
           <AppIcon :name="row.icon" :size="15" />
-          {{ row.label }}
+          {{ $t(row.label) }}
         </dt>
         <dd>{{ row.value }}</dd>
       </div>

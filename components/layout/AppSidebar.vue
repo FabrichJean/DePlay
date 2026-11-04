@@ -100,31 +100,31 @@ async function signOut() {
         <span class="ws-name">{{ displayName }}</span>
         <AppIcon name="chevronsUpDown" :size="14" class="ws-chev" />
       </NuxtLink>
-      <NuxtLink to="/settings" class="ws-gear" aria-label="Settings"><AppIcon name="settings" :size="16" /></NuxtLink>
+      <NuxtLink to="/settings" class="ws-gear" :aria-label="$t('Settings')"><AppIcon name="settings" :size="16" /></NuxtLink>
     </div>
 
     <button type="button" class="palette-btn" @click="openPalette">
       <AppIcon name="search" :size="15" />
-      <span>Search…</span>
+      <span>{{ $t('Search…') }}</span>
       <kbd>{{ isMac ? '⌘' : 'Ctrl' }} K</kbd>
     </button>
 
-    <nav class="nav" aria-label="Main">
-      <p class="label nav-title">Menu</p>
+    <nav class="nav" :aria-label="$t('Main')">
+      <p class="label nav-title">{{ $t('Menu') }}</p>
       <template v-for="item in navigation" :key="item.label">
         <button v-if="item.children" type="button" class="nav-link group" :aria-expanded="groupOpen(item)" @click="toggleGroup(item)">
           <AppIcon :name="item.icon" :size="16" />
-          {{ item.label }}
+          {{ $t(item.label) }}
           <AppIcon name="chevronRight" :size="13" class="caret" :class="{ open: groupOpen(item) }" />
         </button>
         <NuxtLink v-else :to="item.to" class="nav-link" :class="{ 'is-active': isActive(item.to) }">
           <AppIcon :name="item.icon" :size="16" />
-          {{ item.label }}
+          {{ $t(item.label) }}
         </NuxtLink>
         <div v-if="item.children && groupOpen(item)" class="sub" role="group">
           <NuxtLink v-for="child in item.children" :key="child.to" :to="child.to" class="nav-link sub-link" :class="{ 'is-active': isActive(child.to) }">
             <AppIcon :name="child.icon" :size="14" />
-            {{ child.label }}
+            {{ $t(child.label) }}
           </NuxtLink>
         </div>
       </template>
@@ -136,14 +136,14 @@ async function signOut() {
 
     <div class="cards">
       <NuxtLink v-if="storage" to="/usage" class="info-card storage" :class="{ warn: (storage.percent ?? 0) >= 80 }">
-        <span class="label">Storage</span>
+        <span class="label">{{ $t('Storage') }}</span>
         <span class="st-val">{{ storage.value }}</span>
         <span class="st-bar"><i :style="{ width: `${Math.min(100, storage.percent ?? 0)}%` }" /></span>
       </NuxtLink>
     </div>
 
     <div class="foot-links">
-      <NuxtLink v-for="link in footerLinks" :key="link.label" :to="link.to" external>{{ link.label }}</NuxtLink>
+      <NuxtLink v-for="link in footerLinks" :key="link.label" :to="link.to" external>{{ $t(link.label) }}</NuxtLink>
     </div>
 
     <div ref="accountRef" class="account">
@@ -151,11 +151,11 @@ async function signOut() {
         <div v-if="menuOpen" class="menu" role="menu">
           <NuxtLink to="/settings" class="menu-item" role="menuitem" @click="menuOpen = false">
             <AppIcon name="settings" :size="16" />
-            Settings
+            {{ $t('Settings') }}
           </NuxtLink>
           <button type="button" class="menu-item danger" role="menuitem" @click="signOut">
             <AppIcon name="logout" :size="16" />
-            Sign out
+            {{ $t('Sign out') }}
           </button>
         </div>
       </Transition>
@@ -354,12 +354,12 @@ async function signOut() {
 
 .nav-link:hover {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--tint-2);
 }
 
 .nav-link.is-active {
   color: var(--text);
-  background: rgba(255, 255, 255, 0.07);
+  background: var(--tint-3);
 }
 
 .nav-link.is-active svg {
@@ -536,7 +536,7 @@ async function signOut() {
 }
 
 .menu-item.danger {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .menu-enter-active,

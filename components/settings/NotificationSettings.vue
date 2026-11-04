@@ -80,69 +80,69 @@ async function test(channel: 'email' | 'webhook') {
     <section class="panel">
       <div class="panel-head">
         <div>
-          <h3>E-mail</h3>
-          <p class="pp-muted">Sent to the primary address of your account{{ data?.accountEmail ? ': ' : '.' }}<strong v-if="data?.accountEmail">{{ data.accountEmail }}</strong></p>
+          <h3>{{ $t('E-mail') }}</h3>
+          <p class="pp-muted">{{ $t('Sent to the primary address of your account') }}{{ data?.accountEmail ? ': ' : '.' }}<strong v-if="data?.accountEmail">{{ data.accountEmail }}</strong></p>
         </div>
         <button
           type="button"
           class="pp-switch"
           role="switch"
           :aria-checked="data?.emailEnabled ?? false"
-          aria-label="E-mail notifications"
+          :aria-label="$t('E-mail notifications')"
           :disabled="!data?.emailAvailable || busy === 'email'"
           @click="save({ emailEnabled: !data?.emailEnabled }, 'email')"
         />
       </div>
-      <p v-if="data && !data.emailAvailable" class="pp-note warn">E-mail delivery is not set up on this server yet. The platform owner has to configure an SMTP server. You can use a webhook in the meantime.</p>
+      <p v-if="data && !data.emailAvailable" class="pp-note warn">{{ $t('E-mail delivery is not set up on this server yet. The platform owner has to configure an SMTP server. You can use a webhook in the meantime.') }}</p>
       <div v-else class="pp-actions">
-        <button type="button" class="btn btn-small" :disabled="busy === 'test-email' || !data?.emailEnabled" @click="test('email')">{{ busy === 'test-email' ? 'Sending…' : 'Send a test' }}</button>
-        <span v-if="tested.email === 'ok'" class="pp-chip on">Sent: check your inbox</span>
+        <button type="button" class="btn btn-small" :disabled="busy === 'test-email' || !data?.emailEnabled" @click="test('email')">{{ $t(busy === 'test-email' ? 'Sending…' : 'Send a test') }}</button>
+        <span v-if="tested.email === 'ok'" class="pp-chip on">{{ $t('Sent: check your inbox') }}</span>
         <span v-else-if="tested.email" class="pp-err">{{ tested.email }}</span>
-        <span v-if="saved === 'email'" class="pp-chip on">Saved</span>
+        <span v-if="saved === 'email'" class="pp-chip on">{{ $t('Saved') }}</span>
       </div>
     </section>
 
     <section class="panel">
       <div class="panel-head">
         <div>
-          <h3>Webhook</h3>
-          <p class="pp-muted">Slack, Discord or any service that accepts a JSON POST. Create an incoming webhook there and paste its address (https only).</p>
+          <h3>{{ $t('Webhook') }}</h3>
+          <p class="pp-muted">{{ $t('Slack, Discord or any service that accepts a JSON POST. Create an incoming webhook there and paste its address (https only).') }}</p>
         </div>
         <button
           type="button"
           class="pp-switch"
           role="switch"
           :aria-checked="data?.webhookEnabled ?? false"
-          aria-label="Webhook notifications"
+          :aria-label="$t('Webhook notifications')"
           :disabled="!data?.webhookSet || busy === 'webhook'"
           @click="save({ webhookEnabled: !data?.webhookEnabled }, 'webhook')"
         />
       </div>
-      <p v-if="data?.webhookSet" class="pp-sub">Saved: <span class="mono">https://{{ data.webhookHost }}/…</span> (the full address stays hidden)</p>
+      <p v-if="data?.webhookSet" class="pp-sub">{{ $t('Saved:') }} <span class="mono">{{ $t('https://{0}/…', [data.webhookHost]) }}</span> {{ $t('(the full address stays hidden)') }}</p>
       <form class="hook" @submit.prevent="saveWebhook">
-        <input v-model="webhookInput" class="pp-input mono" type="url" maxlength="500" :placeholder="data?.webhookSet ? 'Paste a new address to replace it' : 'https://hooks.slack.com/services/…'" aria-label="Webhook address">
-        <button type="submit" class="btn btn-small" :disabled="!webhookInput.trim() || busy === 'webhook'">{{ busy === 'webhook' ? 'Checking…' : data?.webhookSet ? 'Replace' : 'Save' }}</button>
-        <button v-if="data?.webhookSet" type="button" class="btn btn-small" :disabled="busy === 'test-webhook' || !data?.webhookEnabled" @click="test('webhook')">{{ busy === 'test-webhook' ? 'Sending…' : 'Send a test' }}</button>
-        <button v-if="data?.webhookSet" type="button" class="btn btn-small btn-danger" @click="save({ webhookUrl: '' }, 'webhook')">Remove</button>
+        <input v-model="webhookInput" class="pp-input mono" type="url" maxlength="500" :placeholder="data?.webhookSet ? 'Paste a new address to replace it' : 'https://hooks.slack.com/services/…'" :aria-label="$t('Webhook address')">
+        <button type="submit" class="btn btn-small" :disabled="!webhookInput.trim() || busy === 'webhook'">{{ $t(busy === 'webhook' ? 'Checking…' : data?.webhookSet ? 'Replace' : 'Save') }}</button>
+        <button v-if="data?.webhookSet" type="button" class="btn btn-small" :disabled="busy === 'test-webhook' || !data?.webhookEnabled" @click="test('webhook')">{{ $t(busy === 'test-webhook' ? 'Sending…' : 'Send a test') }}</button>
+        <button v-if="data?.webhookSet" type="button" class="btn btn-small btn-danger" @click="save({ webhookUrl: '' }, 'webhook')">{{ $t('Remove') }}</button>
       </form>
       <p v-if="webhookError" class="pp-err">{{ webhookError }}</p>
       <div class="pp-actions">
-        <span v-if="tested.webhook === 'ok'" class="pp-chip on">Delivered</span>
+        <span v-if="tested.webhook === 'ok'" class="pp-chip on">{{ $t('Delivered') }}</span>
         <span v-else-if="tested.webhook" class="pp-err">{{ tested.webhook }}</span>
-        <span v-if="saved === 'webhook'" class="pp-chip on">Saved</span>
+        <span v-if="saved === 'webhook'" class="pp-chip on">{{ $t('Saved') }}</span>
       </div>
     </section>
 
     <section class="panel">
       <div class="panel-head">
-        <h3>What to be told about</h3>
-        <span v-if="saved === 'events'" class="pp-chip on">Saved</span>
+        <h3>{{ $t('What to be told about') }}</h3>
+        <span v-if="saved === 'events'" class="pp-chip on">{{ $t('Saved') }}</span>
       </div>
       <ul class="pp-list">
         <li v-for="item in data?.catalog ?? []" :key="item.key" class="pp-row">
           <div class="pp-grow">
-            <p class="pp-title">{{ item.label }}</p>
-            <p class="pp-sub">{{ item.hint }}</p>
+            <p class="pp-title">{{ $t(item.label) }}</p>
+            <p class="pp-sub">{{ $t(item.hint) }}</p>
           </div>
           <button type="button" class="pp-switch" role="switch" :aria-checked="data?.events.includes(item.key) ?? false" :aria-label="item.label" :disabled="busy === 'events'" @click="toggleEvent(item.key)" />
         </li>
@@ -150,12 +150,12 @@ async function test(channel: 'email' | 'webhook') {
     </section>
 
     <section v-if="recent?.notifications.length" class="panel">
-      <h3>Recent notifications</h3>
+      <h3>{{ $t('Recent notifications') }}</h3>
       <ul class="pp-list">
         <li v-for="item in recent.notifications" :key="item.id" class="pp-row">
           <span class="pp-dot" :class="item.status === 'sent' ? 'ok' : item.status === 'failed' ? 'bad' : 'run'" :title="item.status" />
           <div class="pp-grow">
-            <p class="pp-title">{{ item.title }}</p>
+            <p class="pp-title">{{ $t(item.title) }}</p>
             <p class="pp-sub">{{ adminAgo(item.createdAt) }} · {{ item.status === 'pending' ? 'sending…' : item.channels.length ? item.channels.map((channel) => `${channel.name} ${channel.ok ? 'sent' : 'failed'}`).join(', ') : item.status }}</p>
           </div>
         </li>
@@ -177,10 +177,10 @@ async function test(channel: 'email' | 'webhook') {
   flex-direction: column;
   gap: 14px;
   padding: 20px 22px;
-  background: linear-gradient(180deg, #0d0d10 0%, var(--card) 100%);
+  background: linear-gradient(180deg, var(--card-top) 0%, var(--card) 100%);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+  box-shadow: inset 0 1px 0 var(--tint-1);
 }
 
 .panel h3 {

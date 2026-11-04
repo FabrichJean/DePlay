@@ -31,19 +31,19 @@ function level(percent: number | null) {
 
 <template>
   <section class="card ov-panel">
-    <header class="head"><p class="label">{{ storage ? 'Resources' : 'Limits' }}</p></header>
+    <header class="head"><p class="label">{{ $t(storage ? 'Resources' : 'Limits') }}</p></header>
     <ul v-if="rows.length" class="list">
       <li v-for="row in rows" :key="row.key">
         <NuxtLink :to="row.to" class="row">
           <span class="top">
-            <span class="name">{{ row.label }}</span>
+            <span class="name">{{ $t(row.label) }}</span>
             <span class="val"><strong>{{ row.used }}</strong> <small>{{ row.of || (row.percent !== null ? `· ${row.percent}%` : '') }}</small></span>
           </span>
           <span v-if="row.percent !== null" class="track" :class="level(row.percent)"><span :style="{ width: `${Math.max(row.percent > 0 ? 2 : 0, row.percent)}%` }" /></span>
         </NuxtLink>
       </li>
     </ul>
-    <p v-else class="empty">Loading…</p>
+    <p v-else class="empty">{{ $t('Loading…') }}</p>
   </section>
 </template>
 

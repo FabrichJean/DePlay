@@ -113,57 +113,57 @@ function firstFix(item: Finding) {
   <div class="step-body">
     <header class="step-head">
       <div>
-        <h2>Check your project</h2>
-        <p class="muted">Deplay reads your project, compares it with these settings and tells you what would make the deployment fail.</p>
+        <h2>{{ $t('Check your project') }}</h2>
+        <p class="muted">{{ $t('Deplay reads your project, compares it with these settings and tells you what would make the deployment fail.') }}</p>
       </div>
       <button type="button" class="btn btn-small" :disabled="running" @click="run">
         <AppIcon name="refresh" :size="13" />
-        Check again
+        {{ $t('Check again') }}
       </button>
     </header>
 
     <div v-if="running || (!analysis && state.status !== 'failed')" class="working" role="status" aria-live="polite">
       <span class="spinner" aria-hidden="true" />
       <div>
-        <strong>Checking your project…</strong>
-        <p class="muted">{{ form.source === 'upload' ? 'Reading your files' : `Reading ${form.repository} (${form.branch || 'default branch'})` }}, then comparing with your settings.</p>
+        <strong>{{ $t('Checking your project…') }}</strong>
+        <p class="muted">{{ form.source === 'upload' ? $t('Reading your files') : $t('Reading {0} ({1})', [form.repository, form.branch || $t('default branch')]) }}{{ $t(', then comparing with your settings.') }}</p>
       </div>
     </div>
 
     <p v-else-if="state.status === 'failed'" class="notice warn" role="alert">
       <AppIcon name="alert" :size="16" />
-      <span><strong>The check could not run.</strong> {{ state.error }} You can still continue, but problems will only show up in the build log.</span>
+      <span><strong>{{ $t('The check could not run.') }}</strong> {{ $t('{0} You can still continue, but problems will only show up in the build log.', [state.error]) }}</span>
     </p>
 
     <template v-if="analysis">
       <div v-if="headline" class="headline" :class="headline.tone" role="status">
         <AppIcon :name="(headline.icon as any)" :size="20" />
         <div>
-          <strong>{{ headline.text }}</strong>
-          <p>{{ headline.hint }}</p>
+          <strong>{{ $t(headline.text) }}</strong>
+          <p>{{ $t(headline.hint) }}</p>
         </div>
       </div>
 
-      <p v-if="stale && !running" class="muted small">Settings changed: checking again…</p>
-      <p v-if="applied && !running && !stale" class="applied"><AppIcon name="check" :size="13" /> Applied: {{ applied }}</p>
+      <p v-if="stale && !running" class="muted small">{{ $t('Settings changed: checking again…') }}</p>
+      <p v-if="applied && !running && !stale" class="applied"><AppIcon name="check" :size="13" /> {{ $t('Applied: {0}', [applied]) }}</p>
 
       <dl class="detected">
-        <div><dt>Detected</dt><dd>{{ analysis.detected.label }}</dd></div>
-        <div v-if="analysis.detected.packageManager"><dt>Package manager</dt><dd>{{ analysis.detected.packageManager }}</dd></div>
-        <div v-if="analysis.detected.node"><dt>Build image</dt><dd>Node.js {{ analysis.detected.node.image }}<template v-if="analysis.detected.node.engines"> · project asks {{ analysis.detected.node.engines }}</template></dd></div>
-        <div v-if="form.source === 'upload'"><dt>Files</dt><dd>{{ files.length }}</dd></div>
+        <div><dt>{{ $t('Detected') }}</dt><dd>{{ $t(analysis.detected.label) }}</dd></div>
+        <div v-if="analysis.detected.packageManager"><dt>{{ $t('Package manager') }}</dt><dd>{{ analysis.detected.packageManager }}</dd></div>
+        <div v-if="analysis.detected.node"><dt>{{ $t('Build image') }}</dt><dd>{{ $t('Node.js {0}', [analysis.detected.node.image]) }}<template v-if="analysis.detected.node.engines"> {{ $t('· project asks {0}', [analysis.detected.node.engines]) }}</template></dd></div>
+        <div v-if="form.source === 'upload'"><dt>{{ $t('Files') }}</dt><dd>{{ files.length }}</dd></div>
       </dl>
 
-      <p v-if="analysis.partial" class="muted small">This repository is very large: the file list is partial, so some checks may be incomplete.</p>
+      <p v-if="analysis.partial" class="muted small">{{ $t('This repository is very large: the file list is partial, so some checks may be incomplete.') }}</p>
 
       <section v-for="group in grouped" :key="group.level" class="group">
-        <h3 class="group-title" :class="group.level">{{ group.title }} <span>{{ group.items.length }}</span></h3>
+        <h3 class="group-title" :class="group.level">{{ $t(group.title) }} <span>{{ group.items.length }}</span></h3>
         <ul class="findings">
           <li v-for="item in group.items" :key="item.id" class="finding" :class="item.level">
             <AppIcon :name="ICONS[item.level]" :size="17" class="finding-icon" />
             <div class="finding-body">
-              <p class="finding-title">{{ item.title }}</p>
-              <p v-if="item.detail" class="finding-detail">{{ item.detail }}</p>
+              <p class="finding-title">{{ $t(item.title) }}</p>
+              <p v-if="item.detail" class="finding-detail">{{ $t(item.detail) }}</p>
               <div v-if="item.fixes?.length || item.edit !== undefined" class="finding-actions">
                 <button
                   v-for="(fix, index) in item.fixes"
@@ -174,10 +174,10 @@ function firstFix(item: Finding) {
                   :disabled="running"
                   @click="apply(fix.patch, fix.label)"
                 >
-                  {{ fix.label }}
+                  {{ $t(fix.label) }}
                 </button>
-                <button v-if="item.edit !== undefined && !firstFix(item)" type="button" class="link-btn" @click="emit('goto', item.edit)">Edit settings</button>
-                <button v-else-if="item.edit !== undefined" type="button" class="link-btn" @click="emit('goto', item.edit)">or edit manually</button>
+                <button v-if="item.edit !== undefined && !firstFix(item)" type="button" class="link-btn" @click="emit('goto', item.edit)">{{ $t('Edit settings') }}</button>
+                <button v-else-if="item.edit !== undefined" type="button" class="link-btn" @click="emit('goto', item.edit)">{{ $t('or edit manually') }}</button>
               </div>
             </div>
           </li>
@@ -185,22 +185,22 @@ function firstFix(item: Finding) {
       </section>
 
       <section v-if="analysis.changes.length" class="group">
-        <h3 class="group-title">Recommended settings <span>{{ analysis.changes.length }}</span></h3>
-        <p class="muted small">What Deplay suggests for {{ analysis.detected.label }}. Optional: your own values are kept unless you apply a change.</p>
+        <h3 class="group-title">{{ $t('Recommended settings') }} <span>{{ analysis.changes.length }}</span></h3>
+        <p class="muted small">{{ $t('What Deplay suggests for {0}. Optional: your own values are kept unless you apply a change.', [analysis.detected.label]) }}</p>
         <table class="changes">
-          <thead><tr><th>Setting</th><th>Now</th><th>Recommended</th><th /></tr></thead>
+          <thead><tr><th>{{ $t('Setting') }}</th><th>{{ $t('Now') }}</th><th>{{ $t('Recommended') }}</th><th /></tr></thead>
           <tbody>
             <tr v-for="change in analysis.changes" :key="change.field">
               <td>{{ FIELD_LABEL[change.field] ?? change.label }}</td>
               <td class="mono now">{{ display(change.field, change.from) }}</td>
               <td class="mono rec">{{ display(change.field, change.to) }}</td>
-              <td><button type="button" class="link-btn" :disabled="running" @click="apply({ [change.field]: change.to }, change.label)">Apply</button></td>
+              <td><button type="button" class="link-btn" :disabled="running" @click="apply({ [change.field]: change.to }, change.label)">{{ $t('Apply') }}</button></td>
             </tr>
           </tbody>
         </table>
-        <button type="button" class="btn btn-small" :disabled="running" @click="applyAll">Apply all recommended settings</button>
+        <button type="button" class="btn btn-small" :disabled="running" @click="applyAll">{{ $t('Apply all recommended settings') }}</button>
       </section>
-      <p v-else-if="analysis.recommended" class="match"><AppIcon name="checkCircle" :size="14" /> Your settings match what Deplay recommends for this project.</p>
+      <p v-else-if="analysis.recommended" class="match"><AppIcon name="checkCircle" :size="14" /> {{ $t('Your settings match what Deplay recommends for this project.') }}</p>
 
       <section v-if="passed.length" class="group">
         <button type="button" class="passed-toggle" :aria-expanded="showPassed" @click="showPassed = !showPassed">
@@ -210,7 +210,7 @@ function firstFix(item: Finding) {
         <ul v-if="showPassed" class="findings passed">
           <li v-for="item in passed" :key="item.id" class="finding ok">
             <AppIcon name="checkCircle" :size="15" class="finding-icon" />
-            <div class="finding-body"><p class="finding-title">{{ item.title }}</p><p v-if="item.detail" class="finding-detail">{{ item.detail }}</p></div>
+            <div class="finding-body"><p class="finding-title">{{ $t(item.title) }}</p><p v-if="item.detail" class="finding-detail">{{ $t(item.detail) }}</p></div>
           </li>
         </ul>
       </section>
@@ -284,7 +284,7 @@ function firstFix(item: Finding) {
 
 .notice.warn {
   background: rgba(245, 158, 11, 0.1);
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .headline {
@@ -309,13 +309,13 @@ function firstFix(item: Finding) {
 .headline.bad {
   border-color: rgba(248, 113, 113, 0.4);
   background: rgba(248, 113, 113, 0.08);
-  color: #f87171;
+  color: var(--danger);
 }
 
 .headline.warn {
   border-color: rgba(245, 158, 11, 0.4);
   background: rgba(245, 158, 11, 0.08);
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .headline.ok {
@@ -386,11 +386,11 @@ function firstFix(item: Finding) {
 }
 
 .group-title.error {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .group-title.warn {
-  color: #fbbf24;
+  color: var(--warn-text);
 }
 
 .findings {
@@ -413,11 +413,11 @@ function firstFix(item: Finding) {
 }
 
 .finding.error {
-  border-left-color: #f87171;
+  border-left-color: var(--danger);
 }
 
 .finding.warn {
-  border-left-color: #f59e0b;
+  border-left-color: var(--warn);
 }
 
 .finding.info {
@@ -435,11 +435,11 @@ function firstFix(item: Finding) {
 }
 
 .finding.error .finding-icon {
-  color: #f87171;
+  color: var(--danger);
 }
 
 .finding.warn .finding-icon {
-  color: #f59e0b;
+  color: var(--warn);
 }
 
 .finding.info .finding-icon {

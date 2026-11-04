@@ -105,21 +105,21 @@ const isApex = (domain: string) => domain.split('.').length === 2
   <div class="pp-body">
     <div class="pp-head">
       <div>
-        <h3>Custom domains</h3>
-        <p class="pp-muted">Serve this project on your own domain, with a free HTTPS certificate that renews by itself. You prove you own the domain with a DNS record.</p>
+        <h3>{{ $t('Custom domains') }}</h3>
+        <p class="pp-muted">{{ $t('Serve this project on your own domain, with a free HTTPS certificate that renews by itself. You prove you own the domain with a DNS record.') }}</p>
       </div>
     </div>
 
-    <p v-if="data && !data.available" class="pp-note warn">Custom domains are not enabled on this server yet. The platform owner has to turn them on. {{ data.unavailableReason ? `(${data.unavailableReason})` : '' }}</p>
+    <p v-if="data && !data.available" class="pp-note warn">{{ $t('Custom domains are not enabled on this server yet. The platform owner has to turn them on.') }} {{ data.unavailableReason ? `(${data.unavailableReason})` : '' }}</p>
     <p v-if="failure" class="pp-note bad" role="alert">{{ failure }}</p>
 
     <form v-if="data?.available && data.domains.length < data.max" class="add" @submit.prevent="add">
       <div class="pp-field grow">
-        <label for="domain-input">Domain</label>
-        <input id="domain-input" v-model="input" class="pp-input mono" placeholder="monsite.com" maxlength="253" autocomplete="off" spellcheck="false">
+        <label for="domain-input">{{ $t('Domain') }}</label>
+        <input id="domain-input" v-model="input" class="pp-input mono" :placeholder="$t('monsite.com')" maxlength="253" autocomplete="off" spellcheck="false">
         <span v-if="fieldError" class="pp-err">{{ fieldError }}</span>
       </div>
-      <button type="submit" class="btn btn-primary" :disabled="busy || !input.trim()">{{ busy ? 'Adding…' : 'Add domain' }}</button>
+      <button type="submit" class="btn btn-primary" :disabled="busy || !input.trim()">{{ $t(busy ? 'Adding…' : 'Add domain') }}</button>
     </form>
 
     <ul v-if="data?.domains.length" class="list">
@@ -128,49 +128,49 @@ const isApex = (domain: string) => domain.split('.').length === 2
           <span class="pp-dot" :class="item.status === 'active' ? 'ok' : item.status === 'error' ? 'bad' : 'warn'" />
           <div class="pp-grow">
             <p class="pp-title"><a v-if="item.status === 'active'" :href="`https://${item.domain}`" target="_blank" rel="noopener" class="name">{{ item.domain }}</a><span v-else>{{ item.domain }}</span></p>
-            <p v-if="item.status === 'active' && item.certExpiresAt" class="pp-sub">HTTPS certificate valid until {{ adminDate(item.certExpiresAt) }}, renewed automatically.</p>
-            <p v-else-if="item.detail" class="pp-sub">{{ item.detail }}</p>
+            <p v-if="item.status === 'active' && item.certExpiresAt" class="pp-sub">{{ $t('HTTPS certificate valid until {0}, renewed automatically.', [adminDate(item.certExpiresAt)]) }}</p>
+            <p v-else-if="item.detail" class="pp-sub">{{ $t(item.detail) }}</p>
           </div>
           <span class="pp-chip" :class="STATUS[item.status].css">{{ STATUS[item.status].label }}</span>
         </div>
 
         <div v-if="item.status !== 'active'" class="dns">
-          <p class="pp-title small">1. Prove you own it: add this TXT record at your DNS provider</p>
+          <p class="pp-title small">{{ $t('1. Prove you own it: add this TXT record at your DNS provider') }}</p>
           <div class="rec">
-            <span class="k">Type</span><span class="v mono">TXT</span>
-            <span class="k">Name</span><span class="v mono">{{ item.txtName }}<button type="button" class="cp" @click="copy(item.txtName, `${item.id}n`)">{{ copied === `${item.id}n` ? 'Copied' : 'Copy' }}</button></span>
-            <span class="k">Value</span><span class="v mono">{{ item.txtValue }}<button type="button" class="cp" @click="copy(item.txtValue, `${item.id}v`)">{{ copied === `${item.id}v` ? 'Copied' : 'Copy' }}</button></span>
+            <span class="k">{{ $t('Type') }}</span><span class="v mono">{{ $t('TXT') }}</span>
+            <span class="k">{{ $t('Name') }}</span><span class="v mono">{{ item.txtName }}<button type="button" class="cp" @click="copy(item.txtName, `${item.id}n`)">{{ copied === `${item.id}n` ? 'Copied' : 'Copy' }}</button></span>
+            <span class="k">{{ $t('Value') }}</span><span class="v mono">{{ item.txtValue }}<button type="button" class="cp" @click="copy(item.txtValue, `${item.id}v`)">{{ copied === `${item.id}v` ? 'Copied' : 'Copy' }}</button></span>
           </div>
-          <p class="pp-title small">2. Point the domain to Deplay</p>
+          <p class="pp-title small">{{ $t('2. Point the domain to Deplay') }}</p>
           <div v-if="isApex(item.domain)" class="rec">
-            <span class="k">Type</span><span class="v mono">A</span>
-            <span class="k">Name</span><span class="v mono">@ ({{ item.domain }})</span>
-            <span class="k">Value</span><span class="v mono">{{ data.serverIps.v4.join(', ') || 'the server address' }}</span>
+            <span class="k">{{ $t('Type') }}</span><span class="v mono">A</span>
+            <span class="k">{{ $t('Name') }}</span><span class="v mono">@ ({{ item.domain }})</span>
+            <span class="k">{{ $t('Value') }}</span><span class="v mono">{{ data.serverIps.v4.join(', ') || 'the server address' }}</span>
           </div>
           <div v-if="isApex(item.domain) && data.serverIps.v6.length" class="rec">
-            <span class="k">Type</span><span class="v mono">AAAA</span>
-            <span class="k">Name</span><span class="v mono">@</span>
-            <span class="k">Value</span><span class="v mono">{{ data.serverIps.v6.join(', ') }}</span>
+            <span class="k">{{ $t('Type') }}</span><span class="v mono">{{ $t('AAAA') }}</span>
+            <span class="k">{{ $t('Name') }}</span><span class="v mono">@</span>
+            <span class="k">{{ $t('Value') }}</span><span class="v mono">{{ data.serverIps.v6.join(', ') }}</span>
           </div>
           <div v-if="!isApex(item.domain)" class="rec">
-            <span class="k">Type</span><span class="v mono">CNAME</span>
-            <span class="k">Name</span><span class="v mono">{{ item.domain.split('.')[0] }}</span>
-            <span class="k">Value</span><span class="v mono">{{ data.cnameTarget }}<button type="button" class="cp" @click="copy(data.cnameTarget, `${item.id}c`)">{{ copied === `${item.id}c` ? 'Copied' : 'Copy' }}</button></span>
+            <span class="k">{{ $t('Type') }}</span><span class="v mono">{{ $t('CNAME') }}</span>
+            <span class="k">{{ $t('Name') }}</span><span class="v mono">{{ item.domain.split('.')[0] }}</span>
+            <span class="k">{{ $t('Value') }}</span><span class="v mono">{{ data.cnameTarget }}<button type="button" class="cp" @click="copy(data.cnameTarget, `${item.id}c`)">{{ copied === `${item.id}c` ? 'Copied' : 'Copy' }}</button></span>
           </div>
-          <p class="pp-sub">If your DNS provider proxies traffic (for example the orange cloud at Cloudflare), turn the proxy off until the certificate is issued. Changes can take a few minutes to spread; this page updates by itself.</p>
+          <p class="pp-sub">{{ $t('If your DNS provider proxies traffic (for example the orange cloud at Cloudflare), turn the proxy off until the certificate is issued. Changes can take a few minutes to spread; this page updates by itself.') }}</p>
         </div>
 
         <div class="pp-actions tools">
-          <button v-if="item.status !== 'active'" type="button" class="btn btn-small" @click="check(item)">{{ item.status === 'error' ? 'Check again' : 'Check now' }}</button>
-          <button type="button" class="btn btn-small btn-danger" @click="toRemove = item">Remove</button>
+          <button v-if="item.status !== 'active'" type="button" class="btn btn-small" @click="check(item)">{{ $t(item.status === 'error' ? 'Check again' : 'Check now') }}</button>
+          <button type="button" class="btn btn-small btn-danger" @click="toRemove = item">{{ $t('Remove') }}</button>
         </div>
       </li>
     </ul>
-    <p v-else-if="data?.available" class="pp-muted">No custom domain yet. You can add up to {{ data.max }}.</p>
+    <p v-else-if="data?.available" class="pp-muted">{{ $t('No custom domain yet. You can add up to {0}.', [data.max]) }}</p>
 
     <ConfirmDialog
       :open="!!toRemove"
-      title="Remove this domain?"
+      :title="$t('Remove this domain?')"
       :message="toRemove ? `${toRemove.domain} stops serving this project and its certificate is deleted. Your DNS records stay as they are: remove them at your provider if you no longer need them.` : ''"
       confirm-label="Remove"
       danger
@@ -205,7 +205,7 @@ const isApex = (domain: string) => domain.split('.').length === 2
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--tint-1);
 }
 
 .top {
