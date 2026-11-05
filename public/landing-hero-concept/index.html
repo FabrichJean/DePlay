@@ -166,6 +166,104 @@
   .apk-note{min-height:22px;margin-top:14px !important;font-size:14px !important}
   .apk-note a{color:var(--accent-light);font-weight:600}
   #apkBtn{cursor:pointer;border-width:0 0 3px;border-style:solid;border-color:var(--accent-dark);font-family:inherit} #apkBtn[disabled]{opacity:.7;cursor:progress}
+
+  /* Application Android : scène avec trois téléphones (captures réelles de l'application) et pastilles flottantes */
+  .apk-stage{position:relative;width:100%;max-width:540px;margin:0 auto;aspect-ratio:1/1.08;isolation:isolate}
+  .apk-glow{position:absolute;inset:6% 4% 2%;z-index:-1;border-radius:50%;filter:blur(46px);opacity:.9;
+    background:radial-gradient(closest-side,rgba(59,130,246,.55),rgba(6,182,212,.22) 60%,transparent 78%)}
+  .apk-ring{position:absolute;inset:0;z-index:-1;border-radius:36px;border:1px solid var(--border);
+    background-image:radial-gradient(var(--dots) 1.2px,transparent 1.6px);background-size:11px 11px;
+    -webkit-mask-image:radial-gradient(ellipse 70% 62% at 50% 50%,#000,transparent 78%);mask-image:radial-gradient(ellipse 70% 62% at 50% 50%,#000,transparent 78%);border-color:transparent}
+  .phone{position:absolute;bottom:2%;width:var(--w);aspect-ratio:9/19.2;padding:2.1%;border-radius:11% / 5.2%;
+    background:linear-gradient(160deg,#2b2b31,#0a0a0c 55%);box-shadow:0 0 0 1px rgba(255,255,255,.16) inset,0 40px 70px -28px rgba(8,10,30,.7),0 10px 24px -10px rgba(8,10,30,.5);
+    transform:translateX(var(--x,0)) rotate(var(--r,0deg));transform-origin:50% 100%}
+  .phone::after{content:'';position:absolute;top:3.4%;left:50%;width:4.2%;aspect-ratio:1;border-radius:50%;background:#050506;transform:translateX(-50%);box-shadow:0 0 0 1px rgba(255,255,255,.08)}
+  .phone img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:9% / 4.4%;background:#050506}
+  .phone.p-mid{--w:42%;left:29%;z-index:3}
+  .phone.p-left{--w:34%;left:1%;--r:-7deg;z-index:2;bottom:7%}
+  .phone.p-right{--w:34%;right:1%;--r:7deg;z-index:2;bottom:7%}
+
+  /* Écrans de l'application dessinés en HTML (mêmes jetons que l'app) : tailles en cqw, relatives à la largeur du téléphone */
+  .phone{container-type:inline-size}
+  .scr{position:relative;width:100%;height:100%;overflow:hidden;border-radius:9% / 4.4%;background:#050506;color:#f2f2f2;font-family:var(--sans);padding:9cqw 6cqw 0;line-height:1.2;text-align:left}
+  .scr *{box-sizing:border-box}
+  .scr .s-sb{position:absolute;top:3.2cqw;left:7cqw;right:7cqw;display:flex;justify-content:space-between;font-size:3cqw;font-weight:600;color:#f2f2f2}
+  .scr .s-sb i{font-style:normal;letter-spacing:-.02em;opacity:.9}
+  .scr h3{margin:5cqw 0 0;font-size:8.6cqw;font-weight:700;letter-spacing:-.04em;line-height:1.05}
+  .scr .s-sub{margin:1.2cqw 0 0;font-size:3.5cqw;color:#8b8b93}
+  .scr .s-card{margin-top:3.6cqw;border:1px solid #1b1b1f;background:#0b0b0d;border-radius:4.2cqw;padding:3.6cqw 4cqw}
+  .scr .s-ok{border-color:rgba(34,199,138,.32);background:rgba(34,199,138,.05)}
+  .scr .s-head{display:flex;align-items:center;gap:2.4cqw;font-size:4.2cqw;font-weight:600;letter-spacing:-.02em}
+  .scr .s-dot{width:2.4cqw;height:2.4cqw;border-radius:50%;background:#22c78a;box-shadow:0 0 0 1.2cqw rgba(34,199,138,.18)}
+  .scr .s-mut{font-size:3.1cqw;color:#8b8b93}
+  .scr .s-bars{display:flex;gap:.7cqw;margin-top:3cqw;height:8cqw}
+  .scr .s-bars b{flex:1;border-radius:1cqw;background:#22c78a}
+  .scr .s-bars b.s-w{background:#f59e0b}
+  .scr .s-row3{display:grid;grid-template-columns:repeat(3,1fr);gap:2cqw;margin-top:3cqw}
+  .scr .s-k{font-size:2.5cqw;letter-spacing:.08em;color:#8b8b93;text-transform:uppercase}
+  .scr .s-v{margin-top:1cqw;font-family:var(--mono);font-size:4.4cqw;font-weight:500;letter-spacing:-.03em}
+  .scr .s-tiles{display:grid;grid-template-columns:1fr 1fr;gap:2.6cqw;margin-top:2.8cqw}
+  .scr .s-tile{border:1px solid #1b1b1f;background:#0b0b0d;border-radius:4cqw;padding:3.2cqw 3.4cqw;overflow:hidden}
+  .scr .s-tile .s-big{margin-top:1.2cqw;font-family:var(--mono);font-size:6.6cqw;font-weight:500;letter-spacing:-.04em}
+  .scr .s-tile .s-mut{margin-top:.6cqw}
+  .scr .s-tile svg{display:block;width:100%;height:9cqw;margin-top:2cqw}
+  .scr .s-good{color:#22c78a}
+  .scr .s-tabs{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-around;padding:2.6cqw 2cqw 4.4cqw;background:#0b0b0d;border-top:1px solid #1b1b1f;font-size:2.7cqw;color:#8b8b93}
+  .scr .s-tabs span{display:flex;flex-direction:column;align-items:center;gap:1.1cqw}
+  .scr .s-tabs span::before{content:'';width:8cqw;height:5cqw;border-radius:3cqw;background:#1b1b1f}
+  .scr .s-tabs span.s-on{color:#7db0ff}
+  .scr .s-tabs span.s-on::before{background:rgba(59,130,246,.3)}
+  .scr .s-search{margin-top:3.4cqw;border:1px solid #1b1b1f;background:#0b0b0d;border-radius:3.4cqw;padding:3cqw 3.4cqw;font-size:3.4cqw;color:#54545c}
+  .scr .s-chips{display:flex;gap:1.8cqw;margin-top:2.6cqw;font-size:3cqw}
+  .scr .s-chips span{padding:1.5cqw 3cqw;border:1px solid #1b1b1f;border-radius:99px;color:#8b8b93;background:#0b0b0d;white-space:nowrap}
+  .scr .s-chips span.s-on{color:#7db0ff;border-color:rgba(59,130,246,.45);background:rgba(59,130,246,.14)}
+  .scr .s-proj{display:flex;align-items:center;gap:3cqw;margin-top:2.4cqw;border:1px solid #1b1b1f;background:#0b0b0d;border-radius:4cqw;padding:2.6cqw 3cqw}
+  .scr .s-av{flex:none;width:10cqw;height:10cqw;border-radius:3cqw;display:grid;place-items:center;font-weight:700;font-size:4.4cqw;background:hsl(var(--h) 38% 15%);color:hsl(var(--h) 70% 76%);border:1px solid hsl(var(--h) 30% 24%)}
+  .scr .s-proj b{display:block;font-size:3.9cqw;font-weight:600;letter-spacing:-.02em}
+  .scr .s-proj .s-u{font-family:var(--mono);font-size:2.6cqw;color:#8b8b93;margin-top:.5cqw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .scr .s-proj .s-st{font-size:2.8cqw;margin-top:.5cqw;color:#8b8b93}
+  .scr .s-proj .s-st.s-b{color:#60a5fa} .scr .s-proj .s-st.s-a{color:#f59e0b}
+  .scr .s-proj > div:nth-child(2){flex:1;min-width:0}
+  .scr .s-proj svg{flex:none;width:15cqw;height:7cqw}
+  .scr .s-kp{display:grid;grid-template-columns:1fr 1fr;gap:2.4cqw;margin-top:3cqw}
+  .scr .s-kp .s-tile .s-big{font-size:6cqw}
+  .scr .s-act{display:flex;align-items:center;justify-content:space-between;gap:2cqw;padding:2.3cqw 0;font-size:3.1cqw;border-top:1px solid #1b1b1f}
+  .scr .s-act:first-of-type{border-top:0}
+  .scr .s-act code{font-family:var(--mono);font-size:2.8cqw;color:#7db0ff}
+  .scr .s-act em{font-style:normal;color:#8b8b93;font-size:2.7cqw;white-space:nowrap}
+  .apk-badge{position:absolute;z-index:4;display:flex;align-items:center;gap:11px;padding:11px 14px 11px 11px;border-radius:16px;
+    background:var(--paper);border:1px solid var(--border-strong);box-shadow:var(--shadow);font-size:13px;line-height:1.25;white-space:nowrap}
+  .apk-badge b{display:block;font-weight:600;font-size:13.5px;letter-spacing:-.1px}
+  .apk-badge small{display:block;color:var(--muted);font-size:12px;font-family:var(--mono)}
+  .apk-badge .bi{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;color:#fff}
+  .apk-badge.file{left:-3%;top:1%}
+  .apk-badge.file .bi{background:linear-gradient(135deg,#3b82f6,#06b6d4)}
+  .apk-badge.sign{right:-2%;top:3%}
+  .apk-badge.sign .bi{background:linear-gradient(135deg,#0f9d6c,#22c78a)}
+  .apk-badge.mode{right:6%;bottom:-3%;padding:9px 14px}
+  .apk-badge.mode .bi{background:linear-gradient(135deg,#17171a 50%,#f4f4f6 50%);border:1px solid var(--border-strong);width:26px;height:26px;border-radius:50%}
+  .apk-badge.lang{left:2%;bottom:-2%;padding:9px 14px}
+  .apk-badge.lang .bi{background:var(--tint);color:var(--accent-light);font-family:var(--mono);font-size:11px;font-weight:600;width:auto;padding:0 8px;height:26px;border-radius:8px;letter-spacing:.04em}
+  @media (prefers-reduced-motion:no-preference){
+    .apk-badge{animation:apk-float 6s ease-in-out infinite}
+    .apk-badge.sign{animation-delay:-2s} .apk-badge.mode{animation-delay:-4s} .apk-badge.lang{animation-delay:-3s}
+    @keyframes apk-float{0%,100%{translate:0 0}50%{translate:0 -7px}}
+  }
+  .apk-lower{display:grid;grid-template-columns:1fr 1fr;gap:28px;margin-top:56px;padding:28px 30px;border-radius:24px;background:var(--tint-2);border:1px solid var(--border)}
+  .apk-lower .apk-steps{padding:0 0 0 18px;border-top:0}
+  .apk-points{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 0;padding:0;list-style:none}
+  .apk-points li{display:inline-flex;align-items:center;gap:7px;padding:7px 12px;border:1px solid var(--border);border-radius:999px;background:var(--paper);font-size:13px;color:var(--soft)}
+  .apk-points li::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  @media (max-width:900px){
+    .apk-lower{grid-template-columns:1fr}
+    .apk-badge.file{left:0} .apk-badge.sign{right:0}
+  }
+  @media (max-width:520px){
+    .apk-badge{font-size:11.5px;padding:8px 10px 8px 8px;gap:8px} .apk-badge b{font-size:12px} .apk-badge small{font-size:10.5px} .apk-badge .bi{width:30px;height:30px;border-radius:9px}
+    .apk-stage{width:calc(100% - 28px)}
+    .apk-badge.sign{top:2%;right:-2%} .apk-badge.file{top:0;left:-2%}
+    .apk-badge.mode,.apk-badge.lang{display:none}
+  }
   .check-card{background:var(--paper);border:1px solid var(--border-strong);border-radius:16px;padding:22px 24px}
   .check-card h4{margin:0 0 14px;font-size:15px;font-weight:600}
   .check-card ul{list-style:none;margin:0;padding:0}
@@ -557,26 +655,90 @@
           <p data-i18n="apk.lede">Follow your sites and services, read build logs live and redeploy from your phone. The app connects with a token you create in Settings, and is signed so Android can verify it.</p>
           <div class="acts"><button type="button" class="btn-cta" id="apkBtn"><span data-i18n="apk.btn">Download for Android</span> <span aria-hidden="true">↓</span></button></div>
           <p class="apk-note" id="apkNote" role="status" aria-live="polite"></p>
+          <ul class="apk-points">
+            <li data-i18n="apk.pt.manage">Create and manage projects</li>
+            <li data-i18n="apk.pt.logs">Live build logs</li>
+            <li data-i18n="apk.pt.admin">Admin tools</li>
+            <li data-i18n="apk.pt.update">Updates in the app</li>
+          </ul>
         </div>
-        <div class="panel">
-          <div class="apk-card">
-            <div class="apk-head">
-              <span class="apk-ico"><svg width="28" height="29" viewBox="12 26 103 108" fill="none" aria-hidden="true"><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="url(#dpl)"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="url(#dpl)" opacity="0.92"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="url(#dpl)"/></svg></span>
-              <div><b data-i18n="apk.card.name">Deplay for Android</b><small>fabrich.site</small></div>
+        <div class="apk-stage">
+          <div class="apk-glow"></div>
+          <div class="apk-ring"></div>
+          <div class="phone p-left"><div class="scr" role="img" aria-label="" data-i18n-alt="apk.alt.projects">
+            <div class="s-sb"><i>9:41</i><i>●●●</i></div>
+            <h3 data-i18n="apk.s.projects">Projects</h3>
+            <p class="s-sub" data-i18n="apk.s.ws">5 in your workspace</p>
+            <div class="s-search" data-i18n="apk.s.search">Search projects</div>
+            <div class="s-chips"><span class="s-on" data-i18n="apk.s.all">All</span><span data-i18n="apk.s.sitesc">Websites</span><span data-i18n="apk.s.svc">Services</span></div>
+            <div class="s-proj" style="--h:215"><span class="s-av">P</span><div><b>portfolio</b><div class="s-u">portfolio.fabrich.site</div><div class="s-st" data-i18n="apk.s.live">Live</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4 L100 30 L0 30Z" fill="url(#b1)"/><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:340"><span class="s-av">A</span><div><b>api-gateway</b><div class="s-u">api-gateway.fabrich.site</div><div class="s-st s-b" data-i18n="apk.s.building">Building</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6 L100 30 L0 30Z" fill="url(#b2)"/><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:190"><span class="s-av">D</span><div><b>docs-site</b><div class="s-u">docs-site.fabrich.site</div><div class="s-st s-a" data-i18n="apk.s.attn">Attention</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 20 L12 12 L24 22 L36 8 L48 20 L60 6 L72 18 L84 5 L100 14 L100 30 L0 30Z" fill="url(#b3)"/><path d="M0 20 L12 12 L24 22 L36 8 L48 20 L60 6 L72 18 L84 5 L100 14" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:120"><span class="s-av">S</span><div><b>sandbox</b><div class="s-u">Shell</div><div class="s-st" data-i18n="apk.s.live">Live</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4 L100 30 L0 30Z" fill="url(#b4)"/><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:160"><span class="s-av">M</span><div><b>media-bucket</b><div class="s-u">Bucket</div><div class="s-st " data-i18n="apk.s.live">Live</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6 L100 30 L0 30Z" fill="url(#b5)"/><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:280"><span class="s-av">B</span><div><b>blog</b><div class="s-u">blog.fabrich.site</div><div class="s-st " data-i18n="apk.s.live">Live</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b6" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6 L100 30 L0 30Z" fill="url(#b6)"/><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-proj" style="--h:50"><span class="s-av">W</span><div><b>worker-queue</b><div class="s-u">Service</div><div class="s-st " data-i18n="apk.s.live">Live</div></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="b7" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6 L100 30 L0 30Z" fill="url(#b7)"/><path d="M0 22 L15 19 L30 21 L45 14 L60 16 L75 9 L100 6" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            <div class="s-tabs"><span data-i18n="apk.s.t.home">Home</span><span class="s-on" data-i18n="apk.s.t.proj">Projects</span><span data-i18n="apk.s.t.dep">Deploys</span><span data-i18n="apk.s.t.acc">Account</span></div>
+          </div></div>
+          <div class="phone p-right"><div class="scr" role="img" aria-label="" data-i18n-alt="apk.alt.admin">
+            <div class="s-sb"><i>9:41</i><i>●●●</i></div>
+            <h3 data-i18n="apk.s.admin">Admin center</h3>
+            <p class="s-sub" data-i18n="apk.s.admin.d">The whole platform</p>
+            <div class="s-kp">
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.accounts">Accounts</div><div class="s-big">128</div><div class="s-mut s-good">+9</div></div>
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.projects">Projects</div><div class="s-big">342</div><div class="s-mut">301 live</div></div>
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.deploys24">Deploys 24h</div><div class="s-big">87</div><div class="s-mut">2 failed</div></div>
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.storage">Storage</div><div class="s-big">41 GB</div><div class="s-mut">46 %</div></div>
             </div>
-            <dl class="apk-meta">
-              <dt data-i18n="apk.card.version">Version</dt><dd id="apkVersion">—</dd>
-              <dt data-i18n="apk.card.size">Size</dt><dd id="apkSize">—</dd>
-              <dt data-i18n="apk.card.req">Requires</dt><dd data-i18n="apk.card.req.v">Android 8.0 or later</dd>
-              <dt data-i18n="apk.card.sha">SHA-256</dt><dd class="mono" id="apkSha">—</dd>
-            </dl>
-            <ol class="apk-steps">
-              <li data-i18n="apk.step.1">Download the file, then open it. Android asks once to allow installs from your browser.</li>
-              <li data-i18n="apk.step.2">Create a token in Settings → CLI tokens on the platform.</li>
-              <li data-i18n="apk.step.3">Paste it in the app: your projects appear.</li>
-            </ol>
+            <div class="s-card"><div class="s-head" data-i18n="apk.s.recent">Recent activity</div>
+              <div class="s-act"><code>project.suspend</code><em>12 min</em></div>
+              <div class="s-act"><code>user.unsuspend</code><em>1 h</em></div>
+              <div class="s-act"><code>app.release.publish</code><em>3 h</em></div>
+            </div>
+            <div class="s-card"><div class="s-act"><span data-i18n="apk.s.worker">Build worker</span><em>3 / 4</em></div><div class="s-act"><span data-i18n="apk.s.shells">Shell server</span><em>5 / 20</em></div><div class="s-act"><span data-i18n="apk.s.sec">Sentinel</span><em class="s-good">OK</em></div></div>
+            <div class="s-tabs"><span data-i18n="apk.s.t.home">Home</span><span data-i18n="apk.s.t.proj">Projects</span><span data-i18n="apk.s.t.dep">Deploys</span><span class="s-on" data-i18n="apk.s.t.acc">Account</span></div>
+          </div></div>
+          <div class="phone p-mid"><div class="scr" role="img" aria-label="" data-i18n-alt="apk.alt.home">
+            <div class="s-sb"><i>9:41</i><i>●●●</i></div>
+            <h3 data-i18n="apk.s.greet">Good evening</h3>
+            <p class="s-sub" data-i18n="apk.s.count">12 projects on Deplay</p>
+            <div class="s-card s-ok"><div class="s-head"><span class="s-dot"></span><span data-i18n="apk.s.ok">All systems operational</span></div>
+              <div class="s-bars"><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b class="s-w"></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b><b></b></div>
+              <div class="s-row3"><div><div class="s-k" data-i18n="apk.s.up">Uptime</div><div class="s-v">99.97%</div></div><div><div class="s-k" data-i18n="apk.s.lat">Latency</div><div class="s-v">118 ms</div></div><div><div class="s-k" data-i18n="apk.s.sites">Sites up</div><div class="s-v">6/6</div></div></div></div>
+            <div class="s-tiles">
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.visits">Visits</div><div class="s-big">7,652</div><div class="s-mut">14 d</div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4 L100 30 L0 30Z" fill="url(#a1)"/><path d="M0 24 L10 21 L20 22 L30 15 L40 16 L50 13 L60 15 L70 12 L80 13 L90 8 L100 4" fill="none" stroke="#3b82f6" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+              <div class="s-tile"><div class="s-k" data-i18n="apk.s.builds">Builds</div><div class="s-big">19</div><div class="s-mut s-good">89 %</div><svg viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="a2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#22c78a" stop-opacity=".35"/><stop offset="1" stop-color="#22c78a" stop-opacity="0"/></linearGradient></defs><path d="M0 20 L12 12 L24 22 L36 8 L48 20 L60 6 L72 18 L84 5 L100 14 L100 30 L0 30Z" fill="url(#a2)"/><path d="M0 20 L12 12 L24 22 L36 8 L48 20 L60 6 L72 18 L84 5 L100 14" fill="none" stroke="#22c78a" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+            </div>
+<div class="s-card"><div class="s-k" data-i18n="apk.s.last14">Last 14 days</div><div class="s-big" style="font-size:6.2cqw">7,652 <span class="s-mut" data-i18n="apk.s.visits.l">visits</span></div><svg viewBox="0 0 100 30" preserveAspectRatio="none" style="display:block;width:100%;height:14cqw;margin-top:2cqw" aria-hidden="true"><rect x="0.0" y="24.8" width="5" height="5.2" rx="1.2" fill="#3b82f6" opacity="0.50"/><rect x="7.2" y="21.2" width="5" height="8.8" rx="1.2" fill="#3b82f6" opacity="0.54"/><rect x="14.4" y="23.0" width="5" height="7.0" rx="1.2" fill="#3b82f6" opacity="0.57"/><rect x="21.6" y="17.8" width="5" height="12.2" rx="1.2" fill="#3b82f6" opacity="0.61"/><rect x="28.8" y="19.5" width="5" height="10.5" rx="1.2" fill="#3b82f6" opacity="0.64"/><rect x="36.0" y="16.0" width="5" height="14.0" rx="1.2" fill="#3b82f6" opacity="0.68"/><rect x="43.2" y="21.2" width="5" height="8.8" rx="1.2" fill="#3b82f6" opacity="0.71"/><rect x="50.4" y="14.2" width="5" height="15.8" rx="1.2" fill="#3b82f6" opacity="0.75"/><rect x="57.6" y="17.8" width="5" height="12.2" rx="1.2" fill="#3b82f6" opacity="0.79"/><rect x="64.8" y="12.5" width="5" height="17.5" rx="1.2" fill="#3b82f6" opacity="0.82"/><rect x="72.0" y="16.0" width="5" height="14.0" rx="1.2" fill="#3b82f6" opacity="0.86"/><rect x="79.2" y="9.0" width="5" height="21.0" rx="1.2" fill="#3b82f6" opacity="0.89"/><rect x="86.4" y="10.8" width="5" height="19.2" rx="1.2" fill="#3b82f6" opacity="0.93"/><rect x="93.6" y="2.0" width="5" height="28.0" rx="1.2" fill="#06b6d4" opacity="0.96"/></svg></div>
+            <div class="s-card"><div class="s-head" style="font-size:3.6cqw"><span class="s-dot" style="background:#60a5fa;box-shadow:0 0 0 1.2cqw rgba(96,165,250,.18)"></span><span>api-gateway</span><span class="s-mut" style="margin-left:auto" data-i18n="apk.s.building">Building</span></div></div>
+            <div class="s-tabs"><span class="s-on" data-i18n="apk.s.t.home">Home</span><span data-i18n="apk.s.t.proj">Projects</span><span data-i18n="apk.s.t.dep">Deploys</span><span data-i18n="apk.s.t.acc">Account</span></div>
+          </div></div>
+          <div class="apk-badge file">
+            <span class="bi"><svg width="22" height="23" viewBox="12 26 103 108" fill="none" aria-hidden="true"><path d="M28 35C24.7 33.1 20.5 35.5 20.5 39.3V61.1C20.5 63.5 21.8 65.7 23.9 66.9L67.4 92.1C70.7 94 74.8 91.6 74.8 87.8V66C74.8 63.6 73.6 61.4 71.5 60.2L28 35Z" fill="#fff"/><path d="M28 125C24.7 126.9 20.5 124.5 20.5 120.7V98.9C20.5 96.5 21.8 94.3 23.9 93.1L67.4 67.9C70.7 66 74.8 68.4 74.8 72.2V94C74.8 96.4 73.6 98.6 71.5 99.8L28 125Z" fill="#fff" opacity="0.9"/><path d="M67.4 92.1L103.2 71.4C106.5 69.5 106.5 64.7 103.2 62.8L67.4 42.1C64.1 40.2 60 42.6 60 46.4V87.8C60 91.6 64.1 94 67.4 92.1Z" fill="#fff"/></svg></span>
+            <span><b id="apkFile">deplay.apk</b><small id="apkFileSize">APK</small></span>
           </div>
+          <div class="apk-badge sign">
+            <span class="bi"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4 6v6c0 4.6 3.2 7.8 8 9 4.8-1.2 8-4.4 8-9V6z"/><path d="m8.6 12 2.4 2.4 4.4-4.8"/></svg></span>
+            <span><b data-i18n="apk.badge.signed">Signed app</b><small data-i18n="apk.badge.signed.d">SHA-256 published</small></span>
+          </div>
+          <div class="apk-badge mode"><span class="bi"></span><span><b data-i18n="apk.badge.theme">Light &amp; dark</b></span></div>
+          <div class="apk-badge lang"><span class="bi">EN · FR</span><span><b data-i18n="apk.badge.lang">English &amp; French</b></span></div>
         </div>
+      </div>
+
+      <div class="apk-lower">
+        <dl class="apk-meta">
+          <dt data-i18n="apk.card.name">Deplay for Android</dt><dd>fabrich.site</dd>
+          <dt data-i18n="apk.card.version">Version</dt><dd id="apkVersion">—</dd>
+          <dt data-i18n="apk.card.size">Size</dt><dd id="apkSize">—</dd>
+          <dt data-i18n="apk.card.req">Requires</dt><dd data-i18n="apk.card.req.v">Android 8.0 or later</dd>
+          <dt data-i18n="apk.card.sha">SHA-256</dt><dd class="mono" id="apkSha">—</dd>
+        </dl>
+        <ol class="apk-steps">
+          <li data-i18n="apk.step.1">Download the file, then open it. Android asks once to allow installs from your browser.</li>
+          <li data-i18n="apk.step.2">Create a token in Settings → CLI tokens on the platform.</li>
+          <li data-i18n="apk.step.3">Paste it in the app: your projects appear.</li>
+        </ol>
       </div>
     </section>
 
@@ -653,6 +815,8 @@
         document.getElementById('apkVersion').textContent = info.release.version
         document.getElementById('apkSize').textContent = (info.release.bytes / 1048576).toFixed(1) + ' MB'
         document.getElementById('apkSha').textContent = info.release.sha256
+        document.getElementById('apkFile').textContent = 'deplay-' + info.release.version + '.apk'
+        document.getElementById('apkFileSize').textContent = (info.release.bytes / 1048576).toFixed(1) + ' MB'
         if (!note.dataset.state) show(minutes(t('apk.note.how')))
       }
 

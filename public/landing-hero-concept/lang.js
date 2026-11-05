@@ -131,6 +131,24 @@ window.DEPLAY_I18N = {
     'apk.step.1': 'Download the file, then open it. Android asks once to allow installs from your browser.',
     'apk.step.2': 'Create a token in Settings → CLI tokens on the platform.',
     'apk.step.3': 'Paste it in the app: your projects appear.',
+    'apk.badge.signed': 'Signed app',
+    'apk.badge.signed.d': 'SHA-256 published',
+    'apk.badge.theme': 'Light &amp; dark',
+    'apk.badge.lang': 'English &amp; French',
+    'apk.pt.manage': 'Create and manage projects',
+    'apk.pt.logs': 'Live build logs',
+    'apk.pt.admin': 'Admin tools',
+    'apk.pt.update': 'Updates in the app',
+    'apk.alt.home': 'Deplay for Android: home screen with uptime, visits and builds',
+    'apk.alt.projects': 'Deplay for Android: the list of your projects',
+    'apk.alt.admin': 'Deplay for Android: the admin center',
+    'apk.s.greet': 'Good evening', 'apk.s.count': '12 projects on Deplay', 'apk.s.ok': 'All systems operational',
+    'apk.s.up': 'Uptime', 'apk.s.lat': 'Latency', 'apk.s.sites': 'Sites up', 'apk.s.visits': 'Visits', 'apk.s.builds': 'Builds',
+    'apk.s.t.home': 'Home', 'apk.s.t.proj': 'Projects', 'apk.s.t.dep': 'Deploys', 'apk.s.t.acc': 'Account',
+    'apk.s.projects': 'Projects', 'apk.s.ws': '5 in your workspace', 'apk.s.search': 'Search projects', 'apk.s.all': 'All',
+    'apk.s.sitesc': 'Websites', 'apk.s.svc': 'Services', 'apk.s.live': 'Live', 'apk.s.building': 'Building', 'apk.s.attn': 'Attention',
+    'apk.s.admin': 'Admin center', 'apk.s.admin.d': 'The whole platform', 'apk.s.accounts': 'Accounts', 'apk.s.deploys24': 'Deploys 24h',
+    'apk.s.storage': 'Storage', 'apk.s.recent': 'Recent activity', 'apk.s.last14': 'Last 14 days', 'apk.s.worker': 'Build worker', 'apk.s.shells': 'Shell server', 'apk.s.sec': 'Sentinel', 'apk.s.visits.l': 'visits',
     'cli.t.login': '✔ Logged in',
     'cli.t.pack': '› Packing 12 files',
     'cli.t.up': '› Uploading',
@@ -421,6 +439,24 @@ window.DEPLAY_I18N = {
     'apk.step.1': 'Téléchargez le fichier puis ouvrez-le. Android demande une fois d’autoriser les installations depuis votre navigateur.',
     'apk.step.2': 'Créez un jeton dans Paramètres → CLI tokens sur la plateforme.',
     'apk.step.3': 'Collez-le dans l’application : vos projets apparaissent.',
+    'apk.badge.signed': 'Application signée',
+    'apk.badge.signed.d': 'SHA-256 publié',
+    'apk.badge.theme': 'Clair &amp; sombre',
+    'apk.badge.lang': 'Français &amp; anglais',
+    'apk.pt.manage': 'Créer et gérer vos projets',
+    'apk.pt.logs': 'Journaux de build en direct',
+    'apk.pt.admin': 'Outils d’administration',
+    'apk.pt.update': 'Mises à jour dans l’application',
+    'apk.alt.home': 'Deplay pour Android : écran d’accueil avec disponibilité, visites et builds',
+    'apk.alt.projects': 'Deplay pour Android : la liste de vos projets',
+    'apk.alt.admin': 'Deplay pour Android : le centre d’administration',
+    'apk.s.greet': 'Bonsoir', 'apk.s.count': '12 projets sur Deplay', 'apk.s.ok': 'Tous les systèmes fonctionnent',
+    'apk.s.up': 'Disponibilité', 'apk.s.lat': 'Latence', 'apk.s.sites': 'Sites en ligne', 'apk.s.visits': 'Visites', 'apk.s.builds': 'Builds',
+    'apk.s.t.home': 'Accueil', 'apk.s.t.proj': 'Projets', 'apk.s.t.dep': 'Déploiements', 'apk.s.t.acc': 'Compte',
+    'apk.s.projects': 'Projets', 'apk.s.ws': '5 dans votre espace', 'apk.s.search': 'Rechercher des projets', 'apk.s.all': 'Tous',
+    'apk.s.sitesc': 'Sites web', 'apk.s.svc': 'Services', 'apk.s.live': 'En ligne', 'apk.s.building': 'En construction', 'apk.s.attn': 'Attention',
+    'apk.s.admin': 'Centre d’administration', 'apk.s.admin.d': 'Toute la plateforme', 'apk.s.accounts': 'Comptes', 'apk.s.deploys24': 'Déploiements 24 h',
+    'apk.s.storage': 'Stockage', 'apk.s.recent': 'Activité récente', 'apk.s.last14': '14 derniers jours', 'apk.s.worker': 'Worker de build', 'apk.s.shells': 'Serveur de shells', 'apk.s.sec': 'Sentinelle', 'apk.s.visits.l': 'visites',
     'cli.t.login': '✔ Connecté',
     'cli.t.pack': '› Préparation de 12 fichiers',
     'cli.t.up': '› Envoi',
@@ -595,6 +631,10 @@ window.DEPLAY_I18N = {
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
       var key = el.getAttribute('data-i18n')
       if (dict[key] != null) el.innerHTML = dict[key]
+    })
+    document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
+      var key = el.getAttribute('data-i18n-alt')
+      if (dict[key] != null) el.setAttribute(el.tagName === 'IMG' ? 'alt' : 'aria-label', dict[key])
     })
     // Pages légales : un bloc de texte par langue
     document.querySelectorAll('[data-lang-only]').forEach(function (el) {
