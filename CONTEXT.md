@@ -121,6 +121,10 @@ Limite d'upload : **200 Mo** (constante dans la route et dans le formulaire).
 - `subdomain` (VPS) : `https://<nom>.fabrich.site`. Site statique copié dans `DEPLOY_SITES_DIR/<nom>` (lecture pour `www`), serveur Nitro sur un port 8100–9999, puis `sudo -n nginx-site.sh install-static|install-node`. Le worker supprime aussi les configurations nginx des projets supprimés (`cleanupOrphanSites`).
 
 **Isolation** (`BUILD_ISOLATION`) : `docker` par défaut (clone, install et build dans un conteneur, sans secret) ; `none` uniquement en local.
+En production, la commande `docker` appelée par le worker est en réalité **Podman rootless** : `/opt/deplay/bin/docker`
+(en tête du `PATH` des services) est un script d'une ligne qui `exec /usr/bin/podman "$@"`. Podman est rootless par
+nature (pas de démon, namespaces utilisateur via `/etc/subuid`/`subgid`) — plus simple à opérer qu'un vrai `dockerd`
+rootless, qui lui exige un démon par utilisateur. Voir §8 et §9 (vérifié de nouveau le 2026-11-07).
 
 ## 6 bis. Le shell des projets (`worker/shell-gateway.mjs`)
 
@@ -245,6 +249,12 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 - Liens symboliques supprimés après la préparation ; service statique qui refuse les chemins réels hors du dossier publié.
 - Chemins d'upload validés (pas de `..`), limite de 200 Mo, dossiers inutiles exclus.
 - Noms réservés lus dans `config/reserved-names.txt` (source unique, à la création et dans `nginx-site.sh`), plus une vérification nginx à l'exécution.
+- **Isolation rootless pour l'utilisateur `deplay`** (vérifié le 2026-11-07) : `deplay` n'est pas, et n'a jamais été,
+  dans le groupe `docker` (équivaut à root) — `uid=997(deplay) gid=987(deplay) groups=987(deplay)`. Les conteneurs
+  tournent via **Podman rootless** (`/opt/deplay/bin/docker` → `podman`, voir §6), avec `/etc/subuid`/`subgid`
+  (`deplay:362144:65536`) et `Delegate=yes` directement sur `deplay-worker.service`/`deplay-shell.service` (cgroup v2
+  délégué au service, pas besoin d'une session utilisateur ouverte). Confirmé en lançant un conteneur réel comme
+  `deplay` ; un vrai service client tournait déjà au même moment.
 
 **À faire**
 1. Limiter le réseau du conteneur de build (aucune restriction pour l'instant : accès Internet complet).
@@ -252,7 +262,6 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 3. En-têtes de sécurité : déjà présents dans les modèles nginx (`nosniff`, `SAMEORIGIN`, `Referrer-Policy`) ; reste à évaluer une CSP.
 4. Filtrer jetons et clés dans les logs enregistrés.
 5. Quotas de taille par projet et par utilisateur.
-6. Docker rootless pour l'utilisateur `deplay` (le groupe `docker` équivaut à root) : étape séparée, non commencée.
 
 ## 9. Déploiement VPS
 
@@ -274,7 +283,10 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 - SSH : authentification par mot de passe et `PermitRootLogin yes` encore actifs. Ne pas désactiver avant une connexion par clé testée dans une deuxième session. `99-tunnel.conf` configure des tunnels inverses (ports 4000 et 9865).
 - Le `.env` du VPS pointait vers `/www/wwwroot/DePlay` au lieu de `/opt/deplay`, et contenait des clés de test. Une clé secrète a été montrée en clair dans une capture : elle doit être régénérée.
 - `.output` (build de l'application) et `worker/` ne sont pas encore dans `/opt/deplay`.
-- Docker rootless non installé. Le worker ne doit pas démarrer tant que Docker n'est pas prêt.
+- ~~Docker rootless non installé.~~ Obsolète : isolation rootless en place via Podman depuis le 4/10, revérifiée et
+  confirmée fonctionnelle le 2026-11-07 (voir §8). Cette section « Problèmes connus » date par ailleurs clairement
+  d'avant la mise en production réelle (unités « non activées », SSH par mot de passe « encore actif »…) : à
+  reprendre entièrement si vous voulez que ce document reflète l'état actuel plutôt que cet historique de lancement.
 
 **Procédure** : [deploy/README.md](deploy/README.md). Modèle de configuration : [deploy/env.example](deploy/env.example).
 
@@ -283,7 +295,7 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 **Fonctionne (vérifié par tests API, build ou test de worker)**
 - Création de projets Git et upload, avec premier déploiement en attente.
 - Worker en mode `port` : build statique, publication, échec propre, reprise au redémarrage, arrêt à la suppression, port conservé au redéploiement, nettoyage des anciens builds, non-régression après les modifications de mode.
-- Isolation Docker présente dans le code (non testée sur cette machine : Docker installé mais non démarré).
+- Isolation rootless (Podman) : testée et confirmée en production le 2026-11-07, un service client tournait déjà dessus.
 - Routes privées refusent les appels non connectés (401).
 
 **Non testé**
