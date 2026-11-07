@@ -10,7 +10,7 @@ Il ne contient aucun secret : les clés sont dans `.env`, qu'il ne faut ni lire 
 
 - Propriétaire : Fabrich (`hei.fabrich.2@gmail.com`).
 - Domaines : `deplay.fabrich.site` = site public (landing, statique via nginx) ; `ondeplay.fabrich.site` = plateforme (application Nuxt) ; chaque site publié a `<projet>.fabrich.site`.
-- Projet non versionné par Git (pas de dépôt `.git`).
+- Versionné par Git depuis le 2026-10-26, dépôt GitHub `FabrichJean/DePlay` (autonomie complète : commit/push/déploiement sans demande explicite, voir §7). Le checkout `/opt/deplay` sur le VPS peut diverger de GitHub en historique (voir §9) : vérifier avant de compter sur `git pull`/`merge` depuis le serveur.
 - Interface en anglais, commentaires de code en français, échanges avec l'utilisateur en français.
 
 ## 2. Stack technique
@@ -18,7 +18,7 @@ Il ne contient aucun secret : les clés sont dans `.env`, qu'il ne faut ni lire 
 | Élément | Choix |
 |---|---|
 | Framework | Nuxt 4.4.5 (Nitro 2.13, Vite 7, Vue 3.5) — `srcDir: '.'` (pas de dossier `app/`) |
-| Auth | `@clerk/nuxt` 3.1.9 (clés de développement pour l'instant) |
+| Auth | `@clerk/nuxt` 3.1.9 (clés **live** en production depuis au moins le 2026-11-07, `pk_live_…`/`sk_live_…` ; dev garde ses propres clés de test en local) |
 | Base | SQLite via Prisma **6.19** (Prisma 7 non utilisé) — `prisma/dev.db` |
 | Worker | Script Node autonome `worker/build-worker.mjs` (hors Nuxt) |
 | Node | 22 requis (certaines dépendances l'exigent) |
@@ -136,7 +136,7 @@ Terminal dans la plateforme (`pages/shell/[id].vue`, xterm.js). Processus sépar
 - Dossier de travail permanent : projet uploadé = copie des sources ; projet Git = clone à la première ouverture. `POST /api/projects/:id/workspace/apply` (uploadés) remplace les sources par le dossier de travail puis redéploie ; `GET .../workspace` donne l'état ; la réinitialisation passe par le serveur de shell (`mode:'reset'`) car les fichiers peuvent appartenir à un autre utilisateur de l'hôte.
 - Onglets : plusieurs terminaux par session (6 au plus), un `docker exec` chacun dans le même conteneur ; la session finit avec le dernier onglet.
 - Limites : 1 session (un projet) par compte, 4 en tout, 15 min sans frappe, 2 h au plus, 2 Go (travail + personnel), coupure automatique. Verrou `storage/workspaces/<id>.session` pendant une session.
-- Non testé en local : le chemin Docker/podman réel (pas de démon sur le poste de développement). Testé avec un faux `docker` et en `SHELL_ISOLATION=none` (développement seulement, refusé en production).
+- Non testé en local : le chemin Docker/podman réel (pas de démon sur le poste de développement). Testé avec un faux `docker` et en `SHELL_ISOLATION=none` (développement seulement, refusé en production). En production, confirmé fonctionnel (§8, 2026-11-07).
 
 ## 6 ter. Les buckets (`server/utils/bucket.ts`, `server/api/buckets/`, `pages/buckets/[id].vue`)
 
@@ -233,10 +233,10 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.
-- Le worker ne doit jamais tourner en root. Ne pas donner au groupe `docker` les droits d'un utilisateur sans contrôle (équivalent root) : préférer Docker rootless.
+- Le worker ne doit jamais tourner en root. Ne pas donner au groupe `docker` les droits d'un utilisateur sans contrôle (équivalent root) : isolation rootless obligatoire — faite via Podman en production (§6/§8), pas via `dockerd` rootless (plus lourd, un démon par utilisateur, inutile ici).
 - Les sites publiés ne doivent pas être exposés par port : **sous-domaine + nginx**.
 - Les fichiers stockés ne doivent pas être lus ni affichés par l'agent (`storage/` peut contenir des projets entiers).
-- Ne pas exécuter de `git commit` ou de `git push` sans demande explicite (le projet n'est pas un dépôt git actuellement).
+- **Autonomie complète depuis le 2026-10-26** : commit, push (`FabrichJean/DePlay` sur GitHub), déploiement VPS et rechargement nginx sans demande explicite. Jamais de trailer `Co-Authored-By` Claude dans les commits. Toujours `git add` des chemins précis, jamais un dossier entier ou `-A` (d'autres sessions modifient le même arbre en parallèle).
 - Ne pas modifier les fichiers que l'utilisateur a changés sur le disque sans le signaler.
 - Les diagnostics de l'éditeur (`Cannot find name 'ref'`, `~/types/...`) sont normaux : les auto-imports Nuxt ne sont connus qu'après un build. Vérifier par `npx nuxi build`.
 
@@ -265,28 +265,44 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 
 ## 9. Déploiement VPS
 
-**Serveur** : Ubuntu, Docker 29 (mode classique), nginx géré par aaPanel (`/www/server/nginx`, vhosts dans `/www/server/panel/vhost/nginx/`). Domaine `fabrich.site`.
+**Serveur** : `deplay-vps` (alias SSH local, voir `~/.ssh/config`), Ubuntu 24.04 LTS, Docker 29 classique installé mais
+inutilisé par Deplay (isolation réelle = Podman rootless, §6/§8), nginx géré par aaPanel (`/www/server/nginx`, vhosts
+dans `/www/server/panel/vhost/nginx/`). Domaine `fabrich.site`. Le VPS héberge aussi, de façon totalement séparée :
+`sentinel-admin` (`sentinel.fabrich.site`, dépôt bare propre sur le VPS, voir son propre README) et le honeypot SSH
+sur le port 22 (`deploy/honeypot/`) — le vrai sshd est sur un port non standard (voir `deploy/ssh/10-deplay-port.conf`
+pour la valeur actuelle, migré plusieurs fois ; `~/.ssh/config` local a toujours la bonne valeur).
 
-**Vérifié**
-- Certificat `fabrich.site` couvrant `*.fabrich.site` : pas de certificat par projet.
-- Ports 3100 (application) et 8100–9999 (sites serveur) libres.
-- Utilisateur `deplay` créé (uid 997, nologin, hors du groupe docker).
-- `/opt/deplay` : `prisma/`, `storage/projects/`, `.env` (600, deplay), `config/`, `deploy/` (propriété root).
-- `/www/wwwroot/deplay-sites` : deplay:www, 755.
-- Règle sudo : `deplay ALL=(root) NOPASSWD: /opt/deplay/deploy/nginx-site.sh`.
-- `deplay-app.conf` copié dans vhost ; `nginx -t` OK ; **nginx non rechargé**.
-- Unités systemd copiées dans `/etc/systemd/system/`, **non activées**.
-- Règle ufw 3100/tcp supprimée (inutile).
-
-**Problèmes connus**
-- `/opt/deplay/deploy` et `config/` appartiennent à `deplay` : il pouvait remplacer le script exécuté en root. Correction recommandée : `/opt/deplay` en `root:root`, avec `deplay` propriétaire seulement de `prisma/` et `storage/`. Un `chattr +i` a été posé en attendant.
-- SSH : authentification par mot de passe et `PermitRootLogin yes` encore actifs. Ne pas désactiver avant une connexion par clé testée dans une deuxième session. `99-tunnel.conf` configure des tunnels inverses (ports 4000 et 9865).
-- Le `.env` du VPS pointait vers `/www/wwwroot/DePlay` au lieu de `/opt/deplay`, et contenait des clés de test. Une clé secrète a été montrée en clair dans une capture : elle doit être régénérée.
-- `.output` (build de l'application) et `worker/` ne sont pas encore dans `/opt/deplay`.
-- ~~Docker rootless non installé.~~ Obsolète : isolation rootless en place via Podman depuis le 4/10, revérifiée et
-  confirmée fonctionnelle le 2026-11-07 (voir §8). Cette section « Problèmes connus » date par ailleurs clairement
-  d'avant la mise en production réelle (unités « non activées », SSH par mot de passe « encore actif »…) : à
-  reprendre entièrement si vous voulez que ce document reflète l'état actuel plutôt que cet historique de lancement.
+**État au 2026-11-07 (vérifié en direct, pas déduit d'anciennes notes)**
+- `/opt/deplay` est un vrai dépôt git (`git log` fonctionne), propriété `deplay:deplay`, mais `deploy/` et `config/`
+  sont `root:root` (`deplay` ne peut pas remplacer un script exécuté en root — la correction prévue a bien été faite ;
+  pas besoin du `chattr +i` envisagé comme solution temporaire, non posé).
+- `.env` pointe correctement vers `/opt/deplay` (`DATABASE_URL`, `NUXT_PROJECTS_STORAGE_DIR`) et `SITE_MODE=subdomain`
+  (le mode utilisé en production, pas `port`). Clés Clerk **live** (`pk_live_…`/`sk_live_…`).
+- Application principale : **PM2** (pas un service systemd — `deplay-app.service` existe dans `/etc/systemd/system/`
+  mais est inactif/désactivé, c'est une relique d'une approche antérieure, jamais réellement utilisée). Joignable
+  (`ondeplay.fabrich.site`, `deplay.fabrich.site`, port local 3100 derrière nginx).
+- `deplay-worker.service` et `deplay-shell.service` : actifs et activés au démarrage. Le worker peut s'arrêter sans
+  redémarrage automatique s'il sort proprement (code 0) après une erreur non gérée (vu le 2026-11-06, panne Prisma/
+  SQLite ponctuelle) : vérifier `systemctl is-active deplay-worker` de temps en temps, ce n'est pas auto-réparé.
+- nginx : vhosts `deplay-app.conf`, `deplay-landing.conf`, `deplay-sites.conf`, plus un par service/domaine
+  personnalisé créé à la volée (`deplay-svc-<projet>.conf`) — généré et rechargé par `deploy/service-route.sh` et
+  `deploy/domain-route.sh` (sudo, scripts dédiés qui ont remplacé l'ancien `nginx-site.sh`).
+- Sudo pour `deplay` : seulement `service-route.sh` et `domain-route.sh` (`NOPASSWD`, voir `sudo -l -U deplay`) —
+  pas de règle plus large.
+- Ports : 3100 (app, local seulement) et plusieurs ports actifs entre 8100 et 9999 (un par site/service en ligne) ;
+  règle ufw 3100/tcp absente (jamais nécessaire, nginx fait le proxy). `/www/wwwroot/deplay-sites` : `deplay:www`, 755.
+- SSH : **durci**, pas « encore actif » comme le disait une note plus ancienne — `sshd -T` confirme
+  `passwordauthentication no` et `permitrootlogin without-password` (clé uniquement). Honeypot + sentinelle en place
+  (voir §6 duodecies et `sentinel-admin`).
+- Domaines personnalisés : mécanisme en place et actif (`setup-domains.sh` lancé), `storage/domain-routes.json`
+  existe (vide actuellement — aucun domaine personnalisé actif pour l'instant, mais la fonction marche).
+- Sauvegarde (`deplay-backup.timer`/`.service`) et renouvellement de certificat (`certbot.timer`) : actifs, tournent
+  quotidiennement.
+- **Problème connu réel** : le checkout git `/opt/deplay` peut diverger de l'historique GitHub (hash différents pour
+  des commits au message identique, origine non élucidée — repéré le 2026-10-30) ; `deploy/update.sh` utilise un
+  merge *fast-forward only* pour ne jamais écraser quoi que ce soit en cas de divergence, donc il s'arrête net plutôt
+  que de choisir à la place de l'opérateur. Si `update.sh` refuse de merger : vérifier avant de forcer quoi que ce
+  soit (`git merge-base --is-ancestor HEAD origin/main`), ne jamais `reset --hard`/force-push sans un diff regardé.
 
 **Procédure** : [deploy/README.md](deploy/README.md). Modèle de configuration : [deploy/env.example](deploy/env.example).
 
@@ -298,9 +314,9 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 - Isolation rootless (Podman) : testée et confirmée en production le 2026-11-07, un service client tournait déjà dessus.
 - Routes privées refusent les appels non connectés (401).
 
-**Non testé**
-- Mode `subdomain` : demande sudo et nginx sur le VPS.
-- Parcours complet dans le navigateur avec session Clerk, et propriété entre deux comptes.
+**Non testé par l'agent spécifiquement (mais fonctionnement en production qui le suppose déjà)**
+- Mode `subdomain` : c'est le mode réellement utilisé en production (`SITE_MODE=subdomain`, plusieurs sites en ligne) — fonctionne manifestement, mais aucun test automatisé dédié ne le couvre.
+- Parcours complet dans le navigateur avec session Clerk, et propriété entre deux comptes : des comptes réels utilisent la plateforme en production, mais ce scénario précis n'a pas de suite de tests dédiée.
 
 **Limites connues**
 - Les sites publiés dépendent du worker : arrêt du worker = sites arrêtés (repris au redémarrage).
