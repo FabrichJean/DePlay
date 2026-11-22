@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
 import type { IconName } from '~/constants/icons'
+import { isUnlimited, formatLimit } from '~/utils/limits-format.mjs'
 
 useHead({ title: 'Settings · Deplay' })
 
@@ -64,27 +65,31 @@ const meters = computed<Meter[]>(() => {
   const maxServices = limits.value?.maxWebServices ?? limitsConfig.maxWebServicesPerUser
   const maxShells = limits.value?.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser
   const maxBuckets = limits.value?.maxBuckets ?? limitsConfig.maxBucketsPerUser
-  const share = (used: number, max: number) => (max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 100)
+  const share = (used: number, max: number) => (isUnlimited(max) ? null : max > 0 ? Math.min(100, Math.round((used / max) * 100)) : 100)
   return [
     {
       label: 'Storage',
       icon: 'hardDrive',
-      value: storage.value?.value ?? `${quotaMb.value} MB`,
+      value: storage.value?.value ?? (isUnlimited(limits.value?.storageQuotaBytes ?? limitsConfig.storageQuotaBytes) ? 'Unlimited' : `${quotaMb.value} MB`),
       percent: storage.value?.percent ?? null,
       hint: 'Shared by websites, web services and buckets',
       to: '/usage',
     },
-    { label: 'Web services', icon: 'server', value: `${count('webservice')} / ${maxServices}`, percent: share(count('webservice'), maxServices), hint: 'Running processes with their own address', to: '/webservices' },
-    { label: 'Shells', icon: 'terminal', value: `${count('shell')} / ${maxShells}`, percent: share(count('shell'), maxShells), hint: 'Terminal workspaces', to: '/shells' },
-    { label: 'Buckets', icon: 'database', value: `${count('bucket')} / ${maxBuckets}`, percent: share(count('bucket'), maxBuckets), hint: 'File storage', to: '/buckets' },
+    { label: 'Web services', icon: 'server', value: `${count('webservice')} / ${formatLimit(maxServices)}`, percent: share(count('webservice'), maxServices), hint: 'Running processes with their own address', to: '/webservices' },
+    { label: 'Shells', icon: 'terminal', value: `${count('shell')} / ${formatLimit(maxShells)}`, percent: share(count('shell'), maxShells), hint: 'Terminal workspaces', to: '/shells' },
+    { label: 'Buckets', icon: 'database', value: `${count('bucket')} / ${formatLimit(maxBuckets)}`, percent: share(count('bucket'), maxBuckets), hint: 'File storage', to: '/buckets' },
   ]
 })
 
-const perBuild = computed(() => [
-  { label: 'Concurrent builds', value: `${limits.value?.maxBuilds ?? limitsConfig.maxBuildsPerUser} per account` },
-  { label: 'Memory per web service', value: limitsConfig.webServiceMemory.toUpperCase().replace(/G$/, ' GB') },
-  { label: 'CPU per web service', value: `${limitsConfig.webServiceCpus} core` },
-])
+const perBuild = computed(() => {
+  const memory = limits.value?.webServiceMemory ?? limitsConfig.webServiceMemory
+  const cpus = limits.value?.webServiceCpus ?? limitsConfig.webServiceCpus
+  return [
+    { label: 'Concurrent builds', value: `${formatLimit(limits.value?.maxBuilds ?? limitsConfig.maxBuildsPerUser)} per account` },
+    { label: 'Memory per web service', value: memory === 'unlimited' ? 'Unlimited' : memory.toUpperCase().replace(/G$/, ' GB') },
+    { label: 'CPU per web service', value: cpus === 'unlimited' ? 'Unlimited' : `${cpus} core` },
+  ]
+})
 </script>
 
 <template>

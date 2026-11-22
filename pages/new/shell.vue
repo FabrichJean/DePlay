@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
+import { formatLimit } from '~/utils/limits-format.mjs'
 
 const { data: platform } = usePlatform()
 const maxShells = computed(() => platform.value?.limits.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser)
@@ -64,7 +65,7 @@ async function submit() {
       <header>
         <h1>{{ $t('New shell') }}</h1>
         <p class="muted">
-          {{ $t('A terminal in an isolated container, on a workspace that stays between sessions. Nothing is built or deployed: prepare your code here, then deploy a folder of it as a web service. {0} shells per account.', [maxShells]) }}
+          {{ $t('A terminal in an isolated container, on a workspace that stays between sessions. Nothing is built or deployed: prepare your code here, then deploy a folder of it as a web service. {0} shells per account.', [formatLimit(maxShells)]) }}
         </p>
       </header>
 

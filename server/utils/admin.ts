@@ -15,6 +15,14 @@ export function adminConfigured(): boolean {
   return adminIds().size > 0 || adminEmails().size > 0
 }
 
+// Vrai seulement si l'identifiant figure dans DEPLAY_ADMIN_IDS (jamais par e-mail) : contrôle synchrone, sans appel
+// à Clerk, utilisable partout où les limites de ressources d'un compte sont calculées (y compris par le worker,
+// qui lit la même variable dans son .env mais ne peut pas interroger Clerk). Un administrateur désigné seulement
+// par e-mail dans .env n'a pas de ressources illimitées tant que son identifiant n'est pas aussi dans DEPLAY_ADMIN_IDS.
+export function isAdminId(userId: string): boolean {
+  return adminIds().has(userId)
+}
+
 // Résultat gardé 5 minutes : retirer un administrateur de .env prend effet au redémarrage de l'application, une adresse retirée de Clerk en 5 minutes au plus
 const emailCache = new Map<string, { at: number, admin: boolean }>()
 const EMAIL_TTL_MS = 5 * 60_000

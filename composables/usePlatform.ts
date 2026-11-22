@@ -6,7 +6,7 @@ export interface PlatformState {
   suspended: { reason: string } | null
   admin: boolean
   news: PublicNews[]
-  limits: { storageQuotaBytes: number, maxWebServices: number, maxShellProjects: number, maxBuckets: number, maxBuilds: number }
+  limits: { storageQuotaBytes: number, maxWebServices: number, maxShellProjects: number, maxBuckets: number, maxBuilds: number, webServiceMemory: string, webServiceCpus: string }
 }
 
 // Annonce de l'administration, pauses, suspension du compte et limites du compte. Partagé par toute l'interface (clé « platform »).

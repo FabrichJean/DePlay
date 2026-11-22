@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import limitsConfig from '~/config/limits.json'
+import { formatLimit } from '~/utils/limits-format.mjs'
 
 const { data: platform } = usePlatform()
 const maxBuckets = computed(() => platform.value?.limits.maxBuckets ?? limitsConfig.maxBucketsPerUser)
@@ -50,7 +51,7 @@ async function submit() {
         <h1>{{ $t('New bucket') }}</h1>
         <p class="muted">
           {{ $t('A place to keep files, with a file manager to upload (files, folders, drag and drop), organise, preview, download as zip and share by link.') }}
-          {{ $t('Files up to {0} MB, {1} buckets per account. What you store counts toward your account’s storage limit.', [Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024), maxBuckets]) }}
+          {{ $t('Files up to {0} MB, {1} buckets per account. What you store counts toward your account’s storage limit.', [Math.round(limitsConfig.maxBucketFileBytes / 1024 / 1024), formatLimit(maxBuckets)]) }}
         </p>
       </header>
 
