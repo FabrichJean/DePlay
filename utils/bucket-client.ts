@@ -1,3 +1,5 @@
+import { isUnlimited } from './limits-format.mjs'
+
 // Aides de l'explorateur de fichiers des buckets (navigateur)
 export interface BucketEntry {
   name: string
@@ -28,6 +30,7 @@ export const parentBucketPath = (path: string): string => path.split('/').slice(
 export const baseName = (path: string): string => path.split('/').pop() ?? path
 
 export function formatSize(bytes: number): string {
+  if (isUnlimited(bytes)) return 'Unlimited'
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(bytes < 10 * 1024 ? 1 : 0)} KB`
   if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(bytes < 10 * 1024 * 1024 ? 1 : 0)} MB`

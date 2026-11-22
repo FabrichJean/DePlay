@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { UsageProject, UsageResponse } from '~/types/usage'
+import { isUnlimited } from '~/utils/limits-format.mjs'
 
 // Stockage du compte : ce qui compte sur le quota, par type puis par projet
 const props = defineProps<{ storage: UsageResponse['storage'], projects: UsageProject[] }>()
@@ -14,7 +15,7 @@ const TYPES: Record<UsageProject['type'], { label: string, color: string }> = {
 const segments = computed(() => props.storage.byType.filter((item) => item.bytes > 0).map((item) => ({ ...item, ...TYPES[item.type], width: props.storage.quotaBytes ? Math.min(100, (item.bytes / props.storage.quotaBytes) * 100) : 0 })))
 const top = computed(() => [...props.projects].filter((project) => project.storageBytes > 0).sort((a, b) => b.storageBytes - a.storageBytes).slice(0, 6))
 const biggest = computed(() => top.value[0]?.storageBytes || 1)
-const left = computed(() => Math.max(0, props.storage.quotaBytes - props.storage.usedBytes))
+const left = computed(() => (isUnlimited(props.storage.quotaBytes) ? props.storage.quotaBytes : Math.max(0, props.storage.quotaBytes - props.storage.usedBytes)))
 const level = computed(() => (props.storage.percent >= 90 ? 'bad' : props.storage.percent >= 75 ? 'warn' : ''))
 </script>
 

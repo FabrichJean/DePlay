@@ -72,8 +72,27 @@ export function effectiveLimits(account: Account | null): EffectiveLimits {
   }
 }
 
+// Un administrateur (DEPLAY_ADMIN_IDS) n'est jamais limité sur ses propres projets : ni le stockage, ni le nombre
+// de web services/shells/buckets/builds, ni la mémoire/CPU de ses web services (voir worker/build-worker.mjs, qui
+// applique la même règle aux conteneurs). Ça ne change rien aux limites des autres comptes, y compris celles que
+// l'administration leur a fixées depuis /admin.
+function unlimitedLimits(): EffectiveLimits {
+  return {
+    storageQuotaBytes: UNLIMITED,
+    maxWebServicesPerUser: UNLIMITED,
+    maxShellProjectsPerUser: UNLIMITED,
+    maxBucketsPerUser: UNLIMITED,
+    maxBuildsPerUser: UNLIMITED,
+    maxBucketFileBytes: UNLIMITED,
+    maxBucketFiles: UNLIMITED,
+    webServiceMemory: 'unlimited',
+    webServiceCpus: 'unlimited',
+  }
+}
+
 // Limites applicables à ce compte : celles de config/limits.json, sauf celles que l'administration a changées pour lui
 export async function limitsFor(userId: string | null): Promise<EffectiveLimits> {
+  if (userId && isAdminId(userId)) return unlimitedLimits()
   return effectiveLimits(userId ? await getAccount(userId) : null)
 }
 

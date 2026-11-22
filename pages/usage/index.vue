@@ -2,6 +2,7 @@
 import type { ListStat } from '~/types/list'
 import type { OverviewResponse } from '~/types/overview'
 import type { UsageResponse } from '~/types/usage'
+import { isUnlimited } from '~/utils/limits-format.mjs'
 
 const { isLoaded, isSignedIn } = useAuth()
 
@@ -64,7 +65,7 @@ const stats = computed<ListStat[]>(() => {
   const list: ListStat[] = []
   if (usage.value) {
     const storage = usage.value.storage
-    list.push({ label: 'Storage', value: `${storage.percent}%`, percent: storage.percent, note: `${formatSize(storage.usedBytes)} of ${formatSize(storage.quotaBytes)}` })
+    list.push({ label: 'Storage', value: isUnlimited(storage.quotaBytes) ? 'Unlimited' : `${storage.percent}%`, percent: isUnlimited(storage.quotaBytes) ? null : storage.percent, note: isUnlimited(storage.quotaBytes) ? formatSize(storage.usedBytes) + ' used' : `${formatSize(storage.usedBytes)} of ${formatSize(storage.quotaBytes)}` })
   }
   if (overview.value) {
     const traffic = overview.value.traffic

@@ -40,6 +40,11 @@ const LIMITS = JSON.parse(readFileSync(new URL('../config/limits.json', import.m
 const MAX_CONCURRENT_BUILDS = Number(process.env.MAX_CONCURRENT_BUILDS ?? LIMITS.maxConcurrentBuilds)
 const MAX_BUILDS_PER_USER = Number(process.env.MAX_BUILDS_PER_USER ?? LIMITS.maxBuildsPerUser)
 const STORAGE_QUOTA_BYTES = LIMITS.storageQuotaBytes
+// Administrateurs (DEPLAY_ADMIN_IDS de .env, même variable que l'application) : illimités sur leurs propres projets
+// (stockage, nombre de builds en même temps, mémoire/CPU de leurs conteneurs). Le worker ne peut pas interroger
+// Clerk pour résoudre un administrateur désigné seulement par e-mail ; seul l'identifiant compte ici.
+const ADMIN_IDS = new Set((process.env.DEPLAY_ADMIN_IDS ?? '').split(',').map((value) => value.trim()).filter(Boolean))
+const isAdminOwner = (ownerId) => Boolean(ownerId) && ADMIN_IDS.has(ownerId)
 // Versions conservées pour le retour arrière : sites (copie du dossier publié, légère) et services (dossier du build, avec ses dépendances)
 const RELEASES_DIR = resolve(process.env.DEPLOY_RELEASES_DIR ?? join(dirname(BUILDS_DIR), 'releases'))
 const RELEASES_KEPT = Number(LIMITS.releasesKept ?? 3)
@@ -104,8 +109,10 @@ const domains = createDomainManager({
 // Un projet suspendu par l'administration ne change plus d'état à cause d'un build qui se termine
 const markProject = (id, data) => prisma.project.updateMany({ where: { id, NOT: { status: 'suspended' } }, data })
 
-// Quota de stockage du compte : celui de config/limits.json, sauf si l'administration l'a changé pour ce compte
+// Quota de stockage du compte : celui de config/limits.json, sauf si l'administration l'a changé pour ce compte,
+// ou si c'est un administrateur (toujours illimité, quoi que dise la table Account)
 async function quotaFor(ownerId) {
+  if (isAdminOwner(ownerId)) return Infinity
   if (!ownerId) return LIMITS.storageQuotaBytes
   const account = await prisma.account.findUnique({ where: { userId: ownerId }, select: { storageQuotaMb: true } })
   return account?.storageQuotaMb != null ? account.storageQuotaMb * 1024 * 1024 : LIMITS.storageQuotaBytes
@@ -269,7 +276,8 @@ async function chownTree(dir) {
   }
 }
 
-// Commande docker : seul workDir est monté, sans secret, avec des limites de ressources
+// Commande docker : seul workDir est monté, sans secret, avec des limites de ressources (sauf memory/cpus "unlimited" :
+// un administrateur sur son propre projet, voir isAdminOwner — aucun --memory/--cpus, donc aucun plafond artificiel)
 function dockerArgs({ image, name, workDir, cwd, command, args, passEnv = [], cpus = BUILD_CPUS, memory = BUILD_MEMORY, cacheDir }) {
   const inside = cwd === workDir ? '/work' : `/work/${cwd.slice(workDir.length + 1)}`
   return [
@@ -278,8 +286,9 @@ function dockerArgs({ image, name, workDir, cwd, command, args, passEnv = [], cp
     '--cap-drop', 'ALL',
     '--security-opt', 'no-new-privileges',
     '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=1g',
-    '--memory', memory, '--memory-swap', memory,
-    '--cpus', cpus, '--pids-limit', BUILD_PIDS,
+    ...(memory !== 'unlimited' ? ['--memory', memory, '--memory-swap', memory] : []),
+    ...(cpus !== 'unlimited' ? ['--cpus', cpus] : []),
+    '--pids-limit', BUILD_PIDS,
     '-v', `${workDir}:/work`, '-w', inside,
     ...(cacheDir ? ['-v', `${cacheDir}:/npm-cache`, '-e', 'npm_config_cache=/npm-cache'] : []),
     '-e', 'HOME=/tmp', '-e', 'CI=1', '-e', 'GIT_TERMINAL_PROMPT=0', '-e', 'LANG=C.UTF-8',
@@ -543,6 +552,8 @@ async function startService(project, appDir, port, log) {
     NODE_ENV: 'production',
     CI: '1',
   }
+  // Administrateur sur son propre service : aucun --memory/--cpus, donc aucun plafond artificiel (voir isAdminOwner)
+  const unlimited = isAdminOwner(project.ownerId)
   const result = await docker(
     [
       // Journaux lisibles par « logs » : le pilote journald (défaut sur ce VPS) ne les renvoie pas
@@ -550,8 +561,8 @@ async function startService(project, appDir, port, log) {
       '--user', `${SANDBOX_UID}:${SANDBOX_GID}`,
       '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
       '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=256m',
-      '--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY,
-      '--cpus', WEB_CPUS, '--pids-limit', BUILD_PIDS,
+      ...(unlimited ? [] : ['--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY, '--cpus', WEB_CPUS]),
+      '--pids-limit', BUILD_PIDS,
       '-p', `127.0.0.1:${port}:${port}`,
       // Lecture-écriture sur le dossier de l'application seulement : les services écrivent souvent des fichiers (base, uploads)
       // Même point de montage que les builds (/work) : la racine du build contient aussi les paquets Python
@@ -785,13 +796,14 @@ async function build(deployment) {
     if (appDir !== workDir && !appDir.startsWith(workDir + sep)) throw new Error('root directory is outside the project')
 
     const cacheDir = ISOLATION === 'docker' ? await accountCacheDir(project.ownerId ?? `project-${project.id}`) : undefined
-    const installSandbox = { image: imageOf(project), workDir, cpus: INSTALL_CPUS, memory: BUILD_MEMORY, cacheDir }
-    const buildSandbox = { image: imageOf(project), workDir, cpus: BUILD_CPUS, memory: BUILD_MEMORY, cacheDir }
+    const unlimited = isAdminOwner(project.ownerId)
+    const installSandbox = { image: imageOf(project), workDir, cpus: unlimited ? 'unlimited' : INSTALL_CPUS, memory: unlimited ? 'unlimited' : BUILD_MEMORY, cacheDir }
+    const buildSandbox = { image: imageOf(project), workDir, cpus: unlimited ? 'unlimited' : BUILD_CPUS, memory: unlimited ? 'unlimited' : BUILD_MEMORY, cacheDir }
     // Variables du projet : transmises aux commandes, jamais écrites dans les journaux
     const projectEnv = { ...runtimeEnvOf(project), ...projectEnvironment(project.envVars) }
     if (ISOLATION === 'docker') {
       await chownTree(workDir)
-      log.line(`Isolation: Docker (${BUILD_IMAGE}, ${BUILD_MEMORY} RAM, ${BUILD_CPUS} CPU for build, ${INSTALL_CPUS} for install)`, 'muted')
+      log.line(unlimited ? 'Isolation: Docker (admin account — no memory/CPU cap)' : `Isolation: Docker (${BUILD_IMAGE}, ${BUILD_MEMORY} RAM, ${BUILD_CPUS} CPU for build, ${INSTALL_CPUS} for install)`, 'muted')
     } else {
       log.line('Isolation: none (commands run on the host)', 'muted')
     }
@@ -1049,7 +1061,7 @@ async function startBuilds() {
   const ownerOf = new Map(projects.map((project) => [project.id, project.ownerId ?? `project:${project.id}`]))
   const suspendedProjects = new Set(projects.filter((project) => project.status === 'suspended').map((project) => project.id))
   const accounts = await prisma.account.findMany({ where: { userId: { in: projects.map((project) => project.ownerId).filter(Boolean) } }, select: { userId: true, maxBuilds: true } })
-  const buildCap = (owner) => accounts.find((account) => account.userId === owner)?.maxBuilds ?? MAX_BUILDS_PER_USER
+  const buildCap = (owner) => (isAdminOwner(owner) ? Infinity : accounts.find((account) => account.userId === owner)?.maxBuilds ?? MAX_BUILDS_PER_USER)
 
   for (const deployment of candidates) {
     if (activeBuilds.size >= MAX_CONCURRENT_BUILDS) break

@@ -38,6 +38,8 @@ export default defineEventHandler(async (event) => {
       maxShellProjects: effective.maxShellProjectsPerUser,
       maxBuckets: effective.maxBucketsPerUser,
       maxBuilds: effective.maxBuildsPerUser,
+      webServiceMemory: effective.webServiceMemory,
+      webServiceCpus: effective.webServiceCpus,
     },
   }
 })

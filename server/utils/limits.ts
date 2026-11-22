@@ -36,3 +36,8 @@ interface Limits {
 
 // config/limits.json : lu par l'application et par le worker, source unique
 export const limits = JSON.parse(readFileSync(resolve(process.cwd(), 'config/limits.json'), 'utf8')) as Limits
+
+// Grand nombre utilisé pour signifier « illimité » (compte administrateur) sans jamais écrire Infinity dans une
+// réponse JSON (JSON.stringify(Infinity) devient null, ce qui casserait l'API). Même seuil côté affichage,
+// voir utils/limits-format.ts.
+export const UNLIMITED = Number.MAX_SAFE_INTEGER
