@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ListStat } from '~/types/list'
 import limitsConfig from '~/config/limits.json'
+import { isUnlimited, formatLimit } from '~/utils/limits-format.mjs'
 
 const { data: platform } = usePlatform()
 const maxBuckets = computed(() => platform.value?.limits.maxBuckets ?? limitsConfig.maxBucketsPerUser)
@@ -16,15 +17,15 @@ useHead({ title: () => (isSignedIn.value ? 'Buckets · Deplay' : 'Deplay') })
 const projects = computed(() => (data.value?.projects ?? []).filter((project) => project.type === 'bucket'))
 const totalBytes = computed(() => projects.value.reduce((sum, project) => sum + project.sizeBytes, 0))
 const totalFiles = computed(() => projects.value.reduce((sum, project) => sum + project.fileCount, 0))
-const share = computed(() => (quotaBytes.value ? Math.min(100, (totalBytes.value / quotaBytes.value) * 100) : 0))
+const share = computed(() => (isUnlimited(quotaBytes.value) ? 0 : quotaBytes.value ? Math.min(100, (totalBytes.value / quotaBytes.value) * 100) : 0))
 
 const stats = computed<ListStat[]>(() => {
   if (!projects.value.length) return []
   const used = projects.value.length
   return [
-    { label: 'Buckets', value: `${used}/${maxBuckets.value}`, percent: maxBuckets.value ? Math.round((used / maxBuckets.value) * 100) : null, note: used >= maxBuckets.value ? 'limit reached' : `${maxBuckets.value - used} left` },
+    { label: 'Buckets', value: `${used}/${formatLimit(maxBuckets.value)}`, percent: isUnlimited(maxBuckets.value) ? null : maxBuckets.value ? Math.round((used / maxBuckets.value) * 100) : null, note: isUnlimited(maxBuckets.value) ? 'unlimited' : used >= maxBuckets.value ? 'limit reached' : `${maxBuckets.value - used} left` },
     { label: 'Stored', value: formatSize(totalBytes.value), note: `${totalFiles.value.toLocaleString()} file${totalFiles.value === 1 ? '' : 's'}` },
-    { label: 'Of your storage', value: `${share.value < 10 ? share.value.toFixed(1) : Math.round(share.value)}%`, percent: Math.round(share.value), note: `of ${formatSize(quotaBytes.value)}` },
+    { label: 'Of your storage', value: isUnlimited(quotaBytes.value) ? '—' : `${share.value < 10 ? share.value.toFixed(1) : Math.round(share.value)}%`, percent: isUnlimited(quotaBytes.value) ? null : Math.round(share.value), note: `of ${formatSize(quotaBytes.value)}` },
   ]
 })
 </script>

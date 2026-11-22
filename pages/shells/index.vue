@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { ListStat } from '~/types/list'
 import limitsConfig from '~/config/limits.json'
+import { isUnlimited, formatLimit } from '~/utils/limits-format.mjs'
 
 const { data: platform } = usePlatform()
 const maxShells = computed(() => platform.value?.limits.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser)
@@ -21,7 +22,7 @@ const stats = computed<ListStat[]>(() => {
   if (!projects.value.length) return []
   const used = projects.value.length
   return [
-    { label: 'Shells', value: `${used}/${maxShells.value}`, percent: maxShells.value ? Math.round((used / maxShells.value) * 100) : null, note: used >= maxShells.value ? 'limit reached' : `${maxShells.value - used} left` },
+    { label: 'Shells', value: `${used}/${formatLimit(maxShells.value)}`, percent: isUnlimited(maxShells.value) ? null : maxShells.value ? Math.round((used / maxShells.value) * 100) : null, note: isUnlimited(maxShells.value) ? 'unlimited' : used >= maxShells.value ? 'limit reached' : `${maxShells.value - used} left` },
     { label: 'Last activity', value: latest.value?.updatedLabel ?? '—', note: latest.value?.name ?? '' },
   ]
 })
