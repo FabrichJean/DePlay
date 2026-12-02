@@ -27,6 +27,7 @@ export default defineEventHandler(async (event) => {
   const tokens = await prisma.apiToken.deleteMany({ where: { userId: id } })
   await prisma.shellTicket.deleteMany({ where: { ownerId: id } })
   await prisma.bucketShare.deleteMany({ where: { ownerId: id } })
+  await forgetAccountTeams(id)
   await prisma.account.deleteMany({ where: { userId: id } })
   markSuspended(id, null)
 
