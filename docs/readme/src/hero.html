@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { height: 440px; }
+  .copy { position: absolute; left: 64px; top: 78px; width: 600px; }
+  .logo { display: flex; align-items: center; gap: 10px; font: 700 19px var(--font-sans); margin-bottom: 26px; letter-spacing: -.01em; }
+  h1 { font-size: 54px; line-height: 1.04; font-weight: 800; letter-spacing: -.045em; }
+  h1 b { background: linear-gradient(90deg, #3b82f6, #22d3ee); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .sub { margin-top: 18px; font-size: 18px; color: #a1a1aa; line-height: 1.5; max-width: 520px; }
+  .chips { display: flex; gap: 10px; margin-top: 26px; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border-strong); background: rgba(255,255,255,.03); font-weight: 500; font-size: 13.5px; }
+  .chip svg { color: var(--cyan); }
+  .card2 { position: absolute; right: 56px; top: 64px; width: 470px; }
+  .term2 { background: #07070a; font: 400 13.5px/1.7 var(--font-mono); padding: 16px 18px; border-radius: 0 0 12px 12px; white-space: pre; }
+  .term2 .d { color: #6b6b75; } .term2 .p { color: var(--ok); } .term2 .c { color: var(--cyan); } .term2 .g { color: var(--ok); } .term2 .b { color: #60a5fa; } .term2 .w { color: #fff; font-weight: 700; }
+  .glow { position: absolute; right: 40px; top: 40px; width: 520px; height: 330px; background: radial-gradient(closest-side, rgba(59,130,246,.30), transparent); filter: blur(24px); }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<div class="stage"></div>
+<div class="copy">
+  <div class="logo" id="logo"></div>
+  <h1>Push your code.<br><b>Get a URL.</b></h1>
+  <p class="sub">Deplay builds your site or API in an isolated container and puts it online at its own https address.</p>
+  <div class="chips" id="chips"></div>
+</div>
+<div class="glow"></div>
+<div class="card2 win" style="position:absolute;left:auto;bottom:auto;right:56px;top:64px;width:470px;height:auto">
+  <div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i></div>
+  <div class="term2"><span class="p">~/portfolio</span> <span class="d">$</span> npx deplay-cli deploy
+  <span class="b">›</span> Packing 214 files (3.1 MB)
+  <span class="b">›</span> Uploading 1.2 MB
+  <span class="d">21:14:13</span>  <span class="g">✔ added 612 packages</span>
+  <span class="d">21:14:31</span>  <span class="g">✔ Generated .output/public</span>
+
+  <span class="g">✔</span> Live at <span class="w"><span class="c">https://portfolio.fabrich.site</span></span></div>
+</div>
+<script>
+$('#logo').innerHTML = LOGO('hg') + 'Deplay'
+$('#chips').innerHTML = [['gitBranch', 'GitHub'], ['terminal', 'CLI'], ['server', 'Web services'], ['lock', 'Free HTTPS']].map(([i, t]) => `<span class="chip">${ic(i, 15)}${t}</span>`).join('')
+window.scene = { duration: 0, fps: 0, still: 0, size: { w: 1280, h: 440 }, render() {} }
+</script>

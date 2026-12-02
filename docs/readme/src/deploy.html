@@ -1,0 +1,122 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .view { position: absolute; inset: 22px 26px; }
+  .repo { display: flex; align-items: center; gap: 12px; height: 54px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+  .repo:last-child { border: 0; }
+  .repo .n { font-weight: 600; }
+  .repo .sp { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .repo.hot { background: var(--card-hover); }
+  .grid2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 16px; }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 16px; padding: 18px; }
+  .steps { display: flex; gap: 8px; margin-bottom: 14px; }
+  .step { flex: 1; display: flex; align-items: center; gap: 8px; height: 38px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--border); background: var(--card); color: var(--subtle); font-weight: 500; font-size: 12.5px; }
+  .step.run { color: #cfe1ff; border-color: var(--primary-border); background: var(--primary-soft); }
+  .step.done { color: var(--ok); }
+  .spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(125,176,255,.3); border-top-color: #7db0ff; }
+  .site { border-radius: 8px; overflow: hidden; border: 1px solid var(--border-strong); }
+  .site .tb { height: 22px; background: #0a0a0c; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
+  .site .tb i { width: 6px; height: 6px; border-radius: 50%; background: #2a2a30; }
+  .site .pg { height: 168px; background: linear-gradient(160deg, #0b1633, #07080f 60%); padding: 18px; position: relative; }
+  .site .pg h4 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -.03em; }
+  .site .pg .ln { height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); margin-top: 9px; }
+  .site .pg .hero { height: 44px; border-radius: 9px; margin-top: 14px; background: linear-gradient(90deg, #3b82f6, #22d3ee); opacity: .9; }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/websites/new', active: 'Websites' })
+$('#main').innerHTML = `
+<div class="view" id="v1">
+  <div class="head"><div><h1>Import a repository</h1><p>Pick a project from your GitHub account. Deplay detects the framework for you.</p></div></div>
+  <div class="field" style="margin-bottom:14px">${ic('search', 14)}<span class="subtle">Search your repositories…</span></div>
+  <div class="card">
+    ${[['portfolio', 'Nuxt', '2 days ago'], ['shop-site', 'Next.js', '5 days ago'], ['docs-site', 'Vite', '1 week ago'], ['photo-blog', 'Static HTML', '3 weeks ago']].map(([n, f, d], i) => `
+    <div class="repo" id="repo${i}">${ic('github', 18)}<span class="n">alex-demo/${n}</span><span class="tag">${f}</span>
+      <div class="sp"><span class="muted" style="font-size:12px">updated ${d}</span><span class="btn sm${i === 0 ? ' primary' : ''}" id="imp${i}">Import</span></div></div>`).join('')}
+  </div>
+</div>
+
+<div class="view" id="v2">
+  <div class="head"><div><h1>Check the settings</h1><p>We found a Nuxt project. Everything below is already filled in, change what you need.</p></div><span class="tag live" id="detected"><i></i>Detected: Nuxt</span></div>
+  <div class="grid2">
+    <div class="card"><div class="fields">
+      <div><div class="lbl">Name</div><div class="field">portfolio</div></div>
+      <div><div class="lbl">Branch</div><div class="field">${ic('gitBranch', 14)} main</div></div>
+      <div><div class="lbl">Install command</div><div class="field">npm install</div></div>
+      <div><div class="lbl">Build command</div><div class="field">npm run generate</div></div>
+      <div><div class="lbl">Output directory</div><div class="field">.output/public</div></div>
+      <div><div class="lbl">Node.js</div><div class="field">22</div></div>
+    </div></div>
+    <div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px">
+      <div><div class="lbl">It will be published at</div><div class="mono" style="font-size:13px;color:#cfe1ff">https://portfolio.fabrich.site</div></div>
+      <div class="muted" style="font-size:12.5px">${ic('lock', 13)} Free HTTPS · built in an isolated container (2 vCPU, 2 GB)</div>
+      <div style="flex:1"></div>
+      <span class="btn primary" id="deploy" style="justify-content:center;height:38px;font-size:13.5px">${ic('rocket', 16)} Deploy</span>
+    </div>
+  </div>
+</div>
+
+<div class="view" id="v3">
+  <div class="head"><div style="display:flex;align-items:center;gap:12px"><h1>portfolio</h1><span class="tag build" id="st"><i></i>Building</span></div><span class="muted mono" style="font-size:12px;padding-top:6px">commit 4f2a9c1 · main</span></div>
+  <div class="steps" id="steps"></div>
+  <div class="grid2" style="grid-template-columns:1.35fr 1fr">
+    <div class="term" id="log" style="height:392px"></div>
+    <div class="card" style="padding:14px;display:flex;flex-direction:column;gap:12px;height:392px" id="side">
+      <div class="lbl" style="margin:0">Preview</div>
+      <div class="site"><div class="tb"><i></i><i></i><i></i></div><div class="pg" id="pg"><h4>Alex Demo</h4><div class="ln" style="width:70%"></div><div class="ln" style="width:48%"></div><div class="hero"></div></div></div>
+      <div id="visit" class="field" style="justify-content:space-between"><span style="color:#cfe1ff">portfolio.fabrich.site</span><span class="tag live"><i></i>Live</span></div>
+    </div>
+  </div>
+</div>`
+
+const STEPS = ['Clone', 'Install', 'Build', 'Test', 'Deploy', 'Live']
+const LOG = [
+  [4900, '<span class="ts">21:04:02</span> <span class="mu">Cloning alex-demo/portfolio (main)</span>'],
+  [5300, '<span class="ts">21:04:03</span> <span class="ok">✔</span> Cloned in 0.8s'],
+  [5600, '<span class="ts">21:04:03</span> <span class="cy">Installing dependencies…</span>'],
+  [6300, '<span class="ts">21:04:12</span> <span class="ok">✔</span> added 612 packages'],
+  [6700, '<span class="ts">21:04:12</span> <span class="cy">Running npm run generate</span>'],
+  [7300, '<span class="ts">21:04:25</span> <span class="mu">Prerendering 14 routes…</span>'],
+  [7800, '<span class="ts">21:04:31</span> <span class="ok">✔</span> Generated .output/public (3.2 MB)'],
+  [8200, '<span class="ts">21:04:32</span> <span class="mu">Checking the build…</span>'],
+  [8600, '<span class="ts">21:04:33</span> <span class="mu">Publishing…</span>'],
+  [9100, '<span class="ts">21:04:34</span> <span class="ok">✔ Live at https://portfolio.fabrich.site</span>'],
+]
+const stepState = (t) => {
+  const marks = [4900, 5600, 6700, 8200, 8600, 9100] // when each step starts
+  return STEPS.map((_, i) => (t >= (marks[i + 1] ?? 9300) ? 'done' : t >= marks[i] ? 'run' : ''))
+}
+const center = (sel, dx = 0, dy = 0) => { const r = $(sel).getBoundingClientRect(); return { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2 + dy } }
+
+window.scene = {
+  duration: 11000, fps: 10, still: null,
+  render(t) {
+    const v1 = seg(t, 2200, 2700), v2 = seg(t, 5000, 5400)
+    $('#v1').style.opacity = 1 - v1; $('#v1').style.display = v1 >= 1 ? 'none' : 'block'
+    $('#v2').style.opacity = (seg(t, 2400, 2900)) * (1 - v2); $('#v2').style.display = (t < 2300 || v2 >= 1) ? 'none' : 'block'
+    $('#v3').style.opacity = v2; $('#v3').style.display = t < 4900 ? 'none' : 'block'
+    $('#url').textContent = t < 2500 ? 'ondeplay.fabrich.site/websites/new' : t < 5000 ? 'ondeplay.fabrich.site/websites/new/settings' : 'ondeplay.fabrich.site/projects/portfolio'
+    $$('.repo').forEach((r, i) => r.classList.toggle('hot', i === 0 && t > 1100 && t < 2200))
+    $('#imp0').classList.toggle('pressed', t > 1950 && t < 2150)
+    $('#deploy').classList.toggle('pressed', t > 4620 && t < 4800)
+    $('#detected').style.opacity = seg(t, 2900, 3300)
+    // steps + log
+    const st = stepState(t)
+    $('#steps').innerHTML = STEPS.map((s, i) => `<div class="step ${st[i]}">${st[i] === 'done' ? ic('check', 14, 2.6) : st[i] === 'run' ? '<i class="spin" style="transform:rotate(' + (t * 0.36) % 360 + 'deg)"></i>' : '<span style="width:12px"></span>'}${s}</div>`).join('')
+    const live = t >= 9100
+    $('#log').innerHTML = LOG.filter(([at]) => t >= at).map(([, h]) => `<div class="l">${h}</div>`).join('') + (live ? '' : '<div class="l"><span class="caret"></span></div>')
+    $('#st').className = 'tag ' + (live ? 'live' : 'build'); $('#st').innerHTML = `<i></i>${live ? 'Live' : 'Building'}`
+    $('#pg').style.opacity = .25 + .75 * seg(t, 8800, 9400)
+    $('#visit').style.opacity = seg(t, 9100, 9500)
+    pointer(t, [
+      { t: 300, x: 1000, y: 600 }, { t: 1100, ...center('#repo0 .btn', -150, 4) }, { t: 1800, ...center('#imp0'), click: true },
+      { t: 3000, x: 1000, y: 420 }, { t: 4500, ...center('#deploy'), click: true }, { t: 5200, x: 1110, y: 560 },
+    ])
+  },
+}
+</script>
