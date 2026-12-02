@@ -48,6 +48,21 @@ const isSuspended = computed(() => project.value?.status === 'suspended' && proj
 const deployable = computed(() => project.value && project.value.type !== 'shell' && project.value.type !== 'bucket')
 const siteUrl = computed(() => (project.value?.url?.startsWith('https://') ? project.value.url : ''))
 
+// Équipe : l'administration peut attribuer un compte (par e-mail) ou retirer un membre
+interface TeamMember { userId: string, name: string, email: string, role: 'viewer' | 'developer', createdAt: string }
+const { data: team, refresh: refreshTeam } = await useFetch<{ members: TeamMember[], invites: { id: string, role: string, expiresAt: string }[] }>(`/api/admin/projects/${id}/team`, { key: `admin-project-team:${id}` })
+const memberEmail = ref('')
+const memberRole = ref<'viewer' | 'developer'>('developer')
+
+async function addMember() {
+  const result = await run(`/api/admin/projects/${id}/team/members`, { body: { email: memberEmail.value, role: memberRole.value }, success: 'Member added.' })
+  if (result) { memberEmail.value = ''; await refreshTeam(); await refresh() }
+}
+
+async function removeMember(member: TeamMember) {
+  if (await run(`/api/admin/projects/${id}/team/members/${member.userId}`, { method: 'DELETE', success: `${member.name} removed.` })) { await refreshTeam(); await refresh() }
+}
+
 async function cancelDeployment(deploymentId: string) {
   if (await run(`/api/admin/deployments/${deploymentId}/cancel`, { success: 'Deployment cancelled.' })) await refresh()
 }
@@ -125,6 +140,30 @@ async function cancelDeployment(deploymentId: string) {
         </dl>
       </section>
     </div>
+
+    <section class="adm-card">
+      <div class="adm-card-head"><h3>Team</h3><span class="adm-muted">{{ team?.invites.length ? `${team.invites.length} pending invitation${team.invites.length === 1 ? '' : 's'}` : '' }}</span></div>
+      <div v-if="team?.members.length" class="adm-scroll">
+        <table class="adm-table">
+          <thead><tr><th>Member</th><th>E-mail</th><th>Role</th><th>Since</th><th /></tr></thead>
+          <tbody>
+            <tr v-for="member in team.members" :key="member.userId">
+              <td><NuxtLink :to="`/admin/users/${member.userId}`" class="adm-link">{{ member.name }}</NuxtLink></td>
+              <td>{{ member.email }}</td>
+              <td><AdminPill :tone="member.role === 'developer' ? 'info' : 'muted'" :label="member.role" /></td>
+              <td class="nowrap">{{ adminAgo(member.createdAt) }}</td>
+              <td class="actions"><button type="button" class="btn btn-small btn-ghost-danger" :disabled="busy" @click="removeMember(member)">Remove</button></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p v-else class="adm-muted">Only the owner works on this project.</p>
+      <form class="adm-toolbar" @submit.prevent="addMember">
+        <input v-model="memberEmail" type="email" class="adm-input grow" placeholder="E-mail of an existing account" aria-label="E-mail of the account to add">
+        <select v-model="memberRole" class="adm-select" aria-label="Role"><option value="developer">Developer</option><option value="viewer">Viewer</option></select>
+        <button type="submit" class="btn btn-small" :disabled="busy || !memberEmail.trim()">Add</button>
+      </form>
+    </section>
 
     <section v-if="deployable" class="adm-card">
       <div class="adm-card-head"><h3>Deployments</h3><NuxtLink :to="`/admin/deployments?project=${id}`" class="adm-muted">All</NuxtLink></div>

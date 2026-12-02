@@ -123,3 +123,10 @@ export async function revokeSessions(event: H3Event, userId: string): Promise<nu
   for (const session of sessions.data) await client.sessions.revokeSession(session.id)
   return sessions.data.length
 }
+
+// Le compte qui a cette adresse e-mail (vérifiée ou non), ou null. Sert à ajouter un membre à une équipe de projet.
+export async function findUserByEmail(event: H3Event, email: string): Promise<UserSummary | null> {
+  const page = await clerkClient(event).users.getUserList({ emailAddress: [email], limit: 2 })
+  const user = page.data[0]
+  return user ? remember(user) : null
+}

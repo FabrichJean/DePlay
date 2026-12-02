@@ -15,12 +15,15 @@ interface Tab {
   icon: IconName
 }
 
-const tabs: Tab[] = [
+const allTabs: Tab[] = [
   { key: 'logs', label: 'Logs', icon: 'terminal' },
   { key: 'build', label: 'Build Info', icon: 'wrench' },
   { key: 'environment', label: 'Environment', icon: 'layers' },
   { key: 'details', label: 'Details', icon: 'info' },
 ]
+
+// Les variables d'environnement contiennent des secrets : seul le propriétaire les voit
+const tabs = computed(() => allTabs.filter((tab) => tab.key !== 'environment' || !props.deployment?.role || props.deployment.role === 'owner'))
 
 const activeTab = ref<Tab['key']>('logs')
 

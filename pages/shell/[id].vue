@@ -11,6 +11,10 @@ const { data: project } = await useFetch<Project>(`/api/projects/${id}`, { key: 
 if (!project.value) {
   throw createError({ statusCode: 404, statusMessage: 'Project not found', fatal: true })
 }
+// Un viewer ne peut pas ouvrir de shell : il reste sur la page du projet
+if (project.value.role === 'viewer') {
+  await navigateTo(`/projects/${id}`, { replace: true })
+}
 useHead({ title: () => `Shell · ${project.value?.name ?? 'Project'} · Deplay` })
 
 interface WorkspaceInfo {

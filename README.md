@@ -49,6 +49,7 @@ npx deplay-cli deploy
 ## And also
 
 - **Android app.** Overview, projects, deployments and build logs on your phone, with a CLI token. See [android/](android/README.md).
+- **Teams.** Give someone access to one project only, as a **viewer** (read only) or a **developer** (deploy, roll back, shell, files). Add an existing account by e-mail, or send a one-time invitation link that also works for someone with no account yet. Your quotas apply to the shared project.
 - **Administration** (`/admin`), for the person who runs the platform: users (suspend, limits, delete), projects, the build queue, containers, shells, buckets, tokens, an audit log with a hash chain, live security checks and system health. Administrators are listed in `.env`, never in the application, and have no usage limits on their own projects.
 - **Limits** apply per account (700 MB of storage, 2 web services, 3 shells, 3 buckets, 1 build at a time, 1 GB and 1 CPU per service) and are listed in [config/limits.json](config/limits.json) and on the public site.
 

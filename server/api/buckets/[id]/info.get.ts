@@ -2,7 +2,7 @@
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
   const lim = await limitsFor(userId)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { allowSuspended: true })
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { allowSuspended: true, need: 'viewer' })
 
   const real = await reconcileUsage(project)
   const others = await storageUsed(userId, project.id)

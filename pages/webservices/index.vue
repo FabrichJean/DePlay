@@ -36,7 +36,7 @@ const limitText = computed(() => {
 
 const stats = computed<ListStat[]>(() => {
   if (!projects.value.length) return []
-  const used = projects.value.length
+  const used = projects.value.filter((project) => project.role === 'owner').length
   return [
     { label: 'Web services', value: `${used}/${formatLimit(maxServices.value)}`, percent: isUnlimited(maxServices.value) ? null : maxServices.value ? Math.round((used / maxServices.value) * 100) : null, note: 'used' },
     { label: 'Running', value: services.value ? (available.value ? `${running.value}/${used}` : '—') : '…', note: available.value ? (running.value < used ? `${used - running.value} not running` : 'all running') : 'state unavailable', tone: available.value && running.value < used ? 'warn' : undefined },

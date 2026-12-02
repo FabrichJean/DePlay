@@ -80,7 +80,7 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
           </p>
         </div>
         <NuxtLink :to="`/deployments/${row.id}`" class="btn btn-small">{{ $t('Logs') }}</NuxtLink>
-        <button v-if="row.canRollback" type="button" class="btn btn-small" :disabled="busy || busyProject" @click="target = row">
+        <button v-if="row.canRollback && project.role !== 'viewer'" type="button" class="btn btn-small" :disabled="busy || busyProject" @click="target = row">
           <AppIcon name="refresh" :size="13" />
           {{ $t('Roll back') }}
         </button>

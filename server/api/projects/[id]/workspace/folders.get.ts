@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'viewer')
 
   if (!(await workspaceExists(project.id))) return { folders: [] }
   return { folders: await findAppFolders(workspaceDir(project.id)) }

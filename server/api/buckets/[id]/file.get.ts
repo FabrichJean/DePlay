@@ -2,7 +2,7 @@
 // ?download=1 : téléchargement ; sinon affichage dans le navigateur quand le type est sûr (image, PDF, audio, vidéo, texte).
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { need: 'viewer' })
   const query = getQuery(event)
   const segments = parsePath(query.path, { allowEmpty: false })
 

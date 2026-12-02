@@ -20,7 +20,7 @@ const latest = computed(() => [...projects.value].sort((a, b) => b.updatedAt.loc
 
 const stats = computed<ListStat[]>(() => {
   if (!projects.value.length) return []
-  const used = projects.value.length
+  const used = projects.value.filter((project) => project.role === 'owner').length
   return [
     { label: 'Shells', value: `${used}/${formatLimit(maxShells.value)}`, percent: isUnlimited(maxShells.value) ? null : maxShells.value ? Math.round((used / maxShells.value) * 100) : null, note: isUnlimited(maxShells.value) ? 'unlimited' : used >= maxShells.value ? 'limit reached' : `${maxShells.value - used} left` },
     { label: 'Last activity', value: latest.value?.updatedLabel ?? '—', note: latest.value?.name ?? '' },

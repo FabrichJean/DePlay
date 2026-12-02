@@ -13,7 +13,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Deployment not found' })
   }
-  assertOwner(project, userId)
+  const role = await assertAccess(project, userId, 'viewer')
 
-  return toDeployment(row)
+  return { ...toDeployment(row), role }
 })

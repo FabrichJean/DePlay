@@ -16,6 +16,8 @@ export async function deleteProjectCompletely(project: ProjectRow): Promise<void
   await prisma.projectHealth.deleteMany({ where: { projectId: project.id } })
   await prisma.healthHour.deleteMany({ where: { projectId: project.id } })
   await prisma.webhookDelivery.deleteMany({ where: { projectId: project.id } })
+  await prisma.projectMember.deleteMany({ where: { projectId: project.id } })
+  await prisma.projectInvite.deleteMany({ where: { projectId: project.id } })
   await prisma.project.delete({ where: { id: project.id } })
   await removeProjectFiles(project.name)
   await removeWorkspace(project.id)

@@ -7,8 +7,8 @@ export default defineEventHandler(async (event) => {
   if (!row) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(row, userId)
+  const role = await assertAccess(row, userId, 'viewer')
 
   const activity = await projectActivity([{ id: row.id, name: row.name }])
-  return toProject(row, activity.get(row.id))
+  return toProject(row, activity.get(row.id), role)
 })

@@ -4,7 +4,6 @@
 // Réservé aux projets uploadés : un projet Git se met à jour avec git push.
 export default defineEventHandler(async (event) => {
   const userId = requireSessionUser(event).userId
-  const lim = await limitsFor(userId)
   await assertNotPaused('uploads')
 
   const id = getRouterParam(event, 'id')
@@ -12,7 +11,9 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'developer')
+  // Les quotas sont ceux du propriétaire du projet, pas du membre qui agit
+  const lim = await limitsFor(project.ownerId)
   assertActive(project)
   if (project.type === 'shell' || project.type === 'bucket') {
     throw createError({ statusCode: 400, statusMessage: project.type === 'bucket' ? 'A bucket is not deployed: manage its files from the Buckets page.' : 'A shell project is not deployed. Use “Deploy a folder” in its shell to deploy a folder as a new project.' })
@@ -46,7 +47,7 @@ export default defineEventHandler(async (event) => {
     }
 
     // Quota : l'ancienne version de ce projet est remplacée, elle ne compte donc pas
-    const used = (await storageUsed(userId, project.id)) + project.outputBytes
+    const used = (await storageUsed(project.ownerId, project.id)) + project.outputBytes
     if (used + totalBytes > lim.storageQuotaBytes) {
       const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(lim.storageQuotaBytes)}.`
       throw createError({ statusCode: 413, statusMessage: message })

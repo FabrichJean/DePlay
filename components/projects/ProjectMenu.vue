@@ -27,6 +27,8 @@ const confirming = ref(false)
 const deleting = ref(false)
 const deleteError = ref('')
 
+// Un viewer lit seulement : pas de shell ni de redéploiement
+const canWrite = computed(() => props.project.role !== 'viewer')
 const siteUrl = computed(() => (props.project.url ? absoluteUrl(props.project.url) : ''))
 
 function toggle() {
@@ -158,23 +160,25 @@ onBeforeUnmount(() => {
           {{ $t('Open files') }}
         </NuxtLink>
 
-        <NuxtLink v-else :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
+        <NuxtLink v-else-if="canWrite" :to="`/shell/${project.id}`" class="item" role="menuitem" @click="close">
           <AppIcon name="terminal" :size="15" />
           {{ $t('Shell') }}
         </NuxtLink>
 
-        <button v-if="project.type !== 'shell' && project.type !== 'bucket'" type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
+        <button v-if="canWrite && project.type !== 'shell' && project.type !== 'bucket'" type="button" class="item" role="menuitem" :disabled="redeploying" @click="redeploy">
           <AppIcon name="refresh" :size="15" />
           {{ $t(redeploying ? 'Starting…' : 'Redeploy') }}
         </button>
         <p v-if="redeployError" class="confirm-error menu-error">{{ redeployError }}</p>
 
-        <div class="divider" />
+        <template v-if="project.role === 'owner'">
+          <div class="divider" />
 
-        <button type="button" class="item is-danger" role="menuitem" @click="confirming = true">
-          <AppIcon name="trash" :size="15" />
-          {{ $t('Delete') }}
-        </button>
+          <button type="button" class="item is-danger" role="menuitem" @click="confirming = true">
+            <AppIcon name="trash" :size="15" />
+            {{ $t('Delete') }}
+          </button>
+        </template>
       </template>
 
       <!-- Confirmation avant suppression : l'action est irréversible -->
