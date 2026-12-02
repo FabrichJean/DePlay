@@ -2,7 +2,6 @@
 // puis crée un déploiement en attente, que le worker traite comme un redeploy.
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const lim = await limitsFor(userId)
   await assertNotPaused('uploads')
   await assertNotPaused('builds')
 
@@ -11,7 +10,9 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'developer')
+  // Les quotas sont ceux du propriétaire du projet, pas du membre qui agit
+  const lim = await limitsFor(project.ownerId)
   assertActive(project)
 
   if (project.source !== 'upload' || project.type !== 'website') {
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // Quota : l'ancienne version de ce projet est remplacée, elle ne compte donc pas
-  const used = (await storageUsed(userId, project.id)) + project.outputBytes
+  const used = (await storageUsed(project.ownerId, project.id)) + project.outputBytes
   if (used + totalBytes > lim.storageQuotaBytes) {
     const message = `Storage limit reached: ${formatMegabytes(used)} used of ${formatMegabytes(lim.storageQuotaBytes)}.`
     throw createError({ statusCode: 413, statusMessage: message })

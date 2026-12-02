@@ -13,7 +13,7 @@ interface Item {
 //   GET /api/buckets/:id/zip?path=/dossier&path=/fichier.txt
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { need: 'viewer' })
   const raw = getQuery(event).path
   const requested = (Array.isArray(raw) ? raw : [raw]).filter((value): value is string => typeof value === 'string')
   if (requested.length === 0 || requested.length > BUCKET_MAX_ZIP_ITEMS) {

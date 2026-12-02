@@ -4,8 +4,9 @@ import type { DeploymentSummary } from '../../types/deployment'
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
 
+  const roles = await accessibleProjects(userId)
   const projects = await prisma.project.findMany({
-    where: { ownerId: userId },
+    where: { id: { in: [...roles.keys()] } },
     select: { id: true, name: true },
   })
   const names = new Map(projects.map((project) => [project.id, project.name]))

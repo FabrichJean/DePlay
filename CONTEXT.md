@@ -230,6 +230,18 @@ Détection seulement (rien n'est bloqué). Détail et limites : `SECURITY.md` §
 - **Administration** (onglet Android) : règles, dépôt d'un APK (vérifié : archive ZIP, `AndroidManifest.xml` compilé, signature présente ; 150 Mo au plus ; SHA-256 calculé ici), publication / retrait / suppression (nom de version à retaper), téléchargement direct pour test, chiffres 24 h / 7 j / 30 j, tableau des liens (état, compte, adresse, appareil, filtres, `?user=<id>`), retrait d'un lien ou de tous les liens actifs. Tout est dans le journal d'audit (`app.settings`, `app.release.*`, `app.link.revoke`, `app.links.revoke-all`). Les lignes `AppLink` sont purgées après 180 jours (`pruneAppLinks`).
 - **Piège** : l'analyse des exports de `server/utils/` par Nuxt (mlly) saute la déclaration qui suit un `export const X: Type = { … }` ; garder les fonctions avant ces constantes (voir `app-settings.ts`).
 
+## 6 quaterdecies. Équipes de projet (`server/utils/access.ts`, `team.ts`, `utils/team-roles.mjs`, `server/api/projects/[id]/team*`, `server/api/invites/`, `components/project/ProjectTeam.vue`, `pages/invite/[token].vue`)
+Un projet a un **propriétaire** (`Project.ownerId`) et des **membres** (`ProjectMember`, rôle `viewer` ou `developer`). Trois niveaux :
+`viewer` lit (projet, versions, journaux, disponibilité, fichiers des buckets) ; `developer` déploie, redéploie, revient en arrière,
+ouvre un shell, gère le workspace, les fichiers et les tâches planifiées ; `owner` seul gère variables d'environnement, domaines,
+déploiement automatique, équipe, suppression (et la création de projets depuis un dossier de shell).
+- `assertAccess(project, userId, 'viewer'|'developer'|'owner')` remplace `assertOwner` sur les routes partagées (404 sans accès, 403 si le rôle ne suffit pas). `assertOwner` reste pour les routes réservées au propriétaire.
+- Les quotas et limites sont ceux du **propriétaire** (`limitsFor(project.ownerId)`, `storageUsed(project.ownerId)`) ; un redéploiement par un membre clone avec le jeton GitHub du propriétaire ; les variables d'environnement ne sont chargées dans un shell que pour le propriétaire.
+- Deux façons d'ajouter quelqu'un : par **e-mail d'un compte Clerk existant** (`POST …/team/members`), ou par **lien d'invitation à usage unique** (`POST …/team/invites`, jeton `dpi_…` valable 7 jours, seule l'empreinte SHA-256 est stockée, montré une fois). La page `/invite/<jeton>` fonctionne sans compte : connexion ou inscription Clerk avec `redirect_url`, puis `POST /api/invites/<jeton>/accept` (usage unique garanti par un `updateMany` conditionnel).
+- L'administration peut aussi attribuer / retirer un membre (`/api/admin/projects/[id]/team*`, tracé dans l'audit : `project.member-add`, `project.member-remove`).
+- 10 membres + invitations en attente au plus par projet. Suppression d'un projet ou d'un compte : adhésions et invitations nettoyées. Le transfert d'un projet laisse l'équipe en place.
+- Les listes (`/api/projects`, `/api/deployments`) incluent les projets partagés (champ `role`) ; l'usage, le quota et les compteurs de limites ne comptent que les projets dont le compte est propriétaire. Pas encore partagés : vue d'ensemble, page des web services, notifications (elles restent pour le propriétaire).
+
 ## 7. Décisions et contraintes
 
 - **Développement sur Mac, production sur VPS Ubuntu** avec Docker. Le même code doit tourner partout ; seule la configuration change.

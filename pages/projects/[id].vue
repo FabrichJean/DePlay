@@ -101,7 +101,7 @@ onBeforeUnmount(stopPolling)
     <p class="muted">{{ $t('No deployment yet. Start one to see its logs and metrics here.') }}</p>
     <p v-if="actionError" class="error">{{ actionError }}</p>
     <div class="empty-actions">
-      <button class="btn btn-primary" type="button" :disabled="busy" @click="redeploy">
+      <button v-if="project.role !== 'viewer'" class="btn btn-primary" type="button" :disabled="busy" @click="redeploy">
         <AppIcon name="refresh" :size="14" />
         {{ $t(redeploying ? 'Starting…' : 'Deploy') }}
       </button>

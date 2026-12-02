@@ -64,7 +64,7 @@ export async function loadCronProject(event: H3Event, { write }: { write: boolea
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
-  assertOwner(project, userId)
+  await assertAccess(project, userId, write ? 'developer' : 'viewer')
   if (project.type !== 'webservice') throw createError({ statusCode: 400, statusMessage: 'Scheduled tasks are only available for web services.' })
   if (write) assertActive(project)
   return project

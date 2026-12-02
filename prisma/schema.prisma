@@ -578,3 +578,35 @@ model AppLink {
   @@index([userId])
   @@index([sessionId])
 }
+
+// Équipe d'un projet : un compte invité (ou attribué par l'administration) y a un rôle limité, « viewer » ou « developer ».
+// Le propriétaire n'a pas de ligne ici : il reste Project.ownerId. Sans clé étrangère (SQLite) : la suppression du projet ou du compte nettoie ces lignes.
+model ProjectMember {
+  id        String   @id @default(cuid())
+  projectId String
+  /// Identifiant Clerk du membre
+  userId    String
+  role      String   @default("viewer")
+  /// Identifiant Clerk de qui l'a ajouté (propriétaire, ou administrateur)
+  addedBy   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, userId])
+  @@index([userId])
+}
+
+// Invitation à rejoindre un projet : un lien à usage unique. Seule l'empreinte SHA-256 du jeton est stockée ; le lien n'est montré qu'à la création.
+model ProjectInvite {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  projectId String
+  role      String    @default("viewer")
+  createdBy String
+  expiresAt DateTime
+  /// Date d'acceptation ; l'invitation ne sert qu'une fois
+  usedAt    DateTime?
+  usedBy    String    @default("")
+  createdAt DateTime  @default(now())
+
+  @@index([projectId])
+}

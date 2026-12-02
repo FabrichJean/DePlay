@@ -3,7 +3,7 @@ import { readdir } from 'node:fs/promises'
 // Recherche par nom dans un dossier et ses sous-dossiers
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { need: 'viewer' })
   const query = getQuery(event)
   const needle = String(query.q ?? '').trim().toLowerCase()
   if (needle.length < 1 || needle.length > 100) throw createError({ statusCode: 400, statusMessage: 'Type something to search for.' })

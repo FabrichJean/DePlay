@@ -8,7 +8,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'No deployment for this project' })
   }
-  assertOwner(project, userId)
+  const role = await assertAccess(project, userId, 'viewer')
 
   const row = await prisma.deployment.findFirst({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' } })
 
@@ -16,5 +16,5 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 404, statusMessage: 'No deployment for this project' })
   }
 
-  return toDeployment(row)
+  return { ...toDeployment(row), role }
 })

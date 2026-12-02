@@ -9,7 +9,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'developer')
   assertActive(project)
   if (project.type === 'shell' || project.type === 'bucket') {
     throw createError({ statusCode: 400, statusMessage: project.type === 'bucket' ? 'A bucket is not deployed: manage its files from the Buckets page.' : 'A shell project is not deployed. Use “Deploy a folder” in its shell to deploy a folder as a new project.' })
@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
       source: project.source === 'upload' ? 'upload' : 'git',
       repository: project.repository,
       fileCount: project.fileCount,
-      cloneToken: project.source === 'upload' ? null : await githubToken(event, userId),
+      cloneToken: project.source === 'upload' ? null : await githubToken(event, project.ownerId ?? userId),
     }),
   })
   await prisma.project.update({ where: { id: project.id }, data: { status: 'building' } })

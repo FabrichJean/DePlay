@@ -43,7 +43,7 @@ const subtitle = computed(() => {
 
       <div class="identity">
         <p class="name">{{ project.name }}</p>
-        <p class="url mono">{{ $t(subtitle) }}</p>
+        <p class="url mono">{{ $t(subtitle) }}<template v-if="project.role !== 'owner'"> · {{ $t(project.role === 'developer' ? 'shared · developer' : 'shared · viewer') }}</template></p>
       </div>
 
       <ProjectStatusBadge :status="project.status" :label="badgeLabel" :color="override?.color" />
