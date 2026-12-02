@@ -19,8 +19,8 @@
   --primary-border: rgba(59, 130, 246, 0.32);
 
   --ok: #22c78a;
-  --warn: var(--warn);
-  --danger: var(--danger);
+  --warn: #f59e0b;
+  --danger: #f87171;
 
   --radius-lg: 10px;
   --radius: 8px;
