@@ -1,0 +1,69 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .panel { padding: 18px 20px; }
+  .panel h3 { font-size: 15px; font-weight: 650; }
+  .add { display: flex; gap: 10px; align-items: flex-end; margin-top: 14px; }
+  .add .field { flex: 1; }
+  .dom { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border-strong); border-radius: 10px; background: #08080a; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .pdot { width: 9px; height: 9px; border-radius: 50%; }
+  .dns { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+  .dns h5 { margin: 0 0 7px; font-size: 12.5px; font-weight: 600; color: #d4d4d8; }
+  .rec { display: grid; grid-template-columns: 54px 1fr; gap: 3px 12px; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: #060607; margin-bottom: 10px; font-size: 12px; }
+  .rec .k { color: var(--subtle); font: 500 10px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; padding-top: 2px; }
+  .rec .v { font: 500 12px var(--font-mono); color: #e4e4e7; }
+  .chip { margin-left: auto; }
+  .acc { background: rgba(59,130,246,.12); color: #7db0ff; border-color: var(--primary-border); }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/projects/portfolio', active: 'Websites' })
+$('#main').innerHTML = `
+  <div class="head"><div><h1>portfolio</h1><p>https://portfolio.fabrich.site</p></div><span class="tag live"><i></i>Live</span></div>
+  <div class="card panel">
+    <h3>Custom domains</h3>
+    <p class="muted" style="font-size:12.5px;margin-top:3px">Serve this project on your own domain, with a free HTTPS certificate that renews by itself. You prove you own the domain with a DNS record.</p>
+    <div class="add">
+      <div style="flex:1"><div class="lbl">Domain</div><div class="field"><span id="inp"></span><span class="caret" id="car" style="height:14px"></span></div></div>
+      <span class="btn primary" id="addb" style="height:34px">Add domain</span>
+    </div>
+    <div class="dom" id="dom">
+      <div class="row"><i class="pdot" id="pd"></i><div><div style="font-weight:600" id="dn">www.example.com</div><div class="muted" style="font-size:12px" id="dsub"></div></div><span class="tag chip" id="chip"></span></div>
+      <div class="dns" id="dns">
+        <h5>1. Prove you own it: add this TXT record at your DNS provider</h5>
+        <div class="rec"><span class="k">Type</span><span class="v">TXT</span><span class="k">Name</span><span class="v">_deplay-challenge.www.example.com</span><span class="k">Value</span><span class="v">deplay-verify=7f3a9c0d1e5b</span></div>
+        <h5>2. Point the domain to Deplay</h5>
+        <div class="rec" style="margin-bottom:0"><span class="k">Type</span><span class="v">CNAME</span><span class="k">Name</span><span class="v">www</span><span class="k">Value</span><span class="v">portfolio.fabrich.site</span></div>
+      </div>
+    </div>
+  </div>`
+const center = (sel, dx = 0, dy = 0) => { const r = $(sel).getBoundingClientRect(); return { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2 + dy } }
+const DOMAIN = 'www.example.com'
+window.scene = {
+  duration: 12000, fps: 10, still: null,
+  render(t) {
+    const added = t >= 2500
+    $('#inp').textContent = added ? '' : typed(DOMAIN, t, 500, 14)
+    $('#car').style.display = t < 2400 ? 'inline-block' : 'none'
+    $('#addb').classList.toggle('pressed', t > 2350 && t < 2550)
+    $('#dom').style.display = added ? 'block' : 'none'
+    $('#dom').style.opacity = seg(t, 2500, 2900)
+    const phase = t < 6500 ? 0 : t < 9000 ? 1 : 2
+    const S = [['Waiting for DNS', 'warn', 'var(--warn)', 'Waiting for the TXT record _deplay-challenge.www.example.com. DNS changes can take a few minutes to spread.'],
+               ['Setting up HTTPS', 'build', '#7db0ff', 'Proof received. Checking that the domain points here, then requesting the certificate…'],
+               ['Active', 'live', 'var(--ok)', 'HTTPS certificate valid until Mar 1, 2027, renewed automatically.']][phase]
+    $('#chip').className = `tag chip ${S[1]}`; $('#chip').innerHTML = `<i></i>${S[0]}`
+    $('#pd').style.background = S[2]; $('#dsub').textContent = S[3]
+    $('#dns').style.display = phase === 2 ? 'none' : 'block'
+    $('#dn').innerHTML = phase === 2 ? `<span style="color:#cfe1ff">${DOMAIN}</span> <span style="color:var(--ok);margin-left:4px">${ic('lock', 13, 2.4)}</span>` : DOMAIN
+    $('#url').textContent = phase === 2 ? 'ondeplay.fabrich.site/projects/portfolio' : 'ondeplay.fabrich.site/projects/portfolio'
+    pointer(t, [{ t: 300, x: 1000, y: 560 }, { t: 1700, ...center('#addb', -30, 4) }, { t: 2300, ...center('#addb'), click: true }, { t: 3600, x: 1050, y: 520 }])
+  },
+}
+</script>
