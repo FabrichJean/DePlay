@@ -27,7 +27,7 @@ const only = process.argv.slice(2)
 const scenes = readdirSync(join(here, 'src')).filter((f) => f.endsWith('.html')).map((f) => f.replace(/\.html$/, '')).filter((n) => !only.length || only.includes(n))
 
 // Scenes are served over http so a collage can embed other scenes in iframes and drive them (same origin).
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' }
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.jpg': 'image/jpeg', '.png': 'image/png' }
 const server = createServer((req, res) => {
   const file = resolve(join(here, 'src', decodeURIComponent(new URL(req.url, 'http://x').pathname)))
   if (!file.startsWith(join(here, 'src'))) { res.writeHead(403).end(); return }
