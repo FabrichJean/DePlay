@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+  .st { padding: 12px 14px; }
+  .st .v { font-size: 20px; font-weight: 650; letter-spacing: -.02em; margin: 2px 0 6px; }
+  .svc .r { display: grid; grid-template-columns: 10px 1.3fr 110px 1fr 110px 90px; align-items: center; gap: 14px; height: 60px; padding: 0 16px; border-bottom: 1px solid var(--border); }
+  .svc .r:last-child { border: 0; }
+  .sd { width: 9px; height: 9px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px rgba(34,199,138,.6); }
+  .rt { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+  .mem { font: 500 11.5px var(--font-mono); color: var(--muted); margin-bottom: 4px; }
+  .logs { margin-top: 14px; padding: 12px 14px; }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/webservices', active: 'Web services' })
+const S = [['shop-api', 'Node.js 22', 'npm start', 14, 'shop-api.fabrich.site', ''], ['invoice-worker', 'Python 3.12', 'python app.py', 9, 'invoice-worker.fabrich.site', 'restarted']]
+$('#main').innerHTML = `
+  <div class="head"><div><h1>Web services</h1><p>Long-running Node.js or Python processes, each with its own https address, restarted if they crash.</p></div><span class="btn primary">${ic('plus', 14)} New web service</span></div>
+  <div class="stats">
+    <div class="card st"><div class="lbl" style="margin:0">Web services</div><div class="v">2 / 2</div><div class="bar2"><i style="width:100%"></i></div></div>
+    <div class="card st"><div class="lbl" style="margin:0">Running</div><div class="v">2 / 2</div><div class="muted" style="font-size:12px">all running</div></div>
+    <div class="card st"><div class="lbl" style="margin:0">Visits · 14 d</div><div class="v">8,412</div><div class="muted" style="font-size:12px">pages viewed</div></div>
+    <div class="card st"><div class="lbl" style="margin:0">Uptime · 24 h</div><div class="v">99.9%</div><div class="muted" style="font-size:12px">checked every minute</div></div>
+  </div>
+  <div class="card svc">${S.map(([n, rt, cmd, m, u, note]) => `
+    <div class="r"><i class="sd"></i><div><div style="font-weight:600">${n}</div><div class="mono muted" style="font-size:11.5px">${u}</div></div>
+      <span class="rt">${ic(rt.startsWith('Py') ? 'terminal' : 'box', 14)} ${rt}</span>
+      <div><div class="mem">${m * 10} MB of 1 GB · ${cmd}</div><div class="bar2"><i style="width:${m}%"></i></div></div>
+      <span class="tag ${note ? 'warn' : 'live'}"><i></i>${note ? 'Restarted' : 'Running'}</span><span class="btn sm">${ic('refresh', 12)} Restart</span></div>`).join('')}
+  </div>
+  <div class="card logs"><div class="lbl">shop-api · runtime logs</div><div class="term" style="border:0;padding:0;background:transparent;font-size:12px;line-height:1.6">
+    <div class="l"><span class="ts">21:41:07</span> GET /api/products 200 12ms</div>
+    <div class="l"><span class="ts">21:41:09</span> POST /api/cart 201 31ms</div>
+    <div class="l"><span class="ts">21:41:15</span> GET /api/products/42 200 9ms</div>
+    <div class="l"><span class="ts">21:41:21</span> <span class="ok">✔</span> health check passed</div></div></div>`
+window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+</script>

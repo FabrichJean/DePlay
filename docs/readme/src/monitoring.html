@@ -1,0 +1,42 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
+  .kpi { padding: 12px 14px; }
+  .kpi .v { font-size: 22px; font-weight: 650; letter-spacing: -.02em; margin-top: 2px; }
+  .bars { display: flex; gap: 4px; height: 56px; align-items: stretch; }
+  .bars i { flex: 1; border-radius: 3px; background: var(--ok); }
+  .bars i.bad { background: #ff6a4a; }
+  .scale { display: flex; justify-content: space-between; margin-top: 6px; font: 500 10.5px var(--font-mono); color: var(--subtle); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+  .note { padding: 12px 14px; }
+  .note .t { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12.5px; }
+  .down { color: #ff7a5c; font-weight: 600; margin-top: 6px; }
+  .back2 { color: var(--ok); font-size: 12px; margin-top: 8px; display: flex; align-items: center; gap: 6px; }
+  .cron { margin-top: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 14px; }
+  .ci { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: rgba(34,211,238,.1); color: var(--cyan); border: 1px solid rgba(34,211,238,.25); }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/projects/portfolio', active: 'Websites' })
+const bars = Array.from({ length: 48 }, (_, i) => (i >= 33 && i <= 36 ? 'bad' : '')).map((c) => `<i class="${c}"></i>`).join('')
+$('#main').innerHTML = `
+  <div class="head"><div><h1>Uptime</h1><p>Deplay requests your address every minute. After 3 failures in a row it counts as down.</p></div><span class="tag live"><i></i>Up</span></div>
+  <div class="kpis">
+    <div class="card kpi"><div class="lbl" style="margin:0">Availability, 24 h</div><div class="v">99.4%</div></div>
+    <div class="card kpi"><div class="lbl" style="margin:0">Average response</div><div class="v">142 ms</div></div>
+    <div class="card kpi"><div class="lbl" style="margin:0">Last check</div><div class="v">1 minute ago</div></div>
+  </div>
+  <div class="card" style="padding:14px 16px"><div class="bars">${bars}</div><div class="scale"><span>24 h ago</span><span>now</span></div></div>
+  <div class="two">
+    <div class="card note"><div class="t">${ic('bell', 14)} E-mail</div><div class="down">portfolio is down</div><div class="muted mono" style="font-size:11.5px;margin-top:2px">It did not answer for 3 minutes in a row.</div><div class="back2">${ic('check', 13, 2.6)} portfolio is back · down for 7 min</div></div>
+    <div class="card note"><div class="t">${ic('megaphone', 14)} Slack · Discord</div><div class="down">portfolio is down</div><div class="muted mono" style="font-size:11.5px;margin-top:2px">https://portfolio.fabrich.site</div><div class="back2">${ic('check', 13, 2.6)} portfolio is back · down for 7 min</div></div>
+  </div>
+  <div class="card cron"><div class="ci">${ic('clock', 17)}</div><div><div style="font-weight:600">Scheduled tasks</div><div class="mono muted" style="font-size:12px">nightly-cleanup · <span style="color:#7db0ff">0 3 * * *</span> · GET /api/cleanup</div></div><span class="tag live" style="margin-left:auto">Last run OK · 03:00</span></div>`
+window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+</script>

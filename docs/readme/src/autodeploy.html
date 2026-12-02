@@ -1,0 +1,37 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .hook { display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .toggle { width: 34px; height: 20px; border-radius: 999px; background: var(--primary); position: relative; flex: none; }
+  .toggle::after { content: ''; position: absolute; right: 3px; top: 3px; width: 14px; height: 14px; border-radius: 50%; background: #fff; }
+  .hist .r { display: grid; grid-template-columns: 22px 1fr 110px 96px 118px; align-items: center; gap: 12px; height: 56px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+  .hist .r:last-child { border: 0; }
+  .hist .m { font-weight: 550; font-size: 13px; }
+  .hist .s { font: 500 11.5px var(--font-mono); color: var(--muted); margin-top: 1px; }
+  .ico { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; }
+  .ico.ok { color: var(--ok); } .ico.bad { color: var(--danger); } .ico.cur { color: #7db0ff; }
+  .cur { background: linear-gradient(90deg, rgba(34,199,138,.06), transparent 60%); }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/projects/portfolio', active: 'Websites' })
+const rows = [
+  ['checkCircle', 'ok', 'Fix the contact form spacing', 'push · 9d41e07 · 21:32', 'Live', 'live', ''],
+  ['xCircle', 'bad', 'Add the new case study page', 'push · 7ab02c3 · 20:58', 'Build failed', 'fail', ''],
+  ['checkCircle', 'ok', 'Update dependencies', 'push · 4f2a9c1 · yesterday', 'Deployed', '', 'Roll back'],
+  ['checkCircle', 'ok', 'Redesign the home hero', 'push · b60e5d2 · Nov 28', 'Deployed', '', 'Roll back'],
+]
+$('#main').innerHTML = `
+  <div class="head"><div><h1>Deployments</h1><p>Every push to <span class="mono">main</span> deploys by itself. Something went wrong? Go back in one click.</p></div><span class="btn">${ic('refresh', 14)} Redeploy</span></div>
+  <div class="card hook"><span class="ico cur">${ic('github', 20)}</span><div><div style="font-weight:600">Deploy on every push</div><div class="muted" style="font-size:12.5px">A GitHub webhook starts a build when you push to <span class="mono">main</span>. Signed, so only GitHub can trigger it.</div></div><span style="margin-left:auto" class="toggle"></span></div>
+  <div class="card hist">${rows.map(([i, c, m, s, tag, tc, act], k) => `
+    <div class="r ${k === 0 ? 'cur' : ''}"><span class="ico ${c}">${ic(i, 18)}</span><div><div class="m">${m}</div><div class="s">${s}</div></div>
+    <span class="tag ${tc}">${tc ? '<i></i>' : ''}${tag}</span><span class="muted mono" style="font-size:12px">${['41 s', '—', '38 s', '44 s'][k]}</span>${act ? `<span class="btn sm">${ic('refresh', 12)} ${act}</span>` : '<span></span>'}</div>`).join('')}
+  </div>`
+window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+</script>

@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .back { color: var(--muted); font-size: 12px; display: inline-flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+  .state { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ok); }
+  .state i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 8px rgba(34,199,138,.7); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .tab { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--muted); font-size: 12.5px; font-weight: 500; }
+  .tab.on { color: #fff; border-color: var(--primary-border); background: var(--primary-soft); }
+  .tab i { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+  .tab.plus { padding: 0 9px; }
+  .sh { height: 232px; background: #060607; border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; font: 400 12.5px/1.58 var(--font-mono); white-space: pre; overflow: hidden; }
+  .sh .u { color: var(--ok); } .sh .d { color: #6b6b75; } .sh .c { color: var(--cyan); } .sh .g { color: var(--ok); }
+  .share { margin-top: 12px; padding: 14px 16px; }
+  .share h2 { font-size: 13.5px; font-weight: 650; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .frow { display: grid; grid-template-columns: 90px 1fr 190px 150px; gap: 10px; align-items: end; }
+  .sel { height: 32px; border-radius: 8px; border: 1px solid var(--border-strong); background: #09090b; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; font: 500 12.5px var(--font-mono); }
+  .aff { color: var(--subtle); }
+  .checks { list-style: none; margin: 9px 0 0; padding: 0; font-size: 12px; min-height: 40px; }
+  .checks li { display: flex; align-items: center; gap: 7px; color: var(--ok); }
+  .links { margin-top: 4px; }
+  .lk { display: flex; align-items: center; gap: 12px; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--primary-border); background: var(--primary-soft); font-size: 12.5px; }
+  .lk .port { font: 500 12px var(--font-mono); color: var(--muted); }
+  .lk .u { font: 500 12.5px var(--font-mono); color: #cfe1ff; }
+  .lk .exp { margin-left: auto; color: var(--muted); font-size: 12px; }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<script>
+appShell({ url: 'ondeplay.fabrich.site/shell/portfolio', active: 'Shells' })
+$('#main').innerHTML = `
+  <div class="head" style="margin-bottom:12px"><div>
+    <div class="back">${ic('arrowLeft', 13)} portfolio</div>
+    <div style="display:flex;align-items:center;gap:12px"><h1>Shell</h1><span class="state"><i></i>Ready</span></div>
+    <p>A terminal in an isolated container, on a workspace that stays between sessions.</p></div>
+    <span class="btn">${ic('folder', 14)} Deploy a folder</span></div>
+  <div class="tabs"><div class="tab on"><i></i>bash</div><div class="tab"><i></i>logs</div><div class="tab plus">${ic('plus', 14)}</div></div>
+  <div class="sh" id="sh"></div>
+  <div class="card share" id="share">
+    <h2>${ic('link', 15)} Public links</h2>
+    <div class="frow">
+      <div><div class="lbl">Port</div><div class="sel">5173 ${ic('chevronDown', 13)}</div></div>
+      <div><div class="lbl">Address</div><div class="sel" style="justify-content:flex-start;gap:0"><span class="aff">https://</span><span id="slug"></span><span class="caret" id="car" style="height:13px"></span><span class="aff" style="margin-left:auto">.fabrich.site</span></div></div>
+      <div><div class="lbl">Lasts</div><div class="sel">2 hours ${ic('chevronDown', 13)}</div></div>
+      <div><div class="lbl">&nbsp;</div><span class="btn primary" id="mk" style="width:100%;justify-content:center">${ic('link', 13)} Create public link</span></div>
+    </div>
+    <ul class="checks" id="checks"></ul>
+    <div class="links" id="links"></div>
+  </div>`
+
+const U = '<span class="u">dev@portfolio</span><span class="d">:</span><span class="c">/work</span><span class="d">$</span> '
+const SCRIPT = [
+  { at: 400, cmd: 'npm install', out: [[1500, 'added 214 packages in 6s']] },
+  { at: 2600, cmd: 'dpl start -n dev npm run dev -- --host', out: [[3900, '<span class="g">started dev (pid 482) · logs: dpl logs dev -f</span>']] },
+  { at: 4600, cmd: 'dpl ls', out: [[5200, 'NAME   PID    STATE     UPTIME  COMMAND'], [5200, 'dev    482    running   4s      npm run dev -- --host']] },
+]
+const center = (sel, dx = 0, dy = 0) => { const r = $(sel).getBoundingClientRect(); return { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2 + dy } }
+
+window.scene = {
+  duration: 12000, fps: 10, still: null,
+  render(t) {
+    let out = '<span class="d">No inbound ports are exposed. Run dpl start &lt;command&gt; to keep a process running in the background.</span>\n'
+    for (const s of SCRIPT) {
+      if (t < s.at) continue
+      const done = t > s.at + s.cmd.length * 28 + 120
+      out += U + typed(s.cmd, t, s.at, 36) + (done ? '' : '<span class="caret" style="height:13px"></span>') + '\n'
+      if (done) for (const [at, line] of s.out) if (t >= at) out += line + '\n'
+    }
+    if (t > 5300) out += U + '<span class="caret" style="height:13px"></span>'
+    $('#sh').innerHTML = out
+
+    const slug = typed('alex-demo', t, 6900, 12)
+    $('#slug').textContent = t < 6900 ? '' : slug
+    $('#car').style.display = t >= 6500 && t < 8000 ? 'inline-block' : 'none'
+    const check = t >= 8000
+    $('#checks').innerHTML = check ? `<li>${ic('check', 13, 2.6)} https://alex-demo.fabrich.site is available</li><li>${ic('check', 13, 2.6)} Your server answers on port 5173 (HTTP 200)</li>` : ''
+    $('#mk').classList.toggle('pressed', t > 9250 && t < 9450)
+    const made = t >= 9500
+    $('#links').innerHTML = made ? `<div class="lk" style="opacity:${seg(t, 9500, 9900)}"><span class="port">:5173</span><span class="u">https://alex-demo.fabrich.site</span><span class="exp">1 h 59 min left</span><span class="btn sm">Copy</span><span class="btn sm">Stop</span></div>` : ''
+    if (made) $('#checks').innerHTML = ''
+    pointer(t, [{ t: 5600, x: 980, y: 300 }, { t: 6700, ...center('#slug', 40, 8) }, { t: 8400, ...center('#mk'), }, { t: 9200, ...center('#mk'), click: true }, { t: 10400, x: 1040, y: 520 }])
+  },
+}
+</script>

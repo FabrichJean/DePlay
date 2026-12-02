@@ -1,0 +1,60 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<style>
+  .tty { flex: 1; background: #07070a; padding: 14px 26px; font: 400 13.5px/1.48 var(--font-mono); overflow: hidden; white-space: pre; display: flex; flex-direction: column; justify-content: flex-start; }
+  .tty .p { color: var(--ok); } .tty .d { color: #6b6b75; } .tty .b { color: #60a5fa; } .tty .c { color: var(--cyan); } .tty .g { color: var(--ok); } .tty .w { color: #fff; font-weight: 700; }
+  .title { position: absolute; left: 0; right: 0; text-align: center; font: 500 12px var(--font-sans); color: var(--muted); pointer-events: none; }
+</style>
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<body>
+<div class="stage"><div class="win">
+  <div class="bar"><i class="dot r"></i><i class="dot y"></i><i class="dot g"></i><span class="title">portfolio — zsh — 100×30</span></div>
+  <div class="tty" id="tty"></div>
+</div></div>
+<script>
+const CMD = 'npx deplay-cli deploy'
+const L = (cls, s) => `<span class="${cls}">${s}</span>`
+const LINES = [ // [time ms, html]
+  [1900, ''],
+  [1950, `  ${L('w', 'portfolio')} ${L('d', '· Nuxt · new project')}`],
+  [2000, ''],
+  [2050, `  ${L('d', 'Framework')}   Nuxt ${L('d', '(detected)')}`],
+  [2100, `  ${L('d', 'Install')}     npm install`],
+  [2150, `  ${L('d', 'Build')}       npm run generate`],
+  [2200, `  ${L('d', 'Output')}      .output/public`],
+  [2250, `  ${L('d', 'Address')}     https://portfolio.fabrich.site`],
+  [2300, ''],
+  [2350, `  ${L('c', '?')} Create this project and deploy? ${L('d', '[Y/n]')} ${'\u0000'}`],
+  [3500, `  ${L('b', '›')} Packing 214 files (3.1 MB)`],
+  [3950, `  ${L('b', '›')} Uploading 1.2 MB`],
+  [4500, `  ${L('g', '✔')} Project ${L('w', 'portfolio')} created and linked ${L('d', '(.deplay/project.json)')}`],
+  [4900, `  ${L('d', 'Following the build — Ctrl+C stops following, the deployment keeps going.')}`],
+  [4950, ''],
+  [5300, `  ${L('d', '21:14:02')}  Cloning…`],
+  [5900, `  ${L('d', '21:14:04')}  ${L('c', 'Installing dependencies…')}`],
+  [6700, `  ${L('d', '21:14:13')}  ${L('g', '✔ added 612 packages')}`],
+  [7100, `  ${L('d', '21:14:13')}  ${L('c', 'Running npm run generate')}`],
+  [7900, `  ${L('d', '21:14:31')}  ${L('g', '✔ Generated .output/public (3.2 MB)')}`],
+  [8400, `  ${L('d', '21:14:33')}  Publishing…`],
+  [9000, ''],
+  [9050, `  ${L('g', '✔')} Live at ${L('w', L('c', 'https://portfolio.fabrich.site'))}`],
+]
+window.scene = {
+  duration: 11000, fps: 10, still: null,
+  render(t) {
+    const typed_ = typed(CMD, t, 500, 20)
+    let out = `${L('p', '~/portfolio')} ${L('d', '$')} ${typed_}${t < 1900 ? '<span class="caret" style="height:15px"></span>' : ''}\n`
+    for (const [at, h] of LINES) {
+      if (t < at) continue
+      if (h.includes('\u0000')) out += h.replace('\u0000', t < 3300 ? '<span class="caret" style="height:15px"></span>' : 'y') + '\n'
+      else out += h + '\n'
+    }
+    if (t >= 9150) out += `\n${L('p', '~/portfolio')} ${L('d', '$')} <span class="caret" style="height:15px"></span>`
+    $('#tty').innerHTML = '<div>' + out + '</div>'
+  },
+}
+</script>
