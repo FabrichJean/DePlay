@@ -12,10 +12,11 @@
 // deterministically from the time t, never from real timers. Data on screen is invented demo data.
 import { createRequire } from 'node:module'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, readdirSync, statSync } from 'node:fs'
+import { mkdtempSync, rmSync, readdirSync, statSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const require = createRequire(resolve(process.env.PLAYWRIGHT_FROM ?? join(here, '..', '..'), 'package.json'))
@@ -25,19 +26,32 @@ const ffmpeg = process.env.FFMPEG ?? 'ffmpeg'
 const only = process.argv.slice(2)
 const scenes = readdirSync(join(here, 'src')).filter((f) => f.endsWith('.html')).map((f) => f.replace(/\.html$/, '')).filter((n) => !only.length || only.includes(n))
 
+// Scenes are served over http so a collage can embed other scenes in iframes and drive them (same origin).
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css' }
+const server = createServer((req, res) => {
+  const file = resolve(join(here, 'src', decodeURIComponent(new URL(req.url, 'http://x').pathname)))
+  if (!file.startsWith(join(here, 'src'))) { res.writeHead(403).end(); return }
+  try { const body = readFileSync(file); res.writeHead(200, { 'content-type': MIME[file.slice(file.lastIndexOf('.'))] ?? 'application/octet-stream' }).end(body) } catch { res.writeHead(404).end() }
+})
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok))
+const origin = `http://127.0.0.1:${server.address().port}`
+
 const browser = await chromium.launch(process.env.CHROMIUM ? { executablePath: process.env.CHROMIUM } : {})
 for (const name of scenes) {
-  const url = pathToFileURL(join(here, 'src', `${name}.html`)).href
+  const url = `${origin}/${name}.html`
   const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 })
   await page.goto(url)
   await page.evaluate(() => document.fonts.ready)
-  const meta = await page.evaluate(() => ({ duration: window.scene.duration, fps: window.scene.fps, still: window.scene.still, gif: window.scene.gif !== false, size: window.scene.size ?? { w: 1280, h: 720 } }))
+  await page.evaluate(() => window.sceneReady)
+  const meta = await page.evaluate(() => ({ duration: window.scene.duration, fps: window.scene.fps, still: window.scene.still, gif: window.scene.gif !== false, standalone: window.scene.standalone !== false, size: window.scene.size ?? { w: 1280, h: 720 } }))
+  if (!meta.standalone && !only.includes(name)) { await page.close(); continue }
   await page.setViewportSize({ width: meta.size.w, height: meta.size.h })
 
   if (meta.still != null) {
     const still = await browser.newPage({ viewport: { width: meta.size.w, height: meta.size.h }, deviceScaleFactor: 1.5 })
     await still.goto(url)
     await still.evaluate(() => document.fonts.ready)
+    await still.evaluate(() => window.sceneReady)
     await still.evaluate((t) => window.scene.render(t), meta.still)
     await still.screenshot({ path: join(here, `${name}.png`) })
     await still.close()
@@ -61,3 +75,4 @@ for (const name of scenes) {
   await page.close()
 }
 await browser.close()
+server.close()

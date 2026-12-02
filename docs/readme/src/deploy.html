@@ -93,7 +93,7 @@ const stepState = (t) => {
 }
 const center = (sel, dx = 0, dy = 0) => { const r = $(sel).getBoundingClientRect(); return { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2 + dy } }
 
-window.scene = {
+window.scene = { standalone: false,
   duration: 11000, fps: 10, still: null,
   render(t) {
     const v1 = seg(t, 2200, 2700), v2 = seg(t, 5000, 5400)

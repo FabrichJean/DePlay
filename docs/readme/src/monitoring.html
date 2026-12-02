@@ -38,5 +38,5 @@ $('#main').innerHTML = `
     <div class="card note"><div class="t">${ic('megaphone', 14)} Slack · Discord</div><div class="down">portfolio is down</div><div class="muted mono" style="font-size:11.5px;margin-top:2px">https://portfolio.fabrich.site</div><div class="back2">${ic('check', 13, 2.6)} portfolio is back · down for 7 min</div></div>
   </div>
   <div class="card cron"><div class="ci">${ic('clock', 17)}</div><div><div style="font-weight:600">Scheduled tasks</div><div class="mono muted" style="font-size:12px">nightly-cleanup · <span style="color:#7db0ff">0 3 * * *</span> · GET /api/cleanup</div></div><span class="tag live" style="margin-left:auto">Last run OK · 03:00</span></div>`
-window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+window.scene = { standalone: false, duration: 0, fps: 0, still: 0, render() {} }
 </script>

@@ -59,3 +59,5 @@ function pointer(t, keys) {
 // Typing helper: text revealed at `cps` characters per second starting at `from` ms.
 const typed = (text, t, from, cps = 22) => text.slice(0, Math.max(0, Math.floor(((t - from) / 1000) * cps)))
 const fade = (el, a) => { el.style.opacity = a; el.style.transform = `translateY(${(1 - a) * 8}px)` }
+
+for (const k of ['bare', 'nosidebar']) if (new RegExp('[?&]' + k + '(&|$)').test(location.search)) document.documentElement.classList.add(k)

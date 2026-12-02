@@ -33,5 +33,5 @@ $('#main').innerHTML = `
     <div class="r ${k === 0 ? 'cur' : ''}"><span class="ico ${c}">${ic(i, 18)}</span><div><div class="m">${m}</div><div class="s">${s}</div></div>
     <span class="tag ${tc}">${tc ? '<i></i>' : ''}${tag}</span><span class="muted mono" style="font-size:12px">${['41 s', '—', '38 s', '44 s'][k]}</span>${act ? `<span class="btn sm">${ic('refresh', 12)} ${act}</span>` : '<span></span>'}</div>`).join('')}
   </div>`
-window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+window.scene = { standalone: false, duration: 0, fps: 0, still: 0, render() {} }
 </script>
