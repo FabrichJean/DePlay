@@ -43,7 +43,7 @@ const LINES = [ // [time ms, html]
   [9000, ''],
   [9050, `  ${L('g', '✔')} Live at ${L('w', L('c', 'https://portfolio.fabrich.site'))}`],
 ]
-window.scene = {
+window.scene = { standalone: false,
   duration: 11000, fps: 10, still: null,
   render(t) {
     const typed_ = typed(CMD, t, 500, 20)

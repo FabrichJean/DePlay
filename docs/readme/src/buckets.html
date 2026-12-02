@@ -31,5 +31,5 @@ $('#main').innerHTML = `
   <div class="card share"><div style="font-weight:650;margin-bottom:3px">Share “sunset-over-the-river.jpg”</div><div class="muted" style="font-size:12px;margin-bottom:10px">Anyone with the link can download it. It stops working when it expires.</div>
     <div class="field" style="font-size:11px;justify-content:space-between"><span style="color:#cfe1ff;overflow:hidden">ondeplay.fabrich.site/s/Qx7k2p9m</span><span class="btn sm">${ic('copy', 12)} Copy</span></div>
     <div class="lbl" style="margin-top:10px">Expires in</div><div class="tag" style="color:#fff">7 days</div></div>`
-window.scene = { duration: 0, fps: 0, still: 0, render() {} }
+window.scene = { standalone: false, duration: 0, fps: 0, still: 0, render() {} }
 </script>

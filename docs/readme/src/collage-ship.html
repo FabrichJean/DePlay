@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<script src="collage.js"></script>
+<body>
+<div class="stage"></div>
+<div class="badge" id="badge" style="left:64px;top:566px"><span class="ok">✔</span> Live at <span class="u">https://portfolio.fabrich.site</span></div>
+<script>
+collage([
+  { src: 'deploy', w: 1000, h: 566, s: .72, x: 36, y: 64, z: 1 },
+  { src: 'cli', w: 900, h: 640, s: .66, x: 640, y: 226, z: 3 },
+], { duration: 11000, fps: 10 })
+const base = window.scene.render
+window.scene.render = (t) => { base(t); const a = seg(t, 9300, 9800); $('#badge').style.opacity = a; $('#badge').style.transform = `translateY(${(1 - a) * 14}px)` }
+</script>
