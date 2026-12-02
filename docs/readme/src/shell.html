@@ -60,7 +60,7 @@ const SCRIPT = [
 ]
 const center = (sel, dx = 0, dy = 0) => { const r = $(sel).getBoundingClientRect(); return { x: r.left + r.width / 2 + dx, y: r.top + r.height / 2 + dy } }
 
-window.scene = {
+window.scene = { standalone: false,
   duration: 12000, fps: 10, still: null,
   render(t) {
     let out = '<span class="d">No inbound ports are exposed. Run dpl start &lt;command&gt; to keep a process running in the background.</span>\n'

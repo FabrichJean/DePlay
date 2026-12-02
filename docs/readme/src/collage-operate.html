@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="base.css">
+<script src="icons.js"></script>
+<script src="runtime.js"></script>
+<script src="collage.js"></script>
+<body>
+<div class="stage"></div>
+<script>
+collage([
+  { src: 'domains', w: 860, h: 640, s: .72, x: 36, y: 40, z: 1 },
+  { src: 'monitoring', w: 1000, h: 610, s: .60, x: 664, y: 36, z: 2 },
+  { src: 'autodeploy', w: 1000, h: 470, s: .60, x: 530, y: 424, z: 3 },
+], { duration: 12000, fps: 10 })
+</script>

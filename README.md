@@ -15,60 +15,36 @@ Deplay builds it and gives you an https address.
 
 > Deplay is built and run by one person, for personal projects and a few independent developers. It is small on purpose, and it is not a Vercel replacement.
 
-## Deploy in three moves
+## Ship it in a minute
 
-<img src="docs/readme/deploy.gif" alt="Importing a GitHub repository, checking the detected settings, pressing Deploy and watching the build go live" width="100%">
+<img src="docs/readme/collage-ship.gif" alt="The import and deploy flow in the console next to npx deplay-cli deploy in a terminal, ending on the live address" width="100%">
 
 1. **Import.** Pick a GitHub repository (private ones too), a folder or a zip.
 2. **Check.** Deplay recognises Nuxt, Next.js, Vite or plain HTML and fills in the install, build and output settings. Change what you want.
-3. **Deploy.** The build runs in its own isolated container while you watch the log. When it ends, your site is live at `https://<name>.fabrich.site`, with free HTTPS.
+3. **Deploy.** The build runs in its own isolated container while you watch the log, then your site is live at `https://<name>.fabrich.site` with free HTTPS.
 
-## Or deploy from your terminal
-
-<img src="docs/readme/cli.gif" alt="Running npx deplay-cli deploy in a project folder: the framework is detected, the files are uploaded, the build runs and the live address is printed" width="100%">
+Prefer the terminal? Same result, one command (token: Settings → CLI tokens). Run it again to publish a new version, details in [cli/](cli/README.md).
 
 ```sh
-npx deplay-cli login --token dpl_xxxxxxxx   # token: Settings → CLI tokens
-npx deplay-cli deploy                       # run it in your project folder
+npx deplay-cli login --token dpl_xxxxxxxx
+npx deplay-cli deploy
 ```
 
-It detects your framework, uploads the folder, follows the build and prints the address. Run it again to publish a new version. Everything about it is in [cli/](cli/README.md).
+## Run things, share things
 
-## Services that keep running
+<img src="docs/readme/collage-run.gif" alt="The web services page, a bucket with a share link, and a browser shell with a dev server shared through a public link" width="100%">
 
-<img src="docs/readme/services.png" alt="The web services page: two services running with their memory use, a restart button and live runtime logs" width="100%">
+- **Web services.** Deploy a **Node.js or Python** process that listens on a port. It gets its own https address, restarts if it crashes, and you read its logs and memory use from the console. Environment variables are stored per project, encrypted, and given to the build and to the running service.
+- **A terminal in your browser.** Every project can open a shell: an isolated container on the project's **permanent workspace** (npm, pip, git), with several tabs and background processes (`dpl start`). Share a dev server through a **public link** with the name and duration you choose, or **deploy a folder** of the workspace as a web service. Also from a terminal with `deplay shell` and `deplay share`.
+- **Buckets.** File storage with a real file manager: upload files and folders, preview, rename, move, copy, download as zip, and share a file with a link that expires. The content counts in your storage and is never executed.
 
-Got an API, a bot or a worker? Deploy a **Node.js or Python** process that listens on a port. It gets its own https address, is restarted if it crashes, and you can read its logs and memory use from the console. Environment variables are stored per project (encrypted) and given to the build and to the running service.
+## Look after it
 
-## A terminal in your browser
+<img src="docs/readme/collage-operate.gif" alt="Adding a custom domain until it turns active, the uptime page with alerts, and the deployment history with a rollback button" width="100%">
 
-<img src="docs/readme/shell.gif" alt="A shell in the browser: npm install, a dev server started in the background with dpl, then shared through a public link" width="100%">
-
-Every project can open a shell: an isolated container with the project's **permanent workspace** (npm, pip, git), several tabs, and background processes with `dpl start`. Started a dev server? Share it with a **public link** with the name and duration you choose, or **deploy a folder** of the workspace as a web service in one click. Also from a terminal with `deplay shell` and `deplay share`.
-
-## Files you can share
-
-<img src="docs/readme/buckets.png" alt="A bucket in the file manager with a share link for one image" width="100%">
-
-**Buckets** are file storage with a real file manager: upload files and folders (drag and drop), preview, rename, move, copy, download as zip, and share any file with a link that expires. The content counts in your storage and is never executed.
-
-## Your own domain
-
-<img src="docs/readme/domains.gif" alt="Adding a custom domain, adding the two DNS records, and watching it turn Active with an HTTPS certificate" width="100%">
-
-Add your domain, create the DNS records Deplay shows you, and that is it: the certificate is issued for free and renews by itself.
-
-## Deploys on every push. Undo in one click.
-
-<img src="docs/readme/autodeploy.png" alt="The deployments page: a GitHub webhook toggle and the history with a one-click rollback" width="100%">
-
-Turn on the GitHub webhook and every push to your branch deploys by itself. Something broke? **Roll back** to an earlier version without rebuilding anything.
-
-## It tells you first
-
-<img src="docs/readme/monitoring.png" alt="The uptime page: availability, response time, a 24 hour strip, down and back-up alerts, and a scheduled task" width="100%">
-
-Deplay checks your address **every minute** and tells you by e-mail, Slack or Discord when a site goes down, and again when it is back. Web services can also run **scheduled tasks** (cron).
+- **Your own domain.** Add it, create the two DNS records Deplay shows you, and the HTTPS certificate is issued for free and renews by itself.
+- **Deploys on every push, undo in one click.** Turn on the GitHub webhook and every push to your branch deploys by itself. Something broke? **Roll back** to an earlier version without rebuilding.
+- **It tells you first.** Deplay checks your address **every minute** and tells you by e-mail, Slack or Discord when a site goes down, and again when it is back. Web services can also run **scheduled tasks** (cron).
 
 ## And also
 
@@ -167,7 +143,7 @@ public/landing-hero-concept/  public site
 cli/                          deplay-cli (npm package, published separately)
 android/                      the Android app
 deploy/                       nginx, systemd, pm2, update script, VPS notes
-docs/readme/                  the pictures and GIFs of this page, and the script that builds them
+docs/readme/                  the collages of this page, and the script that builds them
 ```
 
 [CONTEXT.md](CONTEXT.md) goes into more detail (in French): routes, worker behaviour, design decisions and security status.
@@ -193,7 +169,7 @@ The full audit (what is protected, what was fixed, what remains open) is in [SEC
 
 <br>
 
-The screenshots and GIFs are illustrations of the console, drawn with the console's own design tokens and **demo data** (invented names, numbers and addresses). They are built from [docs/readme/src/](docs/readme/src/) by `node docs/readme/build.mjs`, which needs Playwright and ffmpeg (see the top of that script).
+The collages are illustrations of the console, drawn with the console's own design tokens and **demo data** (invented names, numbers and addresses). Each one assembles several demo screens and plays their animations together. They are built from [docs/readme/src/](docs/readme/src/) by `node docs/readme/build.mjs`, which needs Playwright and ffmpeg (see the top of that script).
 
 </details>
 
