@@ -6,6 +6,11 @@
 <script src="icons.js"></script>
 <script src="runtime.js"></script>
 <script src="collage.js"></script>
+<style>
+  .stage { background: #050816 url(bg-ship.jpg) center / cover no-repeat; }
+  .stage::before { display: none; }
+  .stage::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(3,5,16,.35), rgba(3,5,16,0) 55%); }
+</style>
 <body>
 <div class="stage"></div>
 <div class="badge" id="badge" style="left:64px;top:566px"><span class="ok">✔</span> Live at <span class="u">https://portfolio.fabrich.site</span></div>
