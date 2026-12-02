@@ -1,6 +1,7 @@
 import type { Project as ProjectRow } from '@prisma/client'
 import type { Project, ProjectKind, ProjectStatus } from '../../types/project'
 import type { ProjectActivity } from './project-activity'
+import type { ProjectRole } from '../../utils/team-roles.mjs'
 
 const MINUTE_MS = 60 * 1000
 const HOUR_MS = 60 * MINUTE_MS
@@ -32,12 +33,13 @@ function errorRate(activity?: ProjectActivity): string {
 
 // Transforme une ligne de la base dans le format attendu par l'interface.
 // L'activité (déploiements, dernier passage) vient des déploiements réels, pas des colonnes figées.
-export function toProject(row: ProjectRow, activity?: ProjectActivity): Project {
+export function toProject(row: ProjectRow, activity?: ProjectActivity, role: ProjectRole = 'owner'): Project {
   // La date affichée est la dernière activité : modification du projet ou nouveau déploiement
   const lastActivity = activity?.lastAt && activity.lastAt > row.updatedAt ? activity.lastAt : row.updatedAt
 
   return {
     id: row.id,
+    role,
     name: row.name,
     url: row.url,
     description: row.description,

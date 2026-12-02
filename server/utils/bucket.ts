@@ -265,10 +265,11 @@ export async function withBucketLock<T>(bucketId: string, work: () => Promise<T>
   }
 }
 
-export async function loadBucket(event: H3Event, userId: string, id: string | undefined, { allowSuspended = false } = {}): Promise<ProjectRow> {
+// `need` : « viewer » pour lire (liste, aperçu, téléchargement), « developer » pour modifier (envoi, renommage, liens publics)
+export async function loadBucket(event: H3Event, userId: string, id: string | undefined, { allowSuspended = false, need = 'developer' }: { allowSuspended?: boolean, need?: 'viewer' | 'developer' } = {}): Promise<ProjectRow> {
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project || project.type !== 'bucket') throw createError({ statusCode: 404, statusMessage: 'Bucket not found' })
-  assertOwner(project, userId)
+  await assertAccess(project, userId, need)
   // Un bucket suspendu par l'administration ne se lit ni ne s'écrit plus (sa fiche reste visible pour expliquer pourquoi)
   if (!allowSuspended) assertActive(project)
   return project

@@ -28,7 +28,7 @@ function select(key: string) {
 
 const projects = computed(() => data.value?.projects ?? [])
 const usage = computed(() => data.value?.usage)
-const count = (type: string) => projects.value.filter((project) => project.type === type).length
+const count = (type: string) => projects.value.filter((project) => project.type === type && project.role === 'owner').length
 
 const email = computed(() => user.value?.primaryEmailAddress?.emailAddress ?? '')
 const displayName = computed(() => user.value?.fullName || email.value.split('@')[0] || 'Account')

@@ -17,6 +17,7 @@ const color = computed(() => STATUS_META[props.project.status].color)
         <div class="titles">
           <h3 class="name">{{ project.name }}</h3>
           <p class="url">{{ project.url || 'Not deployed yet' }}</p>
+          <p v-if="project.role !== 'owner'" class="shared"><AppIcon name="users" :size="11" /> {{ $t(project.role === 'developer' ? 'Shared with you · Developer' : 'Shared with you · Viewer') }}</p>
         </div>
       </div>
 
@@ -132,6 +133,15 @@ const color = computed(() => STATUS_META[props.project.status].color)
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.shared {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--primary);
 }
 
 .head-actions {

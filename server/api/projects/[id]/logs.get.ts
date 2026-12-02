@@ -10,7 +10,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'viewer')
 
   const last = await prisma.deployment.findFirst({
     where: { projectId: project.id },

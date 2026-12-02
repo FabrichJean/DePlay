@@ -6,7 +6,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'viewer')
   if (project.type !== 'website' && project.type !== 'webservice') throw createError({ statusCode: 400, statusMessage: 'Only websites and web services are monitored.' })
 
   const nowHour = Math.floor(Date.now() / HOUR_MS) * HOUR_MS

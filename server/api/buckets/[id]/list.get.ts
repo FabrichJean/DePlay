@@ -1,7 +1,7 @@
 // Contenu d'un dossier du bucket
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { need: 'viewer' })
   const segments = parsePath(getQuery(event).path ?? '')
 
   const info = await entryStat(project.id, segments)

@@ -28,7 +28,7 @@ export default defineEventHandler(async (event) => {
   if (!project) {
     throw createError({ statusCode: 404, statusMessage: 'Project not found' })
   }
-  assertOwner(project, userId)
+  const role = await assertAccess(project, userId, 'developer')
   assertActive(project)
   if (project.type === 'bucket') {
     throw createError({ statusCode: 400, statusMessage: 'A bucket has no shell. Manage its files from the Buckets page.' })
@@ -66,7 +66,7 @@ export default defineEventHandler(async (event) => {
       ownerId: userId,
       cloneToken: githubAccess,
       gitPush,
-      projectEnv: body?.projectEnv === true && project.type !== 'shell' && !viaToken,
+      projectEnv: body?.projectEnv === true && project.type !== 'shell' && !viaToken && role === 'owner',
       viaToken,
       expiresAt: new Date(Date.now() + TICKET_TTL_MS),
     },

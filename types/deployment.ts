@@ -60,6 +60,8 @@ export interface BuildInfo {
 
 export interface Deployment {
   id: string
+  /** Droits du compte sur le projet (absent = propriétaire). Les variables d'environnement ne sont montrées qu'au propriétaire. */
+  role?: 'owner' | 'developer' | 'viewer'
   /** Projet propriétaire (vide si le projet a été supprimé) */
   projectId: string | null
   name: string

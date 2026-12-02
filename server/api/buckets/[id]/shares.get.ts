@@ -1,7 +1,7 @@
 // Liens publics d'un bucket (les liens expirés sont retirés au passage)
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
-  const project = await loadBucket(event, userId, getRouterParam(event, 'id'))
+  const project = await loadBucket(event, userId, getRouterParam(event, 'id'), { need: 'viewer' })
 
   await prisma.bucketShare.deleteMany({ where: { projectId: project.id, expiresAt: { lt: new Date() } } })
   const rows = await prisma.bucketShare.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' } })

@@ -21,7 +21,7 @@ const share = computed(() => (isUnlimited(quotaBytes.value) ? 0 : quotaBytes.val
 
 const stats = computed<ListStat[]>(() => {
   if (!projects.value.length) return []
-  const used = projects.value.length
+  const used = projects.value.filter((project) => project.role === 'owner').length
   return [
     { label: 'Buckets', value: `${used}/${formatLimit(maxBuckets.value)}`, percent: isUnlimited(maxBuckets.value) ? null : maxBuckets.value ? Math.round((used / maxBuckets.value) * 100) : null, note: isUnlimited(maxBuckets.value) ? 'unlimited' : used >= maxBuckets.value ? 'limit reached' : `${maxBuckets.value - used} left` },
     { label: 'Stored', value: formatSize(totalBytes.value), note: `${totalFiles.value.toLocaleString()} file${totalFiles.value === 1 ? '' : 's'}` },

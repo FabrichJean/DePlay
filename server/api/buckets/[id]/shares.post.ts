@@ -27,7 +27,7 @@ export default defineEventHandler(async (event) => {
     data: {
       token: randomBytes(24).toString('base64url'),
       projectId: project.id,
-      ownerId: userId,
+      ownerId: project.ownerId ?? userId,
       path: joinPath(segments),
       expiresAt: minutes ? new Date(Date.now() + minutes * 60 * 1000) : null,
     },

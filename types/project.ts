@@ -12,6 +12,8 @@ export interface ProjectStats {
 
 export interface Project {
   id: string
+  /** Droits du compte connecté : propriétaire, ou membre de l'équipe (developer : déploie ; viewer : lecture seule) */
+  role: 'owner' | 'developer' | 'viewer'
   name: string
   url: string
   description: string

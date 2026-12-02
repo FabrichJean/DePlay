@@ -4,7 +4,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'viewer')
 
   const rows = await prisma.deployment.findMany({ where: { projectId: project.id }, orderBy: { createdAt: 'desc' }, take: 30 })
   const current = rows.find((row) => row.status === 'deployed')

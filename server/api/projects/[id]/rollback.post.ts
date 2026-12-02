@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, 'id')
   const project = id ? await prisma.project.findUnique({ where: { id } }) : null
   if (!project) throw createError({ statusCode: 404, statusMessage: 'Project not found' })
-  assertOwner(project, userId)
+  await assertAccess(project, userId, 'developer')
   assertActive(project)
   if (project.type !== 'website' && project.type !== 'webservice') {
     throw createError({ statusCode: 400, statusMessage: 'Only websites and web services can be rolled back.' })
