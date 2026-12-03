@@ -1454,7 +1454,9 @@ async function restoreDeployments() {
       const project = row.projectId ? await prisma.project.findUnique({ where: { id: row.projectId } }) : null
       const url =
         project?.type === 'webservice'
-          ? await startService(project, dir, project.port, log).then(async (serviceUrl) => (await routeService(project.name, project.port, log), serviceUrl))
+          // L'adresse enregistrée est l'adresse publique (celle qu'affiche la console et que vérifie la surveillance),
+          // pas l'adresse interne du conteneur
+          ? await startService(project, dir, project.port, log).then(async (serviceUrl) => ((await routeService(project.name, project.port, log)) ? `https://${project.name}.${SITE_DOMAIN}` : serviceUrl))
           : await publishStatic(row.id, dir, log, row.name)
       log.line(`Restored after worker restart at ${url}`, 'success')
 
