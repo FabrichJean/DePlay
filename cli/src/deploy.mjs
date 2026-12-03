@@ -18,7 +18,7 @@ export async function deploy(target, flags, config) {
 
   const client = createClient(config)
   const link = flags.new ? null : await readLink(dir)
-  const plan = link ? await planUpdate(client, link) : await planCreate(dir, flags)
+  const plan = link ? await planUpdate(client, link) : await planCreate(dir, flags, client)
 
   log()
   log(`${c.bold(plan.name)} ${c.dim(`· ${PRESETS[plan.preset].label} · ${link ? 'new version' : 'new project'}`)}`)
@@ -76,7 +76,7 @@ async function planUpdate(client, link) {
   }
 }
 
-async function planCreate(dir, flags) {
+async function planCreate(dir, flags, client) {
   const detected = await detectProject(dir)
 
   const preset = flags.preset || detected.preset
@@ -105,7 +105,9 @@ async function planCreate(dir, flags) {
     log(`${c.dim('Install')}     ${config.installCommand || c.dim('—')}`)
     log(`${c.dim('Build')}       ${config.buildCommand || c.dim('—')}`)
     log(`${c.dim('Output')}      ${config.outputDirectory}`)
-    log(`${c.dim('Address')}     https://${name}.fabrich.site`)
+    // Domaine des sites de ce serveur (instances auto-hébergées) ; les anciens serveurs ne le donnent pas
+    const siteDomain = await client.whoami().then((me) => me.siteDomain).catch(() => null)
+    if (siteDomain) log(`${c.dim('Address')}     https://${name}.${siteDomain}`)
     log()
     if (!(await confirm('Create this project and deploy?'))) throw new Error('Cancelled.')
   }

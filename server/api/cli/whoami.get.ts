@@ -1,3 +1,5 @@
+import { siteDomain } from '../../../utils/platform-urls.mjs'
+
 // Vérification du jeton par la CLI (deplay login / whoami)
 export default defineEventHandler(async (event) => {
   const userId = currentUserId(event)
@@ -21,5 +23,7 @@ export default defineEventHandler(async (event) => {
     shell: event.context.apiToken?.allowShell ?? false,
     projects,
     storage: { used, quota: lim.storageQuotaBytes },
+    // Domaine des sites publiés par ce serveur (la CLI l'affiche avant de créer un projet)
+    siteDomain: siteDomain(),
   }
 })
