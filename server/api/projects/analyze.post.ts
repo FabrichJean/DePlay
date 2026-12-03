@@ -1,6 +1,7 @@
 import { analyze } from '../../../utils/project-analysis.mjs'
 import { githubSnapshot, GithubUnavailable } from '../../../utils/github-snapshot.mjs'
 import { githubToken } from '../../utils/github-token'
+import { siteDomain } from '../../../utils/platform-urls.mjs'
 
 // Analyse un projet avant sa création : ce qu'il contient, ce qui ferait échouer le déploiement, les réglages à corriger.
 // Ne crée rien. Pour un dépôt GitHub, le serveur lit le dépôt (avec le jeton de l'utilisateur) ; pour des fichiers déposés,
@@ -101,7 +102,7 @@ export default defineEventHandler(async (event) => {
     buildsRunning: await prisma.project.count({ where: { ownerId: userId, status: 'building' } }),
     buildsPaused: controls.buildsPaused,
     pausedMessage: controls.message,
-    siteDomain: process.env.SITE_DOMAIN ?? 'fabrich.site',
+    siteDomain: siteDomain(),
   }
   if (!nameOk) snapshot.account.nameTaken = false
 

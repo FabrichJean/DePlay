@@ -1,9 +1,10 @@
 import { randomBytes } from 'node:crypto'
 import type { CustomDomain } from '@prisma/client'
 import { challengeName, challengeValue } from '../../worker/domains.mjs'
+import { siteDomain } from '../../utils/platform-urls.mjs'
 
 // Domaines personnalisés : validation de ce que l'utilisateur saisit (même règle que deploy/domain-route.sh, qui la refait côté root)
-const PLATFORM_DOMAIN = (process.env.SITE_DOMAIN ?? 'fabrich.site').toLowerCase()
+const PLATFORM_DOMAIN = siteDomain()
 
 export function normalizeDomain(raw: unknown): string {
   const text = typeof raw === 'string' ? raw.trim().toLowerCase().replace(/\.$/, '') : ''

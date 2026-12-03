@@ -1,5 +1,9 @@
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
+import { hostOf, landingUrl } from '../../../utils/platform-urls.mjs'
+
+// Nom du site public dans les messages d'erreur (l'APK s'y demande)
+const WEBSITE = hostOf(landingUrl()) || 'the website'
 
 // Téléchargement de l'APK : https://<plateforme>/dl/<jeton>. Le jeton vient de POST /api/app/link ; il est court, limité en nombre d'usages
 // et lié au navigateur qui l'a demandé. Le fichier est lu sur le disque et servi avec reprise (Range) : Chrome reprend un téléchargement coupé.
@@ -38,20 +42,20 @@ export default defineEventHandler(async (event) => {
 
   const settings = await getAppSettings()
   if (!settings.enabled) throw dead(503, 'The app download is turned off for now.')
-  if (link.revokedAt) throw dead(410, 'This download link was withdrawn. Request a new one on deplay.fabrich.site.')
-  if (!link.noExpiry && link.expiresAt < new Date()) throw dead(410, 'This download link has expired. Request a new one on deplay.fabrich.site.')
+  if (link.revokedAt) throw dead(410, `This download link was withdrawn. Request a new one on ${WEBSITE}.`)
+  if (!link.noExpiry && link.expiresAt < new Date()) throw dead(410, `This download link has expired. Request a new one on ${WEBSITE}.`)
 
   // Le lien d'un visiteur ne vaut que pour le navigateur qui l'a demandé ; un lien créé par un administrateur se partage
   if (!link.shared) {
     const session = visitorSession(event, false)
     if (!session || session.hash !== link.sessionId) {
-      throw dead(403, 'This link was created for another browser session. Open deplay.fabrich.site in this browser and ask for your own link.')
+      throw dead(403, `This link was created for another browser session. Open ${WEBSITE} in this browser and ask for your own link.`)
     }
   }
 
   const release = await prisma.appRelease.findUnique({ where: { id: link.releaseId } })
   // Un lien partagé vise une version précise, même retirée du site ; celui d'un visiteur ne vaut que pour la version publiée
-  if (!release || (!link.shared && !release.published)) throw dead(410, 'A newer version is available. Request a new link on deplay.fabrich.site.')
+  if (!release || (!link.shared && !release.published)) throw dead(410, `A newer version is available. Request a new link on ${WEBSITE}.`)
   const info = await stat(releasePath(release.file)).catch(() => null)
   if (!info?.isFile()) throw dead(404, 'This version is not available right now.')
 
@@ -74,7 +78,7 @@ export default defineEventHandler(async (event) => {
         where: { id: link.id, ...(cap === null ? {} : { downloads: { lt: cap } }) },
         data: { downloads: { increment: 1 }, lastDownloadAt: now, ...(link.firstDownloadAt ? {} : { firstDownloadAt: now }) },
       })
-      if (!claimed.count) throw dead(410, 'This download link was already used the maximum number of times. Request a new one on deplay.fabrich.site.')
+      if (!claimed.count) throw dead(410, `This download link was already used the maximum number of times. Request a new one on ${WEBSITE}.`)
     }
   }
 
