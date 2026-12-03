@@ -32,6 +32,9 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
+        # Un cookie posé par le service pour tout le domaine (Domain=<SITE_DOMAIN>) atteindrait la console et les autres sites :
+        # il est ramené à l'adresse du service
+        proxy_cookie_domain ~.+ $host;
         # Connexions WebSocket : elles restent ouvertes longtemps sans trafic
         proxy_read_timeout 3600s;
         proxy_send_timeout 3600s;

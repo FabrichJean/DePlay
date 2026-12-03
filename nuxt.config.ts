@@ -2,6 +2,8 @@ import { landingUrl, siteDomain } from './utils/platform-urls.mjs'
 
 export default defineNuxtConfig({
   modules: ['@clerk/nuxt'],
+  // Le middleware Clerk est déclaré dans server/middleware/00.clerk.ts, avec authorizedParties (jetons émis pour la console seulement)
+  clerk: { skipServerMiddleware: true },
   compatibilityDate: '2025-07-15',
   devtools: { enabled: false },
 

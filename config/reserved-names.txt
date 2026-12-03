@@ -1,3 +1,11 @@
 # Noms de projet interdits (un ou plusieurs par ligne, # pour les commentaires).
 # Source unique : lue par l'API (server/utils/reserved-names.ts)
 deplay ondeplay app www mail api ftp admin static assets epta blog chat emailgo trader fabrich madascribe
+
+# Autres sites et services du serveur ou du domaine (DNS ou nginx dédiés)
+relay sentinel emaildo
+# Clerk (authentification) : ses enregistrements DNS pointent hors du serveur
+clerk accounts clk
+# Noms qui pourraient tromper un visiteur (connexion, support, sécurité)
+login signin signup auth sso oauth account accounts id identity console dashboard
+support help status security billing pay docs cdn smtp imap pop autodiscover

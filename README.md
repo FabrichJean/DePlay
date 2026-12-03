@@ -161,7 +161,7 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md) (private report, pl
 - Builds run in unprivileged containers with a read-only filesystem, only the build folder mounted, and limits on memory, CPU and processes.
 - A project always belongs to one account; another account sees a 404.
 - CLI tokens are stored as SHA-256 hashes, shown once, and can be revoked in Settings.
-- Sites are published on subdomains of the same registrable domain as the platform. Keep that in mind before opening sign-ups widely: scripts on a published site run next to the platform's cookies.
+- Sites are published on subdomains of the same registrable domain as the platform. The console limits what a published site can do from there: it only accepts Clerk session tokens issued for its own address (`DEPLAY_APP_URL`, checked through the token's `azp` claim), clears cookies that a published site sets for the whole domain, rewrites the cookie domain of web services to their own address, and refuses state-changing requests from other origins. A separate domain for published sites (`SITE_DOMAIN`) is still the stronger setup before opening sign-ups widely.
 
 </details>
 
