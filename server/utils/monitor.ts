@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join, resolve } from 'node:path'
 import { notify, notifyPlatform, processQueue, pruneNotifications } from '../../worker/notify.mjs'
+import { siteDomain } from '../../utils/platform-urls.mjs'
 
 // Surveillance en continu, lancée par server/plugins/background.ts :
 //  • sites et services en ligne : une requête par minute sur leur adresse publique, disponibilité par heure, notification d'une panne ;
@@ -9,7 +10,7 @@ import { notify, notifyPlatform, processQueue, pruneNotifications } from '../../
 //  • envoi de la file de notifications.
 const HOUR_MS = 60 * 60_000
 const DOWN_AFTER = 3
-const SITE_DOMAIN = (process.env.SITE_DOMAIN ?? 'fabrich.site').toLowerCase()
+const SITE_DOMAIN = siteDomain()
 
 const minutes = (ms: number) => Math.max(1, Math.round(ms / 60_000))
 function lengthOf(ms: number): string {

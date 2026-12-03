@@ -2,7 +2,7 @@
 // Page de connexion / d'inscription : panneau de marque à gauche, composant Clerk à droite
 defineProps<{ mode: 'sign-in' | 'sign-up' }>()
 
-const siteUrl = import.meta.dev ? '/' : 'https://deplay.fabrich.site'
+const { homeUrl: siteUrl, siteDomain, landingHost } = usePlatformUrls()
 
 const { resolved } = usePrefs()
 
@@ -56,7 +56,7 @@ const appearance = computed(() => {
             <div><b>$</b> {{ $t('npx deplay-cli deploy') }}</div>
             <div class="mut">{{ $t('› Packing 12 files') }}</div>
             <div class="mut">{{ $t('› Following the build…') }}</div>
-            <div class="ok">{{ $t('✔ Live at https://my-site.fabrich.site') }}</div>
+            <div class="ok">{{ $t('✔ Live at {0}', [`https://my-site.${siteDomain}`]) }}</div>
           </div>
         </div>
 
@@ -67,7 +67,7 @@ const appearance = computed(() => {
         </ul>
       </div>
 
-      <NuxtLink :to="siteUrl" external class="back">{{ $t('← deplay.fabrich.site') }}</NuxtLink>
+      <NuxtLink :to="siteUrl" external class="back">{{ landingHost ? `← ${landingHost}` : $t('← Home') }}</NuxtLink>
     </aside>
 
     <main class="panel">

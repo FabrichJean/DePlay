@@ -55,7 +55,7 @@ const canSkipWarning = ref(true)
 const linkName = ref('')
 const linkTtl = ref<'session' | number>('session')
 const linkTtls = ref<number[]>([])
-const previewDomain = ref('fabrich.site')
+const previewDomain = ref(usePlatformUrls().siteDomain)
 // Vérification avant création : nom libre, port partageable, serveur qui répond (demandée au serveur de shell, avec un petit délai de frappe)
 const check = ref<LinkCheck | null>(null)
 const checking = ref(false)
@@ -185,7 +185,7 @@ async function connectTab(tabId: number) {
       previewPorts.value = message.previewPorts ?? []
       canSkipWarning.value = message.canSkipWarning !== false
       linkTtls.value = message.linkTtls ?? []
-      previewDomain.value = message.previewDomain ?? 'fabrich.site'
+      previewDomain.value = message.previewDomain ?? previewDomain.value
       links.value = message.links ?? []
       if (previewPorts.value.length && !previewPorts.value.includes(sharePort.value)) sharePort.value = previewPorts.value[0]
       if (activeId.value === tabId) rt.term.focus()

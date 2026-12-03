@@ -11,6 +11,7 @@ import https from 'node:https'
 import net from 'node:net'
 import os from 'node:os'
 import { openSecret } from './secrets.mjs'
+import { appUrl, mailFrom } from '../utils/platform-urls.mjs'
 
 export const EVENTS = [
   { key: 'build.failed', label: 'A deployment fails', hint: 'The build or the start of your project fails.', default: true },
@@ -25,7 +26,7 @@ export const isEventKey = (key) => EVENT_KEYS.has(key)
 const MAX_PER_HOUR = 30
 const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 30 * 60_000]
 const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1
-const APP_URL = () => (process.env.DEPLAY_APP_URL || 'https://ondeplay.fabrich.site').replace(/\/$/, '')
+const APP_URL = () => appUrl()
 
 // ───────────── Configuration ─────────────
 
@@ -174,7 +175,7 @@ async function sendMail(to, note, { platform = false } = {}) {
   const text = `${note.title}\n\n${note.body || ''}\n${link ? `\n${link}\n` : ''}\n--\n${footer}`
   const html = `<div style="font:15px/1.5 system-ui,sans-serif;color:#111"><div style="border-left:4px solid ${COLORS[note.level] || COLORS.info};padding:2px 14px"><h2 style="margin:0 0 6px;font-size:17px">${escapeHtml(note.title)}</h2><p style="margin:0;white-space:pre-line">${escapeHtml(note.body || '')}</p>${link ? `<p style="margin:12px 0 0"><a href="${escapeHtml(link)}">Open in Deplay</a></p>` : ''}</div><p style="margin:18px 0 0;font-size:12px;color:#666">${escapeHtml(footer)}</p></div>`
   await sender.sendMail({
-    from: process.env.DEPLAY_MAIL_FROM || 'Deplay <noreply@fabrich.site>',
+    from: mailFrom(),
     to,
     subject: clip(`[Deplay] ${note.title}`.replace(/[\r\n]+/g, ' '), 200),
     text,

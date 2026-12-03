@@ -20,6 +20,7 @@ import { promisify } from 'node:util'
 import { WebSocketServer } from 'ws'
 import { createPreview } from './shell-preview.mjs'
 import { readEnvVars } from './secrets.mjs'
+import { appUrl, previewDomain } from '../utils/platform-urls.mjs'
 
 const run = promisify(execFile)
 
@@ -38,7 +39,7 @@ if (ISOLATION === 'none' && process.env.NODE_ENV === 'production') {
 }
 
 // Seules ces origines peuvent ouvrir un shell (contre le détournement de WebSocket depuis un autre site)
-const ALLOWED_ORIGINS = (process.env.SHELL_ALLOWED_ORIGINS ?? 'https://ondeplay.fabrich.site,http://localhost:3000').split(',').map((o) => o.trim())
+const ALLOWED_ORIGINS = (process.env.SHELL_ALLOWED_ORIGINS ?? `${appUrl()},http://localhost:3000`).split(',').map((o) => o.trim())
 
 const WORKSPACES_DIR = resolve(process.env.NUXT_SHELL_WORKSPACES_DIR ?? join(dirname(resolve(STORAGE_DIR)), 'workspaces'))
 const HOMES_DIR = join(WORKSPACES_DIR, '.home')
@@ -57,7 +58,7 @@ const MAX_FILE_BYTES = Number(process.env.SHELL_MAX_FILE_MB ?? 1024) * 1024 * 10
 // Liens publics : les ports ci-dessous sont publiés par le conteneur sur 127.0.0.1 (plage de ports propre à chaque session),
 // le serveur d'aperçu (shell-preview.mjs) les expose en https://sh-<code>.<domaine>. SHELL_PREVIEW_PORTS vide : fonction désactivée.
 const PREVIEW_HTTP_PORT = Number(process.env.SHELL_PREVIEW_PORT ?? 3300)
-const PREVIEW_DOMAIN = process.env.SHELL_PREVIEW_DOMAIN ?? 'fabrich.site'
+const PREVIEW_DOMAIN = previewDomain()
 const PREVIEW_PORTS = (process.env.SHELL_PREVIEW_PORTS ?? '3000,3001,4000,4200,4321,5000,5173,8000,8080,8888').split(',').map((value) => Number(value.trim())).filter((port) => port > 1023 && port < 65536)
 // SHELL_PREVIEW_ALLOW_NO_WARNING=0 : la page d'avertissement est toujours affichée, personne ne peut la désactiver
 const ALLOW_NO_WARNING = process.env.SHELL_PREVIEW_ALLOW_NO_WARNING !== '0'

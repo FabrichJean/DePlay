@@ -26,7 +26,9 @@ android {
         targetSdk 35
         versionCode resolvedVersionCode
         versionName resolvedVersionName
-        buildConfigField 'String', 'BASE_URL', '"https://ondeplay.fabrich.site"'
+        // Console visée par l'application : l'instance officielle, ou la vôtre avec -PdeplayBaseUrl=https://console.example.org (ou DEPLAY_BASE_URL)
+        def deplayBaseUrl = (project.findProperty('deplayBaseUrl') ?: System.getenv('DEPLAY_BASE_URL') ?: 'https://ondeplay.fabrich.site').toString().replaceAll('/+$', '')
+        buildConfigField 'String', 'BASE_URL', "\"${deplayBaseUrl}\""
     }
 
     signingConfigs {

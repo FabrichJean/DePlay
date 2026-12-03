@@ -1,10 +1,11 @@
 import type { NewsEntry, PublicNews } from '../../types/news'
+import { docsUrl } from '../../utils/platform-urls.mjs'
 
 // Nouveautés de la barre latérale. Stockées dans PlatformSetting (clé « news ») ; tant que l'administration n'y a pas touché,
 // les entrées d'origine ci-dessous s'affichent. La première modification enregistre la liste complète.
 export const NEWS_ICONS = ['globe', 'rocket', 'bell', 'search', 'terminal', 'server', 'database', 'shield', 'box', 'layers', 'megaphone', 'key', 'activity', 'sliders', 'gitBranch', 'link', 'chart', 'book', 'calendar', 'clock', 'sun', 'users', 'lock', 'eye'] as const
 export const NEWS_MAX_ENTRIES = 20
-const DOCS = 'https://deplay.fabrich.site/docs'
+const DOCS = docsUrl()
 
 export const DEFAULT_NEWS: NewsEntry[] = [
   { id: '2026-10-26-domains', title: 'Custom domains with free HTTPS', text: 'Serve a project on your own domain. The certificate is issued and renewed for you.', date: '2026-10-26', icon: 'globe', link: `${DOCS}#more`, newTab: true, action: 'none', published: true },

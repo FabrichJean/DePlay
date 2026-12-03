@@ -24,6 +24,8 @@ test('webhook addresses: only plain https on 443 with a public-looking host name
 })
 
 test('webhook bodies match the service', () => {
+  // Lien absolu vers la console configurée de l'instance (DEPLAY_APP_URL)
+  process.env.DEPLAY_APP_URL = 'https://console.example.org'
   const note = { kind: 'build.failed', level: 'danger', title: 'Deployment failed: shop', body: 'npm ERR!', link: '/projects/abc' }
   const slack = webhookBody('https://hooks.slack.com/services/x', note)
   assert.deepEqual(Object.keys(slack), ['text'])
@@ -33,7 +35,7 @@ test('webhook bodies match the service', () => {
   assert.match(discord.content, /\*\*Deployment failed: shop\*\*/)
   const generic = webhookBody('https://example.com/hook', note)
   assert.equal(generic.event, 'build.failed')
-  assert.match(generic.link, /^https:\/\/.+\/projects\/abc$/)
+  assert.equal(generic.link, 'https://console.example.org/projects/abc')
   assert.ok(generic.text.includes('Deployment failed'))
 })
 

@@ -28,7 +28,8 @@ CB
 chmod +x "$box/bin/nginx" "$box/bin/certbot"
 
 sed -e "s|^NGINX=.*|NGINX=$box/bin/nginx|" -e "s|^VHOST_DIR=.*|VHOST_DIR=$box/vhost|" -e "s|^SITES_ROOT=.*|SITES_ROOT=$box/sites|" \
-    -e "s|^ACME_ROOT=.*|ACME_ROOT=$box/acme|" -e "s|^LE_LIVE=.*|LE_LIVE=$box/le|" -e "s|^LOG_DIR=.*|LOG_DIR=$box/log|" "$here/../deploy/domain-route.sh" > "$box/route.sh"
+    -e "s|^ACME_ROOT=.*|ACME_ROOT=$box/acme|" -e "s|^LE_LIVE=.*|LE_LIVE=$box/le|" -e "s|^LOG_DIR=.*|LOG_DIR=$box/log|" -e "s|^ENV_FILE=.*|ENV_FILE=$box/env|" "$here/../deploy/domain-route.sh" > "$box/route.sh"
+printf 'SITE_DOMAIN="fabrich.site"\n' > "$box/env"
 chmod +x "$box/route.sh"
 export PATH="$box/bin:$PATH"
 fail=0

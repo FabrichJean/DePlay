@@ -1,6 +1,6 @@
 // Worker de build.
 // Lit les déploiements en attente dans la base, prépare le code, lance install/build dans un conteneur jetable,
-// puis copie le dossier statique publié dans DEPLOY_SITES_DIR (servi par le bloc nginx *.fabrich.site).
+// puis copie le dossier statique publié dans DEPLOY_SITES_DIR (servi par le bloc nginx *.<SITE_DOMAIN>).
 // Plusieurs builds tournent en parallèle, dans les limites de config/limits.json.
 // Lancer avec : npm run worker
 //
@@ -22,6 +22,7 @@ import { dirname } from 'node:path'
 import { createServer as createNetServer, connect } from 'node:net'
 import { chown, cp, mkdir, mkdtemp, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
+import { appUrl, siteDomain } from '../utils/platform-urls.mjs'
 
 const STORAGE_DIR = process.env.NUXT_PROJECTS_STORAGE_DIR
 if (!STORAGE_DIR) {
@@ -81,8 +82,8 @@ const ROUTES_FILE = resolve(process.env.SERVICE_ROUTES_FILE ?? './storage/servic
 const DOMAIN_ROUTE_SCRIPT = process.env.DOMAIN_ROUTE_SCRIPT ?? '/opt/deplay/deploy/domain-route.sh'
 process.env.DOMAIN_ROUTES_FILE = resolve(process.env.DOMAIN_ROUTES_FILE ?? join(dirname(ROUTES_FILE), 'domain-routes.json'))
 
-// Sites statiques : dossier servi par nginx (un seul bloc *.fabrich.site, voir deploy/nginx/deplay-sites.conf)
-const SITE_DOMAIN = process.env.SITE_DOMAIN ?? 'fabrich.site'
+// Sites statiques : dossier servi par nginx (un seul bloc *.<SITE_DOMAIN>, voir deploy/nginx/deplay-sites.conf)
+const SITE_DOMAIN = siteDomain()
 const SITES_DIR = resolve(process.env.DEPLOY_SITES_DIR ?? '/www/wwwroot/deplay-sites')
 
 // Captures d'écran des sites (une image par projet), lues par l'application
@@ -97,8 +98,8 @@ const prisma = new PrismaClient()
 const domains = createDomainManager({
   prisma,
   scriptPath: DOMAIN_ROUTE_SCRIPT,
-  siteDomain: process.env.SITE_DOMAIN ?? 'fabrich.site',
-  appUrl: process.env.DEPLAY_APP_URL ?? 'https://ondeplay.fabrich.site',
+  siteDomain: SITE_DOMAIN,
+  appUrl: appUrl(),
   acmeEmail: process.env.DEPLAY_ACME_EMAIL ?? '',
   noSudo: process.env.DOMAIN_ROUTE_NO_SUDO === '1',
   dnsServers: (process.env.DEPLAY_DNS_SERVERS ?? '').split(',').map((item) => item.trim()).filter(Boolean),

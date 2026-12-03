@@ -1,10 +1,10 @@
-# Modèle nginx pour un web service : https://__NAME__.fabrich.site vers 127.0.0.1:__PORT__
-# Généré par deploy/service-route.sh, qui remplace __NAME__ et __PORT__.
+# Modèle nginx pour un web service : https://__NAME__.__DOMAIN__ vers 127.0.0.1:__PORT__
+# Généré par deploy/service-route.sh, qui remplace __NAME__, __PORT__, __DOMAIN__ (SITE_DOMAIN) et __CERT_DIR__.
 
 server {
     listen 80;
     listen [::]:80;
-    server_name __NAME__.fabrich.site;
+    server_name __NAME__.__DOMAIN__;
     return 301 https://$host$request_uri;
 }
 
@@ -12,10 +12,10 @@ server {
     listen 443 ssl;
     listen [::]:443 ssl;
     http2 on;
-    server_name __NAME__.fabrich.site;
+    server_name __NAME__.__DOMAIN__;
 
-    ssl_certificate     /www/server/panel/vhost/cert/fabrich.site/fullchain.pem;
-    ssl_certificate_key /www/server/panel/vhost/cert/fabrich.site/privkey.pem;
+    ssl_certificate     __CERT_DIR__/fullchain.pem;
+    ssl_certificate_key __CERT_DIR__/privkey.pem;
 
     add_header X-Content-Type-Options "nosniff" always;
     add_header X-Frame-Options "SAMEORIGIN" always;

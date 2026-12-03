@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { unzipSync } from 'fflate'
 import type { H3Event } from 'h3'
 import type { AppLink, AppRelease } from '@prisma/client'
+import { landingUrl } from '../../utils/platform-urls.mjs'
 
 // Téléchargement de l'application mobile depuis le site public.
 //
@@ -30,7 +31,7 @@ export const sha256 = (value: string | Buffer): string => createHash('sha256').u
 
 // Sites publics autorisés à demander un lien depuis le navigateur d'un visiteur (CORS). En local, la page vit sur la même origine que l'API.
 export function landingOrigins(): string[] {
-  const configured = (process.env.DEPLAY_LANDING_ORIGINS ?? 'https://deplay.fabrich.site').split(',').map((item) => item.trim()).filter(Boolean)
+  const configured = (process.env.DEPLAY_LANDING_ORIGINS ?? landingUrl()).split(',').map((item) => item.trim()).filter(Boolean)
   return import.meta.dev ? [...configured, 'http://localhost:3000'] : configured
 }
 

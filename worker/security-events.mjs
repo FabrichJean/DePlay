@@ -3,6 +3,7 @@
 // l'application (server/utils/security.ts) et de l'analyse du contenu publié (worker/content-scan.mjs).
 import { hostname } from 'node:os'
 import { notifyPlatform } from './notify.mjs'
+import { appUrl as platformAppUrl } from '../utils/platform-urls.mjs'
 
 export const RANK = { info: 0, low: 1, medium: 2, high: 3, critical: 4 }
 export const SOURCES = new Set(['host', 'web', 'app', 'content', 'container'])
@@ -98,7 +99,7 @@ const sentAt = []
 const MAX_ALERTS_PER_HOUR = 12
 let suppressed = 0
 
-const appUrl = () => (process.env.DEPLAY_APP_URL || 'https://ondeplay.fabrich.site').replace(/\/$/, '')
+const appUrl = () => platformAppUrl()
 
 /** Prévient l'administrateur (e-mail et / ou webhook configurés). Au plus 12 alertes par heure : le reste attend le résumé. */
 export async function alertEvent(prisma, row) {

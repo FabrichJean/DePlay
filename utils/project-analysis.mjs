@@ -969,8 +969,8 @@ function checkAccount({ account, config, snapshot, isService }, add) {
   if (!account) return
   if (account.buildsPaused) add('platform.paused', 'error', 'Deployments are paused', account.pausedMessage || 'Deployments are paused for maintenance. Try again later.', [])
   if (account.nameReserved) add('name.reserved', 'error', `The name “${config.name}” is reserved`, 'Choose another name.', account.suggestions?.map((name) => ({ label: `Use “${name}”`, patch: { name } })) ?? [], { edit: 1 })
-  else if (account.nameTaken) add('name.taken', 'error', `The name “${config.name}” is already taken`, 'Project names are unique on the platform: the address is name.fabrich.site.', account.suggestions?.map((name) => ({ label: `Use “${name}”`, patch: { name } })) ?? [], { edit: 1 })
-  else if (config.name) add('name.free', 'ok', `The name “${config.name}” is available`, `${config.name}.${account.siteDomain ?? 'fabrich.site'}`)
+  else if (account.nameTaken) add('name.taken', 'error', `The name “${config.name}” is already taken`, `Project names are unique on the platform: the address is name.${account.siteDomain ?? 'localhost'}.`, account.suggestions?.map((name) => ({ label: `Use “${name}”`, patch: { name } })) ?? [], { edit: 1 })
+  else if (config.name) add('name.free', 'ok', `The name “${config.name}” is available`, `${config.name}.${account.siteDomain ?? 'localhost'}`)
   if (isService && account.webServices >= account.webServicesLimit) add('limit.services', 'error', `You already have ${account.webServices} web service${account.webServices > 1 ? 's' : ''} (limit ${account.webServicesLimit})`, 'Delete one, or deploy this project as a website if it is static.', [], {})
   if (snapshot.source === 'upload' && account.storageQuota) {
     const left = account.storageQuota - account.storageUsed
