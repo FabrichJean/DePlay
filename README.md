@@ -66,7 +66,7 @@ npm run db:migrate
 npm run dev                     # http://localhost:3000
 ```
 
-The example file uses the server's paths (`/opt/deplay/...`). Locally, set `DATABASE_URL="file:./dev.db"`, `NUXT_PROJECTS_STORAGE_DIR="./storage/projects"`, your Clerk development keys, and delete the other lines you do not need. In development the app also serves the public site, so `http://localhost:3000` shows the landing page when you are signed out.
+The example file uses the server's paths (`/opt/deplay/...`). Locally, set `DATABASE_URL="file:./dev.db"`, `NUXT_PROJECTS_STORAGE_DIR="./storage/projects"`, your Clerk development keys, and delete the other lines you do not need. Leave `SITE_DOMAIN` and `DEPLAY_APP_URL` empty to use `localhost`. In development the app also serves the public site, so `http://localhost:3000` shows the landing page when you are signed out.
 
 To build projects, start the worker in another terminal. Locally you can skip containers with `BUILD_ISOLATION=none`; never do that on a server.
 
@@ -85,6 +85,8 @@ sudo /opt/deplay/deploy/update.sh
 ```
 
 It pulls `origin/main`, installs dependencies, builds, applies migrations, copies the public site and restarts the app and the worker. It stops if the server's copy of the repository has local changes.
+
+**Your own domain.** Set three values in `.env`: `SITE_DOMAIN` (published sites live at `https://<project>.<SITE_DOMAIN>`), `DEPLAY_APP_URL` (the console) and, if you serve the public pages separately, `DEPLAY_LANDING_URL`. The app, the worker, the shell, the CLI and the scripts that write nginx routes all read them; you need a wildcard DNS record and a wildcard certificate for `SITE_DOMAIN`. The static nginx files in [deploy/nginx/](deploy/nginx/) (`deplay-app.conf`, `deplay-sites.conf`, `deplay-landing.conf`) still name the official instance: replace its domain and certificate paths when you copy them. The Android app targets the official instance unless you build it with `-PdeplayBaseUrl=https://console.example.org`.
 
 <details>
 <summary><b>How it fits together</b></summary>
