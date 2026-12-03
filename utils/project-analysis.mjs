@@ -9,6 +9,8 @@
 
 /** @typedef {'error'|'warn'|'info'|'ok'} Level */
 
+import { DATA_MOUNT, DEFAULT_CONTAINER_PORT, PUBLIC_REGISTRIES, describeDockerfile, normalizeContainerPort, normalizeDockerfilePath, registryOf } from './docker-service.mjs'
+
 export const IMAGE_NODE_MAJOR = 22
 export const MAX_TEXT_BYTES = 300 * 1024
 
@@ -32,6 +34,7 @@ const PROJECT_TEXTS = [
   'vite.config.ts', 'vite.config.js', 'vite.config.mjs', 'vite.config.mts', 'vite.config.cjs',
   'astro.config.mjs', 'astro.config.ts', 'astro.config.js',
   'svelte.config.js', 'svelte.config.ts', 'angular.json',
+  'Dockerfile', '.dockerignore',
 ]
 const REPO_TEXTS = ['package.json', '.gitattributes']
 const NODE_ENTRIES = ['server.js', 'index.js', 'app.js', 'main.js', 'server.mjs', 'index.mjs', 'src/index.js', 'src/server.js', 'src/app.js', 'dist/index.js', 'build/index.js']
@@ -41,7 +44,7 @@ const PY_ENTRIES = ['main.py', 'app.py', 'server.py', 'api.py', 'app/main.py', '
  * Fichiers à lire pour analyser le projet, parmi `paths`, et pas encore dans `loaded`.
  * À appeler en boucle (le résultat dépend de ce qui est déjà chargé) jusqu'à obtenir une liste vide.
  * @param {string[]} paths  tous les fichiers du projet (chemins relatifs à la racine du dépôt ou du dossier déposé)
- * @param {{ rootDirectory?: string }} config
+ * @param {{ rootDirectory?: string, dockerfile?: string }} config
  * @param {Record<string, string>} loaded
  * @param {Record<string, number>} [sizes]
  */
@@ -54,6 +57,9 @@ export function wantedTexts(paths, config, loaded = {}, sizes = {}) {
   }
   for (const name of PROJECT_TEXTS) want(joinPath(base, name))
   for (const name of REPO_TEXTS) want(name)
+  // Dockerfile à un autre chemin (runtime Docker)
+  const dockerfile = normalizeDockerfilePath(config.dockerfile)
+  if (dockerfile) want(joinPath(base, dockerfile))
 
   // Seconde ronde : le point d'entrée dépend du package.json (ou des fichiers Python) déjà lus
   const pkgText = loaded[joinPath(base, 'package.json')]
@@ -232,6 +238,8 @@ export function analyze(snapshot, config) {
   const findings = []
   const add = (id, level, title, detail = '', fixes = [], extra = {}) => findings.push({ id, level, title, detail, fixes, ...extra })
   const isService = config.type === 'webservice'
+  // Web service Docker : l'image est construite depuis le Dockerfile, les règles Node.js et Python ne s'appliquent pas
+  const isDocker = isService && config.runtime === 'docker'
   const base = norm(config.rootDirectory)
   const paths = snapshot.paths ?? []
   const pathSet = new Set(paths)
@@ -300,7 +308,8 @@ export function analyze(snapshot, config) {
     add('root.invalid', 'error', 'The root directory is not valid', 'It must be a folder inside the project (no “..”).', [{ label: 'Use the project root', patch: { rootDirectory: './' } }], { edit: 1 })
   } else if (analyzable) {
     const exists = base === '' || paths.some((path) => path.startsWith(base + '/'))
-    hasProjectFiles = exists && projectMarkers.some(has)
+    const dockerfilePath = normalizeDockerfilePath(config.dockerfile)
+    hasProjectFiles = exists && (projectMarkers.some(has) || (isDocker && Boolean(dockerfilePath) && has(dockerfilePath)))
     if (!exists) {
       add('root.missing', 'error', `The folder “${base}” does not exist in the project`, 'The root directory must be a folder of the repository.', [{ label: 'Use the project root', patch: { rootDirectory: './' } }], { edit: 1 })
     } else if (!hasProjectFiles) {
@@ -327,10 +336,14 @@ export function analyze(snapshot, config) {
   }
 
   // ── 4. Détection du projet ──
-  const ctx = analyzable && hasProjectFiles ? buildContext({ base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, config }) : null
+  const ctx = analyzable && hasProjectFiles ? buildContext({ base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, isDocker, config }) : null
   const detected = ctx ? ctx.detected : { stack: 'unknown', label: 'Unknown', packageManager: null }
 
-  if (ctx) {
+  if (ctx && isDocker) {
+    checkType(ctx, add)
+    checkDocker(ctx, env, add)
+    checkEnv(ctx, env, add)
+  } else if (ctx) {
     checkType(ctx, add)
     checkCommands(ctx, add)
     checkNode(ctx, add)
@@ -384,7 +397,7 @@ export function candidateRoots(paths, within = '') {
 }
 
 function buildContext(input) {
-  const { base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, config } = input
+  const { base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, isDocker = false, config } = input
   const pkgText = text('package.json')
   const pkg = pkgText !== undefined ? parseJson(pkgText) : null
   const pkgBroken = pkgText !== undefined && !pkg
@@ -435,7 +448,9 @@ function buildContext(input) {
     node: isNode ? { image: IMAGE_NODE_MAJOR, engines: typeof pkg?.engines?.node === 'string' ? pkg.engines.node : null } : null,
   }
 
-  const ctx = { base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, config, pkg, pkgBroken, deps, scripts, pm, isNode, isPython, framework, otherStack, hasIndexHtml, detected, configText, runScript, installFor }
+  const dockerfile = normalizeDockerfilePath(config.dockerfile) ?? 'Dockerfile'
+  const hasDockerfile = has(dockerfile) || has('Dockerfile')
+  const ctx = { base, paths, pathSet, texts, has, text, hasDir, hasAny, isService, isDocker, config, pkg, pkgBroken, deps, scripts, pm, isNode, isPython, framework, otherStack, hasIndexHtml, detected, configText, runScript, installFor, dockerfile, hasDockerfile }
   ctx.recommended = recommend(ctx)
   return ctx
 }
@@ -455,6 +470,9 @@ function detectOtherStack(has, hasAny) {
 function recommend(ctx) {
   const { framework, isNode, isPython, isService, scripts, pm, runScript, installFor, has, text, hasIndexHtml, configText, deps, base } = ctx
   const out = { type: isService ? 'webservice' : 'website' }
+
+  // Runtime Docker choisi : les commandes sont celles du Dockerfile
+  if (ctx.isDocker) return dockerRecommendation(ctx)
 
   if (isNode) {
     out.runtime = 'node'
@@ -544,7 +562,19 @@ function recommend(ctx) {
     out.startCommand = ''
     return out
   }
+  // Ni Node.js ni Python ni site statique, mais un Dockerfile (Go, PHP, Java, Rust…) : web service Docker
+  if (ctx.hasDockerfile) return dockerRecommendation(ctx)
   return null
+}
+
+function dockerRecommendation(ctx) {
+  return { type: 'webservice', runtime: 'docker', preset: 'vite', installCommand: '', buildCommand: '', outputDirectory: '.', startCommand: ctx.isDocker ? String(ctx.config.startCommand ?? '') : '' }
+}
+
+// Correctif « déployer avec Docker » : web service, runtime Docker, Dockerfile trouvé
+function dockerFix(ctx) {
+  const dockerfile = ctx.has(ctx.dockerfile) ? ctx.dockerfile : 'Dockerfile'
+  return { label: 'Deploy it with its Dockerfile', patch: { type: 'webservice', runtime: 'docker', dockerfile, installCommand: '', buildCommand: '', outputDirectory: '.', startCommand: '' } }
 }
 
 function viteOutDir(source) {
@@ -656,13 +686,16 @@ function checkType(ctx, add) {
       if (!hasIndexHtml) return
     }
     if (otherStack && !hasIndexHtml && !isNode) {
+      if (ctx.hasDockerfile) {
+        add('stack.docker-website', 'error', `This ${otherStack.id === 'docker' ? 'project' : `${otherStack.label} project`} builds with a Dockerfile`, 'A website is a folder of static files. Deploy it as a web service with the Docker runtime: Deplay builds the Dockerfile and runs the container.', [dockerFix(ctx)], { edit: 1 })
+        return
+      }
       const unsupported = {
         hugo: 'Hugo is not installed in the build image. Build the site on your computer (hugo) and upload the generated “public” folder as static files.',
         ruby: 'Ruby / Jekyll is not installed in the build image. Build the site on your computer and upload the generated “_site” folder as static files.',
-        go: 'Go is not available in the build image.', php: 'PHP is not available: Deplay serves static files and Node.js or Python services.', rust: 'Rust is not available in the build image.', java: 'Java is not available in the build image.',
-        docker: 'Deplay does not build Dockerfiles. It builds with Node.js (websites and services) or Python (services).',
+        go: 'Go is not available in the build image.', php: 'PHP is not available in the build image.', rust: 'Rust is not available in the build image.', java: 'Java is not available in the build image.',
       }[otherStack.id]
-      add('stack.unsupported', 'error', `${otherStack.label} projects are not supported`, `${unsupported} Supported: static HTML, Node.js builds (Nuxt, Next.js static export, Vite, Astro, …) and Node.js or Python web services.`, [], { edit: 0 })
+      add('stack.unsupported', 'error', `${otherStack.label} projects are not supported as websites`, `${unsupported} Supported: static HTML and Node.js builds (Nuxt, Next.js static export, Vite, Astro, …). To run it as a server, add a Dockerfile and deploy it as a Docker web service.`, [], { edit: 0 })
       return
     }
     if (isNode) {
@@ -699,17 +732,27 @@ function checkType(ctx, add) {
     return
   }
 
+  // Web service Docker : le Dockerfile est vérifié à part (checkDocker)
+  if (ctx.isDocker) return
   // Web service
   if (!isNode && !isPython) {
+    if (ctx.hasDockerfile && !(hasIndexHtml && !otherStack)) {
+      add('stack.docker-service', 'error', `${otherStack ? `${otherStack.label} services run` : 'This service runs'} with Docker on Deplay`, 'The Node.js and Python runtimes cannot run it. The project has a Dockerfile: choose the Docker runtime, Deplay builds the image and runs the container.', [dockerFix(ctx)], { edit: 1 })
+      return
+    }
     if (hasIndexHtml && !otherStack) {
       add('type.static-service', 'info', 'This is a static site: a website is simpler', 'A web service runs a process that uses memory and counts against your limit of web services. Static files are served directly.',
         [{ label: 'Deploy it as a website', patch: { type: 'website', runtime: 'node', preset: 'static', installCommand: '', buildCommand: '', outputDirectory: '.', startCommand: '' } }], { edit: 1 })
     } else if (otherStack) {
-      add('stack.unsupported', 'error', `${otherStack.label} services are not supported`, 'Web services run on Node.js or Python.', [], { edit: 0 })
+      add('stack.unsupported', 'error', `${otherStack.label} services need a Dockerfile`, 'The Node.js and Python runtimes cannot run it. Add a Dockerfile to the project and choose the Docker runtime.', [], { edit: 0 })
     } else {
-      add('service.no-code', 'error', 'No Node.js or Python project found', 'A web service needs a package.json (Node.js) or a requirements.txt / pyproject.toml (Python) in the root directory.', [], { edit: 1 })
+      add('service.no-code', 'error', 'No Node.js or Python project found', 'A web service needs a package.json (Node.js), a requirements.txt / pyproject.toml (Python), or a Dockerfile (Docker runtime) in the root directory.', [], { edit: 1 })
     }
     return
+  }
+  // Projet Node.js ou Python qui a aussi un Dockerfile : les deux façons de le déployer sont possibles
+  if (ctx.hasDockerfile) {
+    add('docker.available', 'info', 'This project has a Dockerfile', `Deplay runs it with its ${isPython ? 'Python' : 'Node.js'} image and your start command. If the app needs system packages or a specific setup from the Dockerfile, deploy it with the Docker runtime instead.`, [dockerFix(ctx)], { edit: 1 })
   }
   if (isPython && config.runtime !== 'python') {
     add('service.runtime', 'error', 'This is a Python project, but the runtime is Node.js', 'The start command would run with Node.js and fail.', [{ label: 'Use the Python runtime', patch: pickSettings(recommended, ['runtime', 'installCommand', 'startCommand']) }], { edit: 1 })
@@ -847,7 +890,9 @@ function checkEnv(ctx, env, add) {
     add('env.empty', 'warn', `${config.emptyEnvKeys.length} variable${config.emptyEnvKeys.length > 1 ? 's have' : ' has'} no value`, `${config.emptyEnvKeys.slice(0, 6).join(', ')}. Empty values are passed as empty strings.`, [], { edit: 2 })
   }
   if (!isService && env.size) add('env.public', 'info', 'Build variables end up in the published files', 'On a website, variables used at build time are written into the generated JavaScript, which anyone can read. Never put a server secret there: use a web service for that.')
-  if (env.has('PORT') || env.has('HOST') || env.has('NODE_ENV')) add('env.reserved', 'warn', 'PORT, HOST and NODE_ENV are set by Deplay', 'Your values for these variables are replaced when a web service starts.')
+  if (ctx.isDocker) {
+    if (env.has('PORT')) add('env.reserved', 'warn', 'PORT is set by Deplay', 'The container gets the port that receives the traffic in PORT: your value is replaced.')
+  } else if (env.has('PORT') || env.has('HOST') || env.has('NODE_ENV')) add('env.reserved', 'warn', 'PORT, HOST and NODE_ENV are set by Deplay', 'Your values for these variables are replaced when a web service starts.')
 }
 
 /** Web service : démarrage, port, sortie */
@@ -896,6 +941,110 @@ function checkService(ctx, add) {
   void text
 }
 const texts_has = (ctx, path) => path in ctx.texts
+
+// Arguments que le moteur de build remplit lui-même
+const AUTOMATIC_BUILD_ARGS = new Set(['TARGETPLATFORM', 'TARGETOS', 'TARGETARCH', 'TARGETVARIANT', 'BUILDPLATFORM', 'BUILDOS', 'BUILDARCH', 'BUILDVARIANT', 'HTTP_PROXY', 'HTTPS_PROXY', 'NO_PROXY', 'FTP_PROXY'])
+
+/** Web service Docker : Dockerfile présent et lisible, image de base, port, commande, secrets copiés dans l'image */
+function checkDocker(ctx, env, add) {
+  const { config, base, pathSet, texts, paths } = ctx
+  const file = normalizeDockerfilePath(config.dockerfile)
+  if (!file) {
+    add('docker.path', 'error', 'The Dockerfile path is not valid', 'Use a path inside the root directory, for example Dockerfile or docker/Dockerfile.prod.', [{ label: 'Use “Dockerfile”', patch: { dockerfile: 'Dockerfile' } }], { edit: 1 })
+    return
+  }
+  const full = joinPath(base, file)
+  if (!pathSet.has(full)) {
+    const prefix = base ? `${base}/` : ''
+    const candidates = paths
+      .filter((path) => path.startsWith(prefix) && !path.includes('node_modules/') && /(^|\/)(Dockerfile(\.[\w.-]+)?|[\w.-]+\.[Dd]ockerfile)$/.test(path))
+      .map((path) => path.slice(prefix.length))
+      .sort((a, b) => a.split('/').length - b.split('/').length || a.localeCompare(b))
+      .slice(0, 4)
+    add('docker.missing', 'error', `No Dockerfile at “${full}”`,
+      candidates.length ? `Dockerfiles found in the root directory: ${candidates.join(', ')}.` : 'Add a Dockerfile to the root directory, or deploy the project with the Node.js or Python runtime.',
+      candidates.map((path) => ({ label: `Use “${path}”`, patch: { dockerfile: path } })), { edit: 1 })
+    return
+  }
+  const source = texts[full]
+  if (source === undefined) {
+    add('docker.unread', 'info', 'The Dockerfile was not analysed', 'It is too large to be read here; the build will still use it.')
+    return
+  }
+  const info = describeDockerfile(source)
+  add('docker.found', 'ok', 'Dockerfile found', full)
+  if (!info.stages.length) {
+    add('docker.no-from', 'error', 'The Dockerfile has no FROM instruction', 'A Dockerfile starts from a base image, for example `FROM node:22-slim`.', [], { edit: 0 })
+    return
+  }
+
+  // Images de base : publiques, d'une version précise, pour ce processeur
+  const privateImages = info.baseImages.filter((image) => !PUBLIC_REGISTRIES.includes(registryOf(image)))
+  if (privateImages.length) {
+    add('docker.registry', 'warn', `The base image ${privateImages[0]} comes from ${registryOf(privateImages[0])}`, 'Deplay pulls images without logging in to a registry: a private image fails with “unauthorized”. Use a public image.')
+  }
+  const floating = info.baseImages.filter((image) => !image.includes('@') && (!/:[^/]+$/.test(image) || /:latest$/.test(image)))
+  if (floating.length) {
+    add('docker.latest', 'info', `${floating[0]} has no fixed version`, 'Without a tag, or with :latest, the next build may start from a different version and behave differently. Pin it, for example `node:22-slim`.')
+  }
+  const foreign = info.platforms.find((platform) => !platform.startsWith('$') && !/^(linux\/)?amd64$/.test(platform))
+  if (foreign) {
+    add('docker.platform', 'error', `The Dockerfile asks for ${foreign}`, 'The server runs linux/amd64: an image built for another processor does not start. Remove --platform, or use linux/amd64.', [], { edit: 0 })
+  }
+
+  // Port du conteneur
+  const configured = normalizeContainerPort(config.containerPort)
+  const numeric = info.exposed.filter((port) => Number.isInteger(port))
+  const portFixes = numeric.slice(0, 3).map((port) => ({ label: `Use port ${port}`, patch: { containerPort: String(port) } }))
+  if (configured === undefined) {
+    add('docker.port-invalid', 'error', 'The container port is not valid', 'Use a port between 1 and 65535, or leave it empty to use the port of the image.', [{ label: 'Use the port of the image', patch: { containerPort: '' } }], { edit: 1 })
+  } else if (configured) {
+    if (numeric.length && !numeric.includes(configured)) {
+      add('docker.port-mismatch', 'warn', `The image exposes ${numeric.join(', ')}, but traffic goes to port ${configured}`, `If the app listens on ${numeric.length > 1 ? 'one of the exposed ports' : `port ${numeric[0]}`}, the deployment fails with “did not answer HTTP requests”.`, portFixes, { edit: 1 })
+    } else add('docker.port', 'ok', `Traffic goes to port ${configured}`, 'Set on the project. The container also gets it in $PORT.')
+  } else if (numeric.length === 1) {
+    add('docker.port', 'ok', `Traffic goes to port ${numeric[0]}`, 'From EXPOSE in the Dockerfile. The container also gets it in $PORT.')
+  } else if (numeric.length > 1) {
+    add('docker.port-several', 'warn', `The image exposes several ports (${numeric.join(', ')})`, `Deplay sends traffic to the first one, ${numeric[0]}. Choose the port of the web server.`, portFixes, { edit: 1 })
+  } else {
+    add('docker.port-default', 'warn', 'The Dockerfile does not expose a port', `Deplay sends traffic to port ${DEFAULT_CONTAINER_PORT} and sets PORT=${DEFAULT_CONTAINER_PORT} in the container. Make the app listen on $PORT, add \`EXPOSE <port>\` to the Dockerfile, or set the container port.`, [], { edit: 1 })
+  }
+
+  // Commande de démarrage
+  const start = String(config.startCommand ?? '').trim()
+  if (start) {
+    add('docker.start', 'info', 'The start command replaces the CMD of the image', 'It runs with `sh -c`, so the image needs a shell: distroless and scratch images have none. Leave it empty to use the CMD of the Dockerfile.')
+  } else if (!info.cmd && !info.entrypoint) {
+    add('docker.no-cmd', 'warn', 'The Dockerfile has no CMD or ENTRYPOINT', 'The container runs the default command of the base image (often `node` or `python` with no script), which does not start your app. Add CMD to the Dockerfile, or set a start command.', [], { edit: 1 })
+  }
+
+  // Arguments de build sans valeur
+  const missing = [...new Set(info.args.filter((arg) => !arg.hasDefault && !env.has(arg.name) && !AUTOMATIC_BUILD_ARGS.has(arg.name)).map((arg) => arg.name))]
+  if (missing.length) {
+    add('docker.args', 'info', `${missing.length} build argument${missing.length > 1 ? 's have' : ' has'} no value`, `${missing.slice(0, 6).join(', ')}. Deplay gives the environment variables of the project to the build arguments with the same name: add a variable if the build needs it. Note that build arguments can be read in the image history: do not use them for secrets.`,
+      [{ label: 'Add them (empty)', patch: { envAdd: missing } }], { edit: 2 })
+  }
+
+  // Dossiers attendus persistants
+  if (info.volumes.length) {
+    add('docker.volume', 'info', 'VOLUME does not keep data on Deplay', `Files written there are lost when the service restarts or is redeployed. Only ${DATA_MOUNT} is kept: write the files that must stay there.`)
+  }
+
+  // Ce que COPY . envoie dans l'image
+  if (info.copiesEverything) {
+    const ignore = texts[joinPath(base, '.dockerignore')]
+    const hasIgnore = pathSet.has(joinPath(base, '.dockerignore'))
+    const prefix = base ? `${base}/` : ''
+    const envFiles = paths.filter((path) => path.startsWith(prefix) && /(^|\/)\.env(\.[\w-]+)?$/.test(path) && !/\.env\.(example|sample|template)$/.test(path) && !path.includes('node_modules/')).slice(0, 3)
+    const ignoresEnv = typeof ignore === 'string' && /^\s*(\*\*\/)?\.env/m.test(ignore)
+    if (envFiles.length && !ignoresEnv) {
+      add('docker.env-copied', 'warn', 'An environment file would be copied into the image', `${envFiles.join(', ')}: \`COPY .\` puts it in the image, where anyone who gets the image can read it. Add \`.env*\` to a .dockerignore and set the values as environment variables of the project.`)
+    } else if (!hasIgnore) {
+      add('docker.ignore', 'info', 'No .dockerignore', '`COPY .` sends the whole folder to the build, .git and node_modules included. A .dockerignore makes builds faster and images smaller.')
+    }
+  }
+}
+
 
 // Commande qui lance un serveur de développement (rechargement à chaud) au lieu de l'application construite
 export function isDevServer(command) {

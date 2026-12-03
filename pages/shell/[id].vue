@@ -449,7 +449,7 @@ async function pull() {
 // « Deploy a folder » : un dossier du dossier de travail (un serveur lancé dans le shell, par exemple) devient un nouveau web service
 interface FolderOption {
   path: string
-  runtime: 'node' | 'python'
+  runtime: 'node' | 'python' | 'docker'
   suggestedName: string
   startCommand: string
   installCommand: string
@@ -460,7 +460,7 @@ const folderLoading = ref(false)
 const folderSubmitting = ref(false)
 const folderError = ref('')
 const folderOptions = ref<FolderOption[]>([])
-const folderForm = reactive({ path: '', name: '', runtime: 'node', startCommand: '', installCommand: '', buildCommand: '', copyEnv: true })
+const folderForm = reactive({ path: '', name: '', runtime: 'node', startCommand: '', installCommand: '', buildCommand: '', containerPort: '', copyEnv: true })
 
 function chooseFolder(path: string) {
   const option = folderOptions.value.find((item) => item.path === path)
@@ -471,6 +471,7 @@ function chooseFolder(path: string) {
   folderForm.startCommand = option.startCommand
   folderForm.installCommand = option.installCommand
   folderForm.buildCommand = option.buildCommand
+  folderForm.containerPort = ''
 }
 
 async function openFolderDialog() {
@@ -481,7 +482,7 @@ async function openFolderDialog() {
     const result = await $fetch<{ folders: FolderOption[] }>(`/api/projects/${id}/workspace/folders`)
     folderOptions.value = result.folders
     if (result.folders.length) chooseFolder(result.folders[0].path)
-    else folderError.value = 'No application folder found in the workspace (a folder with a package.json, a requirements.txt or a main.py).'
+    else folderError.value = 'No application folder found in the workspace (a folder with a Dockerfile, a package.json, a requirements.txt or a main.py).'
   } catch (error) {
     folderError.value = errorMessage(error, 'Could not read the workspace.')
   } finally {
@@ -494,7 +495,12 @@ async function deployFolder() {
   folderSubmitting.value = true
   const request = () => $fetch<{ id: string }>(`/api/projects/${id}/workspace/deploy-folder`, {
     method: 'POST',
-    body: { folder: folderForm.path, name: folderForm.name, runtime: folderForm.runtime, startCommand: folderForm.startCommand, installCommand: folderForm.installCommand, buildCommand: folderForm.buildCommand, copyEnv: folderForm.copyEnv },
+    body: {
+      folder: folderForm.path, name: folderForm.name, runtime: folderForm.runtime, startCommand: folderForm.startCommand,
+      installCommand: folderForm.runtime === 'docker' ? '' : folderForm.installCommand, buildCommand: folderForm.runtime === 'docker' ? '' : folderForm.buildCommand,
+      ...(folderForm.runtime === 'docker' ? { dockerfile: 'Dockerfile', containerPort: folderForm.containerPort } : {}),
+      copyEnv: folderForm.copyEnv,
+    },
   })
   try {
     let created: { id: string }
@@ -705,6 +711,7 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
         <p class="hint">
           Sends the folder’s files (without node_modules and .git) as a new project, then builds and starts it.
           Your server must listen on the port in the <code>PORT</code> environment variable.
+          A folder with a Dockerfile is built with Docker.
         </p>
         <p v-if="folderLoading" class="hint">Looking for applications in the workspace…</p>
         <template v-else-if="folderOptions.length">
@@ -719,10 +726,30 @@ const statusClass = computed(() => `is-${activeTab.value?.state ?? 'idle'}`)
             <input v-model="folderForm.name" type="text" autocomplete="off" spellcheck="false" maxlength="40">
           </label>
           <label class="field">
+            <span>Runtime</span>
+            <select v-model="folderForm.runtime">
+              <option value="node">Node.js</option>
+              <option value="python">Python</option>
+              <option value="docker">Docker (Dockerfile of the folder)</option>
+            </select>
+          </label>
+          <template v-if="folderForm.runtime === 'docker'">
+            <div class="field-row">
+              <label class="field">
+                <span>Container port <em>(optional)</em></span>
+                <input v-model="folderForm.containerPort" type="text" inputmode="numeric" autocomplete="off" placeholder="EXPOSE, or 8080">
+              </label>
+              <label class="field">
+                <span>Start command <em>(optional)</em></span>
+                <input v-model="folderForm.startCommand" type="text" autocomplete="off" spellcheck="false" placeholder="CMD of the image">
+              </label>
+            </div>
+          </template>
+          <label v-else class="field">
             <span>Start command</span>
             <input v-model="folderForm.startCommand" type="text" autocomplete="off" spellcheck="false">
           </label>
-          <div class="field-row">
+          <div v-if="folderForm.runtime !== 'docker'" class="field-row">
             <label class="field">
               <span>Install command</span>
               <input v-model="folderForm.installCommand" type="text" autocomplete="off" spellcheck="false">

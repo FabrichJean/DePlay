@@ -19,6 +19,7 @@ export const EVENTS = [
   { key: 'site.down', label: 'A site or service goes down', hint: 'It did not answer for 3 minutes in a row.', default: true },
   { key: 'site.recovered', label: 'A site or service comes back', hint: 'Sent once after an outage, with its length.', default: true },
   { key: 'cron.failed', label: 'A scheduled task fails', hint: 'Sent for the first failure in a row.', default: true },
+  { key: 'service.stopped', label: 'A service is stopped by a limit', hint: 'A Docker service wrote more data than its limits allow.', default: true },
 ]
 const EVENT_KEYS = new Set(EVENTS.map((event) => event.key))
 export const isEventKey = (key) => EVENT_KEYS.has(key)
@@ -50,6 +51,8 @@ export function compose(kind, ctx = {}) {
       return { level: 'danger', link, title: `Down: ${project}`, body: `${ctx.url || project} did not answer for ${ctx.minutes || 3} minutes.\n${clip(ctx.reason || '', 200)}`.trim() }
     case 'site.recovered':
       return { level: 'success', link, title: `Back online: ${project}`, body: `${ctx.url || project} answers again${ctx.downtime ? ` after ${ctx.downtime}` : ''}.` }
+    case 'service.stopped':
+      return { level: 'danger', link, title: `Stopped: ${project}`, body: `${clip(ctx.reason || 'The service went beyond a limit.', 300)}\nFree some space, then redeploy the service to start it again.` }
     case 'cron.failed':
       return { level: 'warning', link, title: `Scheduled task failed: ${ctx.job || 'task'} (${project})`, body: `${clip(ctx.reason || 'The task failed.', 300)}\nSchedule: ${ctx.schedule || '—'} (UTC).` }
     default:

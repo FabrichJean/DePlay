@@ -21,14 +21,14 @@ export function relativePaths(files: File[]): { file: File, path: string }[] {
   return entries
 }
 
-export async function uploadSnapshot(files: File[], rootDirectory: string): Promise<UploadSnapshot> {
+export async function uploadSnapshot(files: File[], rootDirectory: string, dockerfile?: string): Promise<UploadSnapshot> {
   const entries = relativePaths(files)
   const paths = entries.map((entry) => entry.path)
   const byPath = new Map(entries.map((entry) => [entry.path, entry.file]))
   const sizes = Object.fromEntries(entries.map((entry) => [entry.path, entry.file.size]))
   const texts: Record<string, string> = {}
   for (let round = 0; round < 3; round++) {
-    const wanted = wantedTexts(paths, { rootDirectory }, texts, sizes)
+    const wanted = wantedTexts(paths, { rootDirectory, dockerfile }, texts, sizes)
     if (!wanted.length) break
     await Promise.all(wanted.map(async (path) => {
       texts[path] = (await byPath.get(path)!.text()).slice(0, MAX_TEXT_BYTES)
@@ -39,12 +39,12 @@ export async function uploadSnapshot(files: File[], rootDirectory: string): Prom
 
 // Réglages dont dépend le résultat d'une analyse : s'ils changent, le résultat affiché est périmé
 export function checkSignature(
-  form: { source: string, repository: string, branch: string, type: string, runtime: string, preset: string, rootDirectory: string, installCommand: string, buildCommand: string, outputDirectory: string, startCommand: string, name: string, env: { key: string, value: string }[] },
+  form: { source: string, repository: string, branch: string, type: string, runtime: string, preset: string, rootDirectory: string, installCommand: string, buildCommand: string, outputDirectory: string, startCommand: string, name: string, env: { key: string, value: string }[], dockerfile?: string, containerPort?: string },
   files: File[],
 ): string {
   return JSON.stringify([
     form.source, form.repository, form.branch, form.type, form.runtime, form.preset, form.rootDirectory,
-    form.installCommand, form.buildCommand, form.outputDirectory, form.startCommand, form.name,
+    form.installCommand, form.buildCommand, form.outputDirectory, form.startCommand, form.name, form.dockerfile ?? '', form.containerPort ?? '',
     form.env.map((item) => [item.key, item.value === '']),
     form.source === 'upload' ? files.map((file) => [file.name, file.size, file.webkitRelativePath]) : null,
   ])

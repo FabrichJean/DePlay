@@ -34,7 +34,7 @@ npx deplay-cli deploy
 
 <img src="docs/readme/collage-run.gif" alt="The web services page, a bucket with a share link, and a browser shell with a dev server shared through a public link" width="100%">
 
-- **Web services.** Deploy a **Node.js or Python** process that listens on a port. It gets its own https address, restarts if it crashes, and you read its logs and memory use from the console. Environment variables are stored per project, encrypted, and given to the build and to the running service.
+- **Web services.** Deploy a **Node.js or Python** process that listens on a port, or **any stack from its Dockerfile**. It gets its own https address, restarts if it crashes, and you read its logs and memory use from the console. Environment variables are stored per project, encrypted, and given to the build and to the running service. A Docker service keeps the files it writes to `/data` between deployments; the console checks the Dockerfile before the first deployment (port, base images, build arguments).
 - **A terminal in your browser.** Every project can open a shell: an isolated container on the project's **permanent workspace** (npm, pip, git), with several tabs and background processes (`dpl start`). Share a dev server through a **public link** with the name and duration you choose, or **deploy a folder** of the workspace as a web service. Also from a terminal with `deplay shell` and `deplay share`.
 - **Buckets.** File storage with a real file manager: upload files and folders, preview, rename, move, copy, download as zip, and share a file with a link that expires. The content counts in your storage and is never executed.
 
@@ -160,6 +160,7 @@ To report a vulnerability, follow [SECURITY.md](SECURITY.md) (private report, pl
 
 - Builds run in unprivileged containers with a read-only filesystem, only the build folder mounted, and limits on memory, CPU and processes.
 - A project always belongs to one account; another account sees a 404.
+- Docker services are built and run by rootless Podman with a separate uid range: root inside the container is an unprivileged uid on the server, not the `deplay` user. Containers keep 7 of the 41 Linux capabilities, cannot gain privileges, and have limits on memory, CPU, processes, image size, writable layer and `/data`. Project variables reach containers through a private `--env-file`, never through the environment of Podman itself (where names such as `CONTAINERS_CONF` would change its behaviour).
 - CLI tokens are stored as SHA-256 hashes, shown once, and can be revoked in Settings.
 - Sites are published on subdomains of the same registrable domain as the platform. The console limits what a published site can do from there: it only accepts Clerk session tokens issued for its own address (`DEPLAY_APP_URL`, checked through the token's `azp` claim), clears cookies that a published site sets for the whole domain, rewrites the cookie domain of web services to their own address, and refuses state-changing requests from other origins. A separate domain for published sites (`SITE_DOMAIN`) is still the stronger setup before opening sign-ups widely.
 

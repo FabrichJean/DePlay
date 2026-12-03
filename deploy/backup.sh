@@ -18,7 +18,8 @@ mkdir "$dir"
 sqlite3 "$APP/prisma/dev.db" ".backup '$dir/dev.db'"
 [ "$(sqlite3 "$dir/dev.db" 'PRAGMA integrity_check')" = "ok" ] || { echo "backup: integrity check failed" >&2; exit 1; }
 cp "$APP/.env" "$dir/env"
-tar -C "$APP/storage" -czf "$dir/files.tar.gz" projects buckets announcements 2>/dev/null || true
+# service-data : dossiers /data des web services Docker (fichiers de sous-UID, lisibles par root ; absent tant qu'aucun service Docker n'a tourné)
+tar -C "$APP/storage" -czf "$dir/files.tar.gz" projects buckets announcements $( [ -d "$APP/storage/service-data" ] && echo service-data ) 2>/dev/null || true
 
 # Rotation : on garde les plus récentes
 ls -1d "$DEST"/2[0-9]*-* 2>/dev/null | sort -r | tail -n +"$((KEEP + 1))" | while read -r old; do rm -rf "$old"; done

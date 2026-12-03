@@ -48,6 +48,10 @@ model Project {
   runtime         String    @default("node")
   /// Commande qui démarre le web service, ex. « node server.js »
   startCommand    String    @default("")
+  /// Runtime « docker » : chemin du Dockerfile, relatif au dossier racine du projet
+  dockerfile      String    @default("Dockerfile")
+  /// Runtime « docker » : port sur lequel le conteneur écoute (vide = port exposé par l'image, sinon 8080)
+  containerPort   Int?
   /// Suspension par l'administration : status vaut « suspended » tant que suspendedAt est rempli. Une levée remet suspendedAt à vide :
   /// le worker republie alors le projet (status « suspended » sans date = à rétablir).
   suspendedAt     DateTime?

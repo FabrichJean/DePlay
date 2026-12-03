@@ -13,16 +13,19 @@ import { notify } from './notify.mjs'
 import { scanDirectory, toSecurityEvents } from './content-scan.mjs'
 import { alertEvent, loadIgnoreRules, recordEvent } from './security-events.mjs'
 import { createDomainManager } from './domains.mjs'
+import { containerEnv } from './container-env.mjs'
 import { request as httpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { readFile, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { createServer as createNetServer, connect } from 'node:net'
 import { chown, cp, mkdir, mkdtemp, readdir, realpath, rename, rm, stat } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { appUrl, siteDomain } from '../utils/platform-urls.mjs'
+import { DATA_MOUNT, describeDockerfile, normalizeDockerfilePath, parseHumanSize, resolveContainerPort } from '../utils/docker-service.mjs'
 
 const STORAGE_DIR = process.env.NUXT_PROJECTS_STORAGE_DIR
 if (!STORAGE_DIR) {
@@ -31,7 +34,8 @@ if (!STORAGE_DIR) {
 }
 
 const BUILDS_DIR = resolve(process.env.DEPLOY_WORK_DIR ?? './storage/builds')
-// Optionnel : ne traiter qu'un seul déploiement (utile pour les tests)
+// Optionnel : construire un seul déploiement puis s'arrêter (tests). Rien d'autre ne tourne : ni reprise des sites et services,
+// ni nettoyage, ni surveillance — ces tâches supprimeraient les conteneurs qu'elles ne trouvent pas dans une base de test.
 const ONLY_DEPLOYMENT = process.env.WORKER_ONLY_DEPLOYMENT_ID
 const COMMAND_TIMEOUT_MS = 10 * 60 * 1000
 const POLL_MS = 3000
@@ -71,7 +75,10 @@ const BUILD_PIDS = process.env.BUILD_PIDS ?? '512'
 // Web services : un conteneur par service, sur un port de cette plage (127.0.0.1 uniquement)
 const WEB_MEMORY = LIMITS.webServiceMemory
 const WEB_CPUS = LIMITS.webServiceCpus
-const SERVICE_PREFIX = 'deplay-svc-'
+// Préfixe des conteneurs et images du worker. À changer seulement pour faire tourner un worker de test à côté d'une instance :
+// chaque worker supprime les conteneurs de services qu'il ne connaît pas (voir cleanupOrphanServices).
+const CONTAINER_PREFIX = /^[a-z][a-z0-9-]{0,20}-$/.test(process.env.DEPLAY_CONTAINER_PREFIX ?? '') ? process.env.DEPLAY_CONTAINER_PREFIX : 'deplay-'
+const SERVICE_PREFIX = `${CONTAINER_PREFIX}svc-`
 const SERVICE_PORTS = { min: 8100, max: 9999 }
 // Routage public : script root appelé via sudo (voir deploy/service-route.sh et deploy/sudoers.example)
 const SERVICE_ROUTE_SCRIPT = process.env.SERVICE_ROUTE_SCRIPT ?? '/opt/deplay/deploy/service-route.sh'
@@ -89,6 +96,25 @@ const SITES_DIR = resolve(process.env.DEPLOY_SITES_DIR ?? '/www/wwwroot/deplay-s
 // Captures d'écran des sites (une image par projet), lues par l'application
 const THUMBNAILS_DIR = resolve(process.env.THUMBNAILS_DIR ?? './storage/thumbnails')
 const THUMBNAIL_IMAGE = process.env.THUMBNAIL_IMAGE ?? 'mcr.microsoft.com/playwright:v1.49.0-jammy'
+
+// Web services Docker : image construite depuis le Dockerfile du projet, une par version (retour arrière sans rebuild)
+const DOCKER_IMAGE_PREFIX = `localhost/${CONTAINER_PREFIX}img-`
+const DOCKER_BUILD_MEMORY = process.env.DOCKER_BUILD_MEMORY ?? '2g'
+const DOCKER_BUILD_CPUS = Number(process.env.DOCKER_BUILD_CPUS ?? 2)
+const DOCKER_BUILD_TIMEOUT_MS = Number(process.env.DOCKER_BUILD_TIMEOUT_MS ?? 20 * 60 * 1000)
+const DOCKER_IMAGE_MAX_BYTES = Number(LIMITS.dockerImageMaxBytes ?? 3 * 1024 ** 3)
+// Fichiers écrits par le conteneur hors de /data (couche modifiable) : au-delà, le service est arrêté pour protéger le disque
+const DOCKER_WRITABLE_MAX_BYTES = Number(LIMITS.dockerWritableMaxBytes ?? 1024 ** 3)
+// Le conteneur démarre parfois lentement (JVM, migrations) : délai d'attente du port plus long que pour Node ou Python
+const DOCKER_START_TIMEOUT_MS = Number(process.env.DOCKER_START_TIMEOUT_MS ?? 90_000)
+// Capacités laissées au conteneur, dans son propre espace utilisateur (rootless) : de quoi changer d'utilisateur au démarrage
+// (images nginx, postgres…) et écouter sur un port bas ; rien qui touche l'hôte
+const DOCKER_CAPS = ['CHOWN', 'SETUID', 'SETGID', 'DAC_OVERRIDE', 'FOWNER', 'NET_BIND_SERVICE', 'KILL']
+// Dossier persistant de chaque service Docker (monté sur /data)
+const SERVICE_DATA_DIR = resolve(process.env.SERVICE_DATA_DIR ?? join(dirname(BUILDS_DIR), 'service-data'))
+// Correspondance d'utilisateurs (Podman rootless) : root dans le conteneur et dans les étapes RUN est un sous-UID de l'hôte, jamais le
+// compte du worker. « 0:1:65536 » : UID 0 du conteneur -> UID 1 de l'espace rootless (premier sous-UID). Vide : désactivé (Docker).
+const DOCKER_UIDMAP = process.env.DOCKER_UIDMAP
 
 const SANDBOX_UID = process.getuid && process.getuid() !== 0 ? process.getuid() : 10001
 const SANDBOX_GID = process.getgid && process.getgid() !== 0 ? process.getgid() : 10001
@@ -176,6 +202,13 @@ class BuildLog {
 // Une phrase qui explique les échecs les plus courants, d'après le message d'erreur et les dernières lignes du journal
 function buildHint(message, lines) {
   const text = `${message}\n${lines.join('\n')}`
+  // Services Docker : vérifiés d'abord, leurs messages ressemblent à ceux des autres builds
+  if (/no Dockerfile at/.test(text)) return 'Deplay looks for the Dockerfile in the root directory of the project. Check the root directory and the Dockerfile path.'
+  if (/did not answer HTTP requests/.test(text)) return 'Inside the container, the app must listen on 0.0.0.0 (not localhost) and on the container port: the one in EXPOSE, the port set on the project, or $PORT.'
+  if (/container stopped while starting|could not start the container/.test(text)) return 'The container exited at startup: read its last output above. A missing environment variable, a wrong CMD, or a start command in an image without a shell are the usual causes.'
+  if (/pull access denied|requested access to the resource is denied|unauthorized: authentication required|manifest unknown|name unknown|reading manifest/i.test(text)) return 'A base image (FROM) could not be downloaded: it does not exist, the tag is wrong, or it is private. Deplay can only pull public images.'
+  if (/the image is .* GB and the limit/.test(text)) return 'Use a smaller base image (node:22-slim, python:3.12-slim, alpine) and a multi-stage build that copies only what the app needs at runtime.'
+  if (/exec format error|no image found in manifest list for architecture/i.test(text)) return 'The image is built for another processor. The server runs linux/amd64: remove --platform from FROM, or use an amd64 image.'
   const script = /Missing script: "([^"]+)"/.exec(text)
   if (script) return `package.json has no "${script[1]}" script. If this project is a Node.js server, deploy it as a web service; if it is a static site, use a build command that exists.`
   if (/output directory ".*" not found/.test(text)) return 'The build did not create the output directory. Check which folder your build tool writes to (dist, build, out, public…).'
@@ -279,7 +312,7 @@ async function chownTree(dir) {
 
 // Commande docker : seul workDir est monté, sans secret, avec des limites de ressources (sauf memory/cpus "unlimited" :
 // un administrateur sur son propre projet, voir isAdminOwner — aucun --memory/--cpus, donc aucun plafond artificiel)
-function dockerArgs({ image, name, workDir, cwd, command, args, passEnv = [], cpus = BUILD_CPUS, memory = BUILD_MEMORY, cacheDir }) {
+function dockerArgs({ image, name, workDir, cwd, command, args, envArgs = [], cpus = BUILD_CPUS, memory = BUILD_MEMORY, cacheDir }) {
   const inside = cwd === workDir ? '/work' : `/work/${cwd.slice(workDir.length + 1)}`
   return [
     'run', '--rm', '--name', name,
@@ -293,21 +326,32 @@ function dockerArgs({ image, name, workDir, cwd, command, args, passEnv = [], cp
     '-v', `${workDir}:/work`, '-w', inside,
     ...(cacheDir ? ['-v', `${cacheDir}:/npm-cache`, '-e', 'npm_config_cache=/npm-cache'] : []),
     '-e', 'HOME=/tmp', '-e', 'CI=1', '-e', 'GIT_TERMINAL_PROMPT=0', '-e', 'LANG=C.UTF-8',
-    ...passEnv.flatMap((key) => ['-e', key]),
+    // Variables du projet : fichier privé (--env-file), jamais l'environnement de podman (voir container-env.mjs)
+    ...envArgs,
     '--entrypoint', command, image, ...args,
   ]
 }
 
 // Lance une commande et renvoie une erreur si elle échoue ou dépasse le délai.
 // `sandbox` ({ image, workDir }) l'exécute dans un conteneur quand l'isolation est active.
-function run(command, args, { cwd, log, sandbox, env = {} }) {
+// Sans `sandbox`, la commande tourne sur l'hôte avec `env` dans son environnement : n'y mettre que des valeurs de Deplay, jamais celles d'un projet.
+async function run(command, args, { cwd, log, sandbox, env = {}, timeoutMs = COMMAND_TIMEOUT_MS, ignore = null }) {
+  const isolated = sandbox && ISOLATION === 'docker'
+  const prepared = isolated ? await containerEnv(env) : null
+  try {
+    return await runPrepared(command, args, { cwd, log, sandbox, env, timeoutMs, isolated, prepared, ignore })
+  } finally {
+    await prepared?.cleanup()
+  }
+}
+
+function runPrepared(command, args, { cwd, log, sandbox, env, timeoutMs, isolated, prepared, ignore }) {
   return new Promise((done, fail) => {
     if (log?.id && cancelled.has(log.id)) return fail(new Error('cancelled by an administrator'))
-    const isolated = sandbox && ISOLATION === 'docker'
     const name = `deplay-build-${randomBytes(6).toString('hex')}`
     // GIT_TERMINAL_PROMPT=0 : git échoue au lieu d'attendre un identifiant sur un dépôt inconnu
     const child = isolated
-      ? spawn('docker', dockerArgs({ image: sandbox.image, name, workDir: sandbox.workDir, cwd, command, args, passEnv: Object.keys(env), cpus: sandbox.cpus, memory: sandbox.memory, cacheDir: sandbox.cacheDir }), { env: { ...buildEnv(), ...env } })
+      ? spawn('docker', dockerArgs({ image: sandbox.image, name, workDir: sandbox.workDir, cwd, command, args, envArgs: prepared.args, cpus: sandbox.cpus, memory: sandbox.memory, cacheDir: sandbox.cacheDir }), { env: { ...buildEnv(), ...prepared.env } })
       : spawn(command, args, { cwd, env: { ...buildEnv(), ...env } })
 
     // L'administration peut arrêter ce build : on garde de quoi tuer ce processus
@@ -322,14 +366,14 @@ function run(command, args, { cwd, log, sandbox, env = {} }) {
       forget()
       if (isolated) spawn('docker', ['kill', name], { stdio: 'ignore' })
       child.kill('SIGKILL')
-      fail(new Error(`timed out after ${COMMAND_TIMEOUT_MS / 60000} minutes`))
-    }, COMMAND_TIMEOUT_MS)
+      fail(new Error(`timed out after ${timeoutMs / 60000} minutes`))
+    }, timeoutMs)
 
     const forward = (tone) => (chunk) =>
       chunk
         .toString()
         .split('\n')
-        .filter(Boolean)
+        .filter((line) => line && !(ignore && ignore.test(line)))
         .forEach((line) => log.line(line, tone))
 
     child.stdout.on('data', forward('default'))
@@ -449,10 +493,17 @@ function portIsFree(port) {
   })
 }
 
-function waitForPort(port, timeoutMs = 20000) {
+// Attend que le port local réponde. `alive` (facultatif) est vérifié toutes les 3 s : un conteneur arrêté n'ouvrira plus son port,
+// inutile d'attendre la fin du délai (erreur « stopped »).
+function waitForPort(port, timeoutMs = 20000, alive = null) {
   const started = Date.now()
+  let lastCheck = started
   return new Promise((done, fail) => {
-    const attempt = () => {
+    const attempt = async () => {
+      if (alive && Date.now() - lastCheck > 3000) {
+        lastCheck = Date.now()
+        if (!(await alive())) return fail(new Error('stopped'))
+      }
       const socket = connect(port, '127.0.0.1')
       socket.once('connect', () => {
         socket.end()
@@ -535,8 +586,13 @@ async function allocateServicePort(projectId, preferred) {
   throw new Error('no free port for the web service')
 }
 
-// Lance le service dans un conteneur jetable, avec ses variables, son port et sa commande de démarrage
-async function startService(project, appDir, port, log) {
+// Lance le service dans un conteneur jetable, avec ses variables, son port et sa commande de démarrage.
+// `release` est le dossier de la version (Node, Python) ou « image:<référence> » pour un service Docker.
+async function startService(project, release, port, log) {
+  const image = releaseImage(release)
+  if (image) return startDockerService(project, image, port, log)
+
+  const appDir = release
   const name = serviceName(project.id)
   if (!project.startCommand) throw new Error('the web service needs a start command')
 
@@ -545,9 +601,7 @@ async function startService(project, appDir, port, log) {
   await docker(['rm', '-f', name])
   const env = {
     ...runtimeEnvOf(project),
-    ...projectEnvironment(project.envVars),
-    // Secret des tâches planifiées : le service le compare à l'en-tête x-deplay-cron-secret qu'elles envoient
-    ...(project.cronSecret ? { DEPLAY_CRON_SECRET: openSecret(project.cronSecret) } : {}),
+    ...serviceEnvironment(project),
     PORT: String(port),
     HOST: '0.0.0.0',
     NODE_ENV: 'production',
@@ -555,49 +609,321 @@ async function startService(project, appDir, port, log) {
   }
   // Administrateur sur son propre service : aucun --memory/--cpus, donc aucun plafond artificiel (voir isAdminOwner)
   const unlimited = isAdminOwner(project.ownerId)
-  const result = await docker(
-    [
-      // Journaux lisibles par « logs » : le pilote journald (défaut sur ce VPS) ne les renvoie pas
-      'run', '-d', '--name', name, '--log-driver', 'k8s-file',
-      '--user', `${SANDBOX_UID}:${SANDBOX_GID}`,
-      '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
-      '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=256m',
-      ...(unlimited ? [] : ['--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY, '--cpus', WEB_CPUS]),
-      '--pids-limit', BUILD_PIDS,
-      '-p', `127.0.0.1:${port}:${port}`,
-      // Lecture-écriture sur le dossier de l'application seulement : les services écrivent souvent des fichiers (base, uploads)
-      // Même point de montage que les builds (/work) : la racine du build contient aussi les paquets Python
-      '-v', `${root}:/work`, '-w', serviceCwd,
-      '-e', 'HOME=/tmp',
-      ...Object.keys(env).flatMap((key) => ['-e', key]),
-      '--entrypoint', 'sh', imageOf(project), '-c', project.startCommand,
-    ],
-    env,
-  )
+  const prepared = await containerEnv(env)
+  let result
+  try {
+    result = await docker(
+      [
+        // Journaux lisibles par « logs » : le pilote journald (défaut sur ce VPS) ne les renvoie pas
+        'run', '-d', '--name', name, '--log-driver', 'k8s-file', '--init',
+        '--user', `${SANDBOX_UID}:${SANDBOX_GID}`,
+        '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
+        '--read-only', '--tmpfs', '/tmp:rw,exec,nosuid,size=256m',
+        ...(unlimited ? [] : ['--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY, '--cpus', WEB_CPUS]),
+        '--pids-limit', BUILD_PIDS,
+        '-p', `127.0.0.1:${port}:${port}`,
+        // Lecture-écriture sur le dossier de l'application seulement : les services écrivent souvent des fichiers (base, uploads)
+        // Même point de montage que les builds (/work) : la racine du build contient aussi les paquets Python
+        '-v', `${root}:/work`, '-w', serviceCwd,
+        '-e', 'HOME=/tmp',
+        ...prepared.args,
+        '--entrypoint', 'sh', imageOf(project), '-c', project.startCommand,
+      ],
+      prepared.env,
+    )
+  } finally {
+    await prepared.cleanup()
+  }
   if (result.code !== 0) throw new Error(`could not start the service: ${result.err.split('\n').slice(-2).join(' ')}`)
 
   log.line(`Starting service on port ${port}`)
-  // Les dernières lignes du service expliquent souvent pourquoi il n'est pas en marche
+  await confirmStarted(project, port, port, log, 20_000)
+  log.line(`Web service running on port ${port}`, 'success')
+  return `http://127.0.0.1:${port}`
+}
+
+// Variables données au service : celles du projet, et le secret des tâches planifiées (le service le compare à l'en-tête
+// x-deplay-cron-secret qu'elles envoient)
+function serviceEnvironment(project) {
+  return {
+    ...projectEnvironment(project.envVars),
+    ...(project.cronSecret ? { DEPLAY_CRON_SECRET: openSecret(project.cronSecret) } : {}),
+  }
+}
+
+// Le service écoute-t-il, et son conteneur tourne-t-il encore ? Sinon il est supprimé et l'erreur cite ses dernières lignes.
+async function confirmStarted(project, hostPort, containerPort, log, timeoutMs) {
+  const name = serviceName(project.id)
   const explain = async () => {
     const output = await docker(['logs', '--tail', '15', name])
     return `${output.out}\n${output.err}`.trim().split('\n').slice(-4).join(' | ').slice(0, 400)
   }
   try {
-    await waitForPort(port)
-  } catch {
+    await waitForPort(hostPort, timeoutMs, () => serviceRunning(project.id))
+  } catch (error) {
     const tail = await explain()
     await docker(['rm', '-f', name])
-    throw new Error(`the service did not listen on port ${port}. Last output: ${tail}`)
+    if (error.message === 'stopped') throw new Error(`the service stopped right after starting. Last output: ${tail || '(nothing)'}`)
+    throw new Error(`the service did not listen on port ${containerPort}. Last output: ${tail || '(nothing)'}`)
   }
   // Le port peut répondre même si le conteneur s'est arrêté (le relais de Podman reste ouvert) : on vérifie le conteneur
   await new Promise((done) => setTimeout(done, 1500))
   if (!(await serviceRunning(project.id))) {
     const tail = await explain()
     await docker(['rm', '-f', name])
-    throw new Error(`the service stopped right after starting. Last output: ${tail}`)
+    throw new Error(`the service stopped right after starting. Last output: ${tail || '(nothing)'}`)
   }
-  log.line(`Web service running on port ${port}`, 'success')
+}
+
+// ───────────── web services Docker ─────────────
+// L'image est construite depuis le Dockerfile du projet (une par version, pour revenir en arrière sans rebuild), puis lancée avec
+// les limites des autres services : mémoire, CPU, processus, capacités réduites, root du conteneur = sous-UID de l'hôte.
+// Le système de fichiers du conteneur reste modifiable (beaucoup d'images écrivent dans /var, /run…) mais sa taille est surveillée ;
+// les données à garder vont dans /data, un dossier par projet, compté dans le stockage du compte.
+
+// Moteur de conteneurs : Podman (serveur) ou Docker (poste de développement). Quelques options n'existent que chez Podman.
+let enginePromise = null
+function engine() {
+  enginePromise ??= docker(['--version']).then((result) => (/podman/i.test(result.out) ? 'podman' : 'docker'))
+  return enginePromise
+}
+
+async function uidMap() {
+  const value = DOCKER_UIDMAP ?? ((await engine()) === 'podman' ? '0:1:65536' : '')
+  return /^\d+:\d+:\d+$/.test(value) ? value : ''
+}
+
+// Avertissements de Podman sans intérêt pour l'utilisateur (no-new-privileges empêche les capacités « ambiantes », c'est voulu)
+// Messages de Podman sans intérêt pour l'utilisateur (copie des couches de l'image finale, capacités absentes en rootless)
+const BUILD_NOISE = /can't raise ambient capability|^Getting image source signatures$|^Copying (blob|config) sha256:|^Writing manifest to image destination$/
+
+const IMAGE_RELEASE = 'image:'
+const releaseImage = (release) => (String(release ?? '').startsWith(IMAGE_RELEASE) ? String(release).slice(IMAGE_RELEASE.length) : '')
+const imageTag = (projectId, deploymentId) => `${DOCKER_IMAGE_PREFIX}${projectId}:${deploymentId}`
+const isDockerService = (project) => project?.type === 'webservice' && project?.runtime === 'docker'
+
+async function imageExists(image) {
+  return (await docker(['image', 'inspect', '--format', '{{.Id}}', image])).code === 0
+}
+
+// Une version conservée existe-t-elle encore ? (image Docker, ou dossier de build / copie publiée)
+async function releaseAvailable(release) {
+  const image = releaseImage(release)
+  if (image) return imageExists(image)
+  return release ? Boolean((await stat(release).catch(() => null))?.isDirectory()) : false
+}
+
+// Commande lancée dans l'espace utilisateur rootless : les fichiers de /data appartiennent à des sous-UID, que le worker ne peut
+// ni lire ni supprimer directement
+async function asContainerOwner(command, args) {
+  if ((await engine()) === 'podman') return docker(['unshare', command, ...args])
+  return new Promise((done) => {
+    const child = spawn(command, args, { env: buildEnv() })
+    let out = ''
+    child.stdout.on('data', (chunk) => (out += chunk))
+    child.on('error', () => done({ code: -1, out: '' }))
+    child.on('close', (code) => done({ code, out: out.trim() }))
+  })
+}
+
+async function serviceDataDir(projectId) {
+  const dir = join(SERVICE_DATA_DIR, projectId)
+  await mkdir(dir, { recursive: true })
+  return dir
+}
+
+async function dataBytes(dir) {
+  if (!(await stat(dir).catch(() => null))) return 0
+  const result = await asContainerOwner('du', ['-sb', dir])
+  const bytes = Number(result.out.split(/\s+/)[0])
+  if (result.code === 0 && Number.isFinite(bytes)) return bytes
+  return dirSize(dir).catch(() => 0)
+}
+
+async function removeDataDir(projectId) {
+  const dir = join(SERVICE_DATA_DIR, projectId)
+  if (!(await stat(dir).catch(() => null))) return
+  await asContainerOwner('rm', ['-rf', dir])
+  await rm(dir, { recursive: true, force: true }).catch(() => {})
+}
+
+// Construit l'image d'une version. Les variables du projet servent aux ARG du même nom ; elles passent par un fichier privé
+// (--build-arg-file), jamais par l'environnement de podman ni par sa ligne de commande.
+async function buildDockerImage(project, deploymentId, appDir, log) {
+  const dockerfile = normalizeDockerfilePath(project.dockerfile)
+  if (!dockerfile) throw new Error(`invalid Dockerfile path "${project.dockerfile}"`)
+  const file = resolve(appDir, dockerfile)
+  if (!file.startsWith(appDir + sep)) throw new Error('the Dockerfile is outside the project')
+  const info = await stat(file).catch(() => null)
+  if (!info?.isFile()) throw new Error(`no Dockerfile at "${dockerfile}" in the root directory. Add one, or change the Dockerfile path of the project`)
+  if (info.size > 1024 * 1024) throw new Error('the Dockerfile is larger than 1 MB')
+
+  const tag = imageTag(project.id, deploymentId)
+  const unlimited = isAdminOwner(project.ownerId)
+  const podman = (await engine()) === 'podman'
+  const map = await uidMap()
+
+  // Seules les variables qui correspondent à un ARG du Dockerfile sont passées au build : les autres (souvent des secrets d'exécution)
+  // n'ont rien à y faire
+  const declared = new Set(describeDockerfile(await readFile(file, 'utf8')).args.map((arg) => arg.name))
+  const buildArgs = []
+  let argsDir = ''
+  const env = Object.fromEntries(Object.entries(projectEnvironment(project.envVars)).filter(([key]) => declared.has(key)))
+  const single = Object.entries(env).filter(([, value]) => !/[\r\n]/.test(value))
+  if (single.length < Object.keys(env).length) log.line('Build arguments with several lines are not passed to the build.', 'muted')
+  if (single.length) log.line(`Build arguments from the project variables: ${single.map(([key]) => key).join(', ')}`, 'muted')
+  if (single.length && podman) {
+    argsDir = await mkdtemp(join(tmpdir(), 'deplay-args-'))
+    await writeFile(join(argsDir, 'args'), `${single.map(([key, value]) => `${key}=${value}`).join('\n')}\n`, { mode: 0o600 })
+    buildArgs.push('--build-arg-file', join(argsDir, 'args'))
+  } else if (single.length) {
+    // Docker (développement local) n'a pas --build-arg-file
+    for (const [key, value] of single) buildArgs.push('--build-arg', `${key}=${value}`)
+  }
+
+  const args = [
+    'build', '--file', file, '--tag', tag,
+    '--label', `deplay.project=${project.id}`, '--label', `deplay.deployment=${deploymentId}`,
+    '--security-opt', 'no-new-privileges',
+    ...(podman ? ['--pull=missing'] : []),
+    // Les RUN tournent comme root du conteneur = un uid sans droits sur l'hôte (pas l'utilisateur deplay).
+    // Avec ce mappage, Podman réécrit les propriétaires de chaque couche intermédiaire : 69 s au lieu de 4 s pour un petit projet,
+    // même avec le cache. --layers=false ne garde que l'image finale (pas de cache entre deux builds, mais 4 s).
+    ...(podman && map ? ['--userns-uid-map', map, '--userns-gid-map', map, '--layers=false'] : []),
+    ...(unlimited ? [] : ['--memory', DOCKER_BUILD_MEMORY, '--memory-swap', DOCKER_BUILD_MEMORY, '--cpu-period', '100000', '--cpu-quota', String(Math.round(DOCKER_BUILD_CPUS * 100000))]),
+    ...buildArgs,
+    appDir,
+  ]
+  log.line(`$ docker build -f ${dockerfile} .`)
+  log.line(unlimited
+    ? 'Isolation: rootless container build (admin account — no memory/CPU cap)'
+    : `Isolation: rootless container build (${DOCKER_BUILD_MEMORY} RAM, ${DOCKER_BUILD_CPUS} CPU, stopped after ${DOCKER_BUILD_TIMEOUT_MS / 60000} minutes)`, 'muted')
+  try {
+    await run('docker', args, { cwd: appDir, log, timeoutMs: DOCKER_BUILD_TIMEOUT_MS, ignore: BUILD_NOISE })
+  } catch (error) {
+    await docker(['rmi', '-f', tag])
+    throw error
+  } finally {
+    if (argsDir) await rm(argsDir, { recursive: true, force: true }).catch(() => {})
+  }
+
+  const inspect = await docker(['image', 'inspect', '--format', '{{.Size}}', tag])
+  const size = Number(inspect.out)
+  if (inspect.code !== 0 || !Number.isFinite(size)) throw new Error('the image was not created')
+  log.line(`Image built (${Math.round(size / 1e6)} MB)`, 'muted')
+  if (!unlimited && size > DOCKER_IMAGE_MAX_BYTES) {
+    await docker(['rmi', '-f', tag])
+    throw new Error(`the image is ${(size / 1e9).toFixed(2)} GB and the limit is ${(DOCKER_IMAGE_MAX_BYTES / 1e9).toFixed(1)} GB. Use a smaller base image (-slim, -alpine) or a multi-stage build`)
+  }
+  if (podman && map) {
+    // Le premier conteneur d'une image avec ce mappage copie ses couches avec d'autres propriétaires (10 à 20 s).
+    // On le fait ici, pendant que l'ancienne version sert encore le trafic, plutôt qu'entre l'arrêt de l'ancienne et le démarrage de la nouvelle.
+    const warm = `${CONTAINER_PREFIX}warm-${deploymentId}`
+    log.line('Preparing the image for the isolated user', 'muted')
+    const created = await docker(['create', '--name', warm, '--uidmap', map, '--gidmap', map, tag])
+    await docker(['rm', '-f', warm])
+    if (created.code !== 0) log.line('The image could not be prepared in advance; the first start will take longer.', 'muted')
+  }
+  return tag
+}
+
+// Lance un service Docker depuis l'image d'une version
+async function startDockerService(project, image, port, log) {
+  const name = serviceName(project.id)
+  const inspect = await docker(['image', 'inspect', '--format', '{{json .Config.ExposedPorts}}', image])
+  if (inspect.code !== 0) throw new Error('the image of this version was removed. Redeploy to build it again')
+  let exposed = []
+  try { exposed = Object.keys(JSON.parse(inspect.out || 'null') ?? {}) } catch { /* image sans ports déclarés */ }
+  const target = resolveContainerPort(project.containerPort, exposed)
+  if (target.source === 'project') log.line(`Container port: ${target.port} (project setting)`, 'muted')
+  else if (target.source === 'image') log.line(`Container port: ${target.port} (EXPOSE in the image)`, 'muted')
+  else if (target.source === 'image-first') log.line(`Container port: ${target.port}, the first of the ports exposed by the image (${target.candidates.join(', ')}). Set the port of the project to choose another one.`, 'muted')
+  else log.line(`Container port: ${target.port} (default: the image exposes no port). The app must listen on $PORT or on ${target.port}.`, 'muted')
+
+  const podman = (await engine()) === 'podman'
+  const map = await uidMap()
+  const unlimited = isAdminOwner(project.ownerId)
+  const dataDir = await serviceDataDir(project.id)
+  // PORT : le port du conteneur, pour les applications qui le lisent. Les autres variables d'exécution (NODE_ENV…) restent celles de l'image.
+  const env = { ...serviceEnvironment(project), PORT: String(target.port) }
+  log.line(`Starting the container (public traffic goes to port ${target.port})`)
+  await docker(['rm', '-f', name])
+  const prepared = await containerEnv(env)
+  let result
+  try {
+    result = await docker(
+      [
+        'run', '-d', '--name', name,
+        // Un petit init en PID 1 transmet SIGTERM : sans lui, une application qui ne gère pas ce signal (node server.js…) n'est
+        // tuée qu'au bout du délai d'arrêt, et chaque redéploiement coupe le service 10 s de plus.
+        '--init',
+        ...(podman ? ['--log-driver', 'k8s-file'] : []),
+        '--label', `deplay.project=${project.id}`, '--label', 'deplay.kind=docker',
+        ...(podman && map ? ['--uidmap', map, '--gidmap', map] : []),
+        '--cap-drop', 'ALL', ...DOCKER_CAPS.flatMap((cap) => ['--cap-add', cap]),
+        '--security-opt', 'no-new-privileges',
+        '--tmpfs', '/tmp:rw,exec,nosuid,size=256m',
+        ...(unlimited ? [] : ['--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY, '--cpus', WEB_CPUS]),
+        '--pids-limit', BUILD_PIDS,
+        '--stop-timeout', '10',
+        '-p', `127.0.0.1:${port}:${target.port}`,
+        // :U donne le dossier à l'utilisateur de l'image (Podman), qu'elle tourne en root ou non
+        '-v', `${dataDir}:${DATA_MOUNT}${podman ? ':U' : ''}`,
+        ...prepared.args,
+        // Commande de démarrage facultative : elle remplace le CMD (et l'ENTRYPOINT) de l'image, et demande un shell dans l'image
+        ...(project.startCommand ? ['--entrypoint', 'sh', image, '-c', project.startCommand] : [image]),
+      ],
+      prepared.env,
+    )
+  } finally {
+    await prepared.cleanup()
+  }
+  if (result.code !== 0) throw new Error(`could not start the container: ${result.err.split('\n').slice(-2).join(' ')}`)
+
+  await confirmStarted(project, port, target.port, log, DOCKER_START_TIMEOUT_MS)
+  await waitForHttp(port, DOCKER_START_TIMEOUT_MS, () => serviceRunning(project.id)).catch(async (error) => {
+    const tail = (await docker(['logs', '--tail', '15', name]))
+    await docker(['rm', '-f', name])
+    const lines = `${tail.out}\n${tail.err}`.trim().split('\n').slice(-4).join(' | ').slice(0, 400)
+    throw new Error(error.message === 'stopped'
+      ? `the container stopped while starting. Last output: ${lines || '(nothing)'}`
+      : `the container did not answer HTTP requests on port ${target.port}. Check that the app listens on 0.0.0.0:${target.port} (or on $PORT). Last output: ${lines || '(nothing)'}`)
+  })
+  log.line('Web service running', 'success')
   return `http://127.0.0.1:${port}`
+}
+
+// Le relais de port de Podman accepte la connexion avant que l'application écoute : on attend une vraie réponse HTTP (n'importe quel code)
+function waitForHttp(port, timeoutMs, alive) {
+  const started = Date.now()
+  let lastCheck = started
+  return new Promise((done, fail) => {
+    const attempt = async () => {
+      if (Date.now() - lastCheck > 3000) {
+        lastCheck = Date.now()
+        if (!(await alive())) return fail(new Error('stopped'))
+      }
+      // Un essai ne se conclut qu'une fois (timeout puis error, par exemple)
+      let settled = false
+      const request = httpRequest({ host: '127.0.0.1', port, path: '/', method: 'GET', timeout: 3000, headers: { 'user-agent': 'deplay-health' } }, (response) => {
+        response.resume()
+        if (settled) return
+        settled = true
+        done(response.statusCode)
+      })
+      const retry = () => {
+        if (settled) return
+        settled = true
+        request.destroy()
+        if (Date.now() - started > timeoutMs) fail(new Error('timeout'))
+        else setTimeout(attempt, 500)
+      }
+      request.once('timeout', retry)
+      request.once('error', retry)
+      request.end()
+    }
+    attempt()
+  })
 }
 
 async function serviceRunning(projectId) {
@@ -641,6 +967,66 @@ async function cleanupOrphanServices() {
     if (await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } })) continue
     await docker(['rm', '-f', name])
     console.log(`[${clock()}] Removed service of deleted project ${projectId}`)
+  }
+}
+
+// Images et dossiers /data des services Docker dont le projet a été supprimé (vérifié moins souvent : la liste des images est plus lente)
+async function cleanupOrphanDockerData() {
+  const images = await docker(['images', '--format', '{{.Repository}}:{{.Tag}}'])
+  const gone = new Set()
+  for (const image of images.out.split('\n').map((line) => line.trim()).filter((line) => line.startsWith(DOCKER_IMAGE_PREFIX))) {
+    const projectId = image.slice(DOCKER_IMAGE_PREFIX.length).split(':')[0]
+    if (gone.has(projectId) || !(await prisma.project.findUnique({ where: { id: projectId }, select: { id: true } }))) {
+      gone.add(projectId)
+      await docker(['rmi', '-f', image])
+      console.log(`[${clock()}] Removed image ${image} of deleted project ${projectId}`)
+    }
+  }
+  for (const entry of await readdir(SERVICE_DATA_DIR, { withFileTypes: true }).catch(() => [])) {
+    if (!entry.isDirectory()) continue
+    if (await prisma.project.findUnique({ where: { id: entry.name }, select: { id: true } })) continue
+    await removeDataDir(entry.name)
+    console.log(`[${clock()}] Removed /data of deleted project ${entry.name}`)
+  }
+  // Couches intermédiaires sans nom (anciens builds) : gardées 3 jours pour accélérer les builds suivants
+  if ((await engine()) === 'podman') await docker(['image', 'prune', '-f', '--filter', 'until=72h'])
+}
+
+// Limites des services Docker en marche : fichiers écrits hors de /data (couche modifiable du conteneur) et taille de /data.
+// La taille de /data est aussi recopiée dans le projet : elle compte dans le stockage du compte.
+async function enforceDockerLimits() {
+  const projects = await prisma.project.findMany({ where: { type: 'webservice', runtime: 'docker', status: 'live' } })
+  if (!projects.length) return
+  const listing = await docker(['ps', '--size', '--filter', 'label=deplay.kind=docker', '--format', '{{.Names}}\t{{.Size}}'])
+  const writable = new Map(listing.out.split('\n').filter(Boolean).map((line) => {
+    const [name, size] = line.split('\t')
+    return [name, parseHumanSize(size)]
+  }))
+  for (const project of projects) {
+    const stored = await dataBytes(join(SERVICE_DATA_DIR, project.id))
+    if (stored !== project.outputBytes) await prisma.project.update({ where: { id: project.id }, data: { outputBytes: stored } })
+    if (isAdminOwner(project.ownerId)) continue
+
+    const written = writable.get(serviceName(project.id)) ?? 0
+    const quota = await quotaFor(project.ownerId)
+    let reason = ''
+    if (written > DOCKER_WRITABLE_MAX_BYTES) {
+      reason = `The container wrote ${(written / 1e9).toFixed(2)} GB outside ${DATA_MOUNT} (limit ${(DOCKER_WRITABLE_MAX_BYTES / 1e9).toFixed(1)} GB). Write files that must stay in ${DATA_MOUNT}, and send logs to the standard output instead of files.`
+    } else if (stored > quota) {
+      reason = `The ${DATA_MOUNT} folder of the service uses ${(stored / 1048576).toFixed(0)} MB, more than the whole storage of the account (${(quota / 1048576).toFixed(0)} MB).`
+    }
+    if (!reason) continue
+
+    await docker(['rm', '-f', serviceName(project.id)])
+    await markProject(project.id, { status: 'attention' })
+    const current = await prisma.deployment.findFirst({ where: { projectId: project.id, status: 'deployed' }, orderBy: { createdAt: 'desc' } })
+    if (current) {
+      const log = new BuildLog(current.id)
+      log.line(`Service stopped: ${reason}`, 'default')
+      await log.close()
+    }
+    console.warn(`[${clock()}] Stopped ${project.name}: ${reason}`)
+    await notify(prisma, project.ownerId, 'service.stopped', { project: project.name, projectId: project.id, reason })
   }
 }
 
@@ -709,7 +1095,8 @@ async function snapshotRelease(projectId, deploymentId, outDir) {
   return target
 }
 
-// Garde les versions les plus récentes de chaque projet (la version en ligne + celles qu'on peut restaurer) et supprime les autres
+// Garde les versions les plus récentes de chaque projet (la version en ligne + celles qu'on peut restaurer) et supprime les autres.
+// Une version est un dossier (sites, services Node et Python) ou une image (services Docker).
 async function pruneReleases(project, log) {
   if (!project?.id) return
   const keep = 1 + (project.type === 'webservice' ? SERVICE_RELEASES_KEPT : RELEASES_KEPT)
@@ -718,23 +1105,39 @@ async function pruneReleases(project, log) {
     orderBy: { createdAt: 'desc' },
     select: { id: true, status: true, buildDir: true, logs: true },
   })
+  const rootOf = (dir) => (releaseImage(dir) ? dir : releaseRootOf(dir))
   const keepRoots = new Set()
   for (const row of rows) {
     if (row.status !== 'deployed' || keepRoots.size >= keep) continue
-    const root = releaseRootOf(row.buildDir || buildDirFromLogs(row.logs))
+    const root = rootOf(row.buildDir || buildDirFromLogs(row.logs))
     if (root) keepRoots.add(root)
   }
   const removed = new Set()
   for (const row of rows) {
     const dir = row.buildDir || buildDirFromLogs(row.logs)
-    const root = releaseRootOf(dir)
+    const root = rootOf(dir)
     if (!root || keepRoots.has(root)) continue
     if (!removed.has(root)) {
-      await rm(root, { recursive: true, force: true })
+      const image = releaseImage(root)
+      if (image) await docker(['rmi', '-f', image])
+      else await rm(root, { recursive: true, force: true })
       removed.add(root)
-      log.line(`Removed old version ${root}`, 'muted')
+      log.line(`Removed old version ${image || root}`, 'muted')
     }
     if (row.buildDir) await prisma.deployment.update({ where: { id: row.id }, data: { buildDir: '' } })
+  }
+  if (isDockerService(project)) await pruneProjectImages(project.id, keepRoots, log)
+}
+
+// Images d'un projet qu'aucune version conservée n'utilise (builds échoués, versions oubliées)
+async function pruneProjectImages(projectId, keepRoots, log) {
+  const prefix = `${DOCKER_IMAGE_PREFIX}${projectId}:`
+  const building = new Set((await prisma.deployment.findMany({ where: { projectId, status: 'building' }, select: { id: true } })).map((row) => imageTag(projectId, row.id)))
+  const listing = await docker(['images', '--format', '{{.Repository}}:{{.Tag}}'])
+  for (const image of listing.out.split('\n').map((line) => line.trim()).filter((line) => line.startsWith(prefix))) {
+    if (keepRoots.has(`${IMAGE_RELEASE}${image}`) || building.has(image)) continue
+    await docker(['rmi', '-f', image])
+    log.line(`Removed unused image ${image}`, 'muted')
   }
 }
 
@@ -795,6 +1198,9 @@ async function build(deployment) {
     // 2. Installer et construire, dans le dossier racine du projet
     const appDir = resolve(workDir, project.rootDirectory || '.')
     if (appDir !== workDir && !appDir.startsWith(workDir + sep)) throw new Error('root directory is outside the project')
+
+    // Web service Docker : l'image est construite depuis le Dockerfile, les commandes d'installation et de build ne servent pas
+    if (isDockerService(project)) return await deployDockerService(deployment, project, workDir, appDir, log, started)
 
     const cacheDir = ISOLATION === 'docker' ? await accountCacheDir(project.ownerId ?? `project-${project.id}`) : undefined
     const unlimited = isAdminOwner(project.ownerId)
@@ -925,12 +1331,54 @@ async function build(deployment) {
   }
 }
 
+// Web service Docker : construit l'image, puis remplace le conteneur en marche. Le dossier du code n'est plus utile une fois l'image construite.
+async function deployDockerService(deployment, project, workDir, appDir, log, started) {
+  await scanProject(project, appDir, 'service', log)
+  const tag = await buildDockerImage(project, deployment.id, appDir, log)
+  await rm(workDir, { recursive: true, force: true }).catch(() => {})
+  await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'build', 'done', formatDuration(Date.now() - started)), 'test', 'done', '—'))
+
+  // Publier, sauf si l'administration a annulé ce build ou suspendu le projet entre-temps
+  const abandon = async (message) => {
+    await docker(['rmi', '-f', tag])
+    throw new Error(message)
+  }
+  if (cancelled.has(deployment.id)) await abandon('cancelled by an administrator')
+  const latest = await prisma.project.findUnique({ where: { id: project.id }, select: { status: true } })
+  if (!latest || latest.status === 'suspended') await abandon('the project was suspended or deleted during the build')
+  await updateSteps(deployment.id, (steps) => setStep(steps, 'deploy', 'running'))
+
+  // Stockage : le code envoyé et le dossier /data du service comptent ; l'image n'y compte pas (elle a sa propre limite de taille)
+  const stored = await dataBytes(join(SERVICE_DATA_DIR, project.id))
+  const usedByOthers = await storageUsedByOthers(project.ownerId, project.id)
+  const quota = await quotaFor(project.ownerId)
+  if (usedByOthers + project.sourceBytes > quota) await abandon('storage limit reached for this account')
+  if (usedByOthers + project.sourceBytes + stored > quota) {
+    log.line(`The /data folder of this service uses ${(stored / 1048576).toFixed(1)} MB and the account is over its storage limit: the service is stopped if /data keeps growing.`, 'muted')
+  }
+
+  const port = await allocateServicePort(project.id, project.port)
+  const release = `${IMAGE_RELEASE}${tag}`
+  const localUrl = await startService(project, release, port, log)
+  const routed = await routeService(project.name, port, log)
+  const url = routed ? `https://${project.name}.${SITE_DOMAIN}` : localUrl
+  const duration = formatDuration(Date.now() - started)
+  await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'deploy', 'done', duration), 'live', 'done', duration))
+  await prisma.deployment.update({
+    where: { id: deployment.id },
+    data: { status: 'deployed', url, buildDir: release, duration, deployedAt: deployedLabel() },
+  })
+  await markProject(project.id, { status: 'live', url, port, outputBytes: stored })
+  await pruneReleases(project, log)
+  await notify(prisma, project.ownerId, 'build.succeeded', { project: project.name, projectId: project.id, url, duration, commit: deployment.commit })
+}
+
 // Un web service dont le nouveau déploiement échoue peut avoir perdu son conteneur : on relance la dernière version qui fonctionnait
 async function recoverPreviousService(project, failedId, log) {
   if (!project.port || (await serviceRunning(project.id))) return
   const previous = await prisma.deployment.findFirst({ where: { projectId: project.id, status: 'deployed', id: { not: failedId } }, orderBy: { createdAt: 'desc' } })
   const dir = previous?.buildDir
-  if (!dir || !(await stat(dir).catch(() => null))?.isDirectory()) return
+  if (!dir || !(await releaseAvailable(dir))) return
   const latest = await prisma.project.findUnique({ where: { id: project.id } })
   if (!latest || latest.status === 'suspended') return
   await startService(latest, dir, latest.port, log)
@@ -944,7 +1392,7 @@ async function rollback(deployment, project, log, started, targetId) {
   const target = await prisma.deployment.findUnique({ where: { id: targetId } })
   if (!target || target.projectId !== project.id || target.status !== 'deployed') throw new Error('the version to restore does not exist any more')
   const dir = target.buildDir || buildDirFromLogs(target.logs)
-  if (!dir || !(await stat(dir).catch(() => null))?.isDirectory()) throw new Error('the files of that version were removed to free space')
+  if (!dir || !(await releaseAvailable(dir))) throw new Error(releaseImage(dir) ? 'the image of that version was removed to free space' : 'the files of that version were removed to free space')
   log.line(`Restoring the version deployed on ${target.deployedAt}${target.commit ? ` (commit ${target.commit})` : ''}`)
   log.line('No build needed: the files are already built.', 'muted')
   await updateSteps(deployment.id, (steps) => setStep(setStep(steps, 'build', 'done', '—'), 'test', 'done', '—'))
@@ -1001,8 +1449,7 @@ async function restoreDeployments() {
     const log = new BuildLog(row.id)
 
     try {
-      const isDirectory = dir ? (await stat(dir).catch(() => null))?.isDirectory() : false
-      if (!isDirectory) throw new Error('build output is gone')
+      if (!(await releaseAvailable(dir))) throw new Error(releaseImage(dir) ? 'the image is gone' : 'build output is gone')
 
       const project = row.projectId ? await prisma.project.findUnique({ where: { id: row.projectId } }) : null
       const url =
@@ -1098,6 +1545,24 @@ async function startBuilds() {
         console.log(`[${clock()}] Finished ${deployment.name}`)
       })
   }
+}
+
+// Mode test (WORKER_ONLY_DEPLOYMENT_ID) : construit ce déploiement, affiche son résultat et s'arrête
+async function buildOnly(id) {
+  await mkdir(BUILDS_DIR, { recursive: true })
+  await mkdir(SITES_DIR, { recursive: true })
+  await mkdir(RELEASES_DIR, { recursive: true })
+  await mkdir(SERVICE_DATA_DIR, { recursive: true })
+  const deployment = await prisma.deployment.findUnique({ where: { id } })
+  if (!deployment) throw new Error(`deployment ${id} not found`)
+  await prisma.deployment.update({ where: { id }, data: { claimedAt: new Date(), status: 'building' } })
+  console.log(`[${clock()}] Building only ${deployment.name} (${id})`)
+  await build(deployment)
+  const done = await prisma.deployment.findUnique({ where: { id }, select: { status: true, url: true, logs: true } })
+  for (const line of JSON.parse(done.logs)) console.log(`  ${line.time} ${line.message}`)
+  console.log(`[${clock()}] Result: ${done.status}${done.url ? ` at ${done.url}` : ''}`)
+  await prisma.$disconnect()
+  process.exit(done.status === 'deployed' ? 0 : 1)
 }
 
 // Capture les projets déjà en ligne qui n'ont pas encore d'image, puis s'arrête (node worker/build-worker.mjs --thumbnails)
@@ -1202,7 +1667,7 @@ async function resumeSuspended() {
     }
     const row = await prisma.deployment.findFirst({ where: { projectId: project.id, status: 'deployed' }, orderBy: { createdAt: 'desc' } })
     const dir = row ? row.buildDir || buildDirFromLogs(row.logs) : ''
-    const present = dir ? (await stat(dir).catch(() => null))?.isDirectory() : false
+    const present = await releaseAvailable(dir)
     if (!row || !present) {
       await prisma.project.updateMany({ where: { id: project.id, status: 'suspended', suspendedAt: null }, data: { status: 'attention' } })
       console.warn(`[${clock()}] Cannot resume ${project.name}: no build output left. Redeploy it.`)
@@ -1398,9 +1863,11 @@ async function securityScans() {
 
 async function main() {
   if (process.argv.includes('--thumbnails')) return backfillThumbnails()
+  if (ONLY_DEPLOYMENT) return buildOnly(ONLY_DEPLOYMENT)
   await mkdir(BUILDS_DIR, { recursive: true })
   await mkdir(SITES_DIR, { recursive: true })
   await mkdir(RELEASES_DIR, { recursive: true })
+  await mkdir(SERVICE_DATA_DIR, { recursive: true })
   console.log(`Build worker started. Storage: ${STORAGE_DIR} · Builds: ${BUILDS_DIR} · Sites: ${SITES_DIR}`)
   console.log(`Limits: ${MAX_CONCURRENT_BUILDS} builds at once, ${MAX_BUILDS_PER_USER} per account`)
 
@@ -1415,6 +1882,7 @@ async function main() {
   let lastSnapshot = 0
   let lastSuspension = 0
   let lastReleases = 0
+  let lastDockerCheck = 0
   for (;;) {
     await processCommands().catch((error) => console.warn(`[${clock()}] commands failed: ${error.message}`))
     if (Date.now() - lastSnapshot > 5000) {
@@ -1439,6 +1907,11 @@ async function main() {
     if (Date.now() - lastWatchdog > 30000) {
       lastWatchdog = Date.now()
       await keepServicesRunning().catch((error) => console.warn(`[${clock()}] watchdog failed: ${error.message}`))
+    }
+    if (Date.now() - lastDockerCheck > 5 * 60_000) {
+      lastDockerCheck = Date.now()
+      await enforceDockerLimits().catch((error) => console.warn(`[${clock()}] docker limits failed: ${error.message}`))
+      await cleanupOrphanDockerData().catch((error) => console.warn(`[${clock()}] docker cleanup failed: ${error.message}`))
     }
     await startBuilds().catch((error) => console.error(`[${clock()}] queue error: ${error.message}`))
     await sleep(POLL_MS)

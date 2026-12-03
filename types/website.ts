@@ -14,6 +14,10 @@ export interface WebsiteProjectInput {
   startCommand: string
   /** Runtime du web service (clé de config/runtimes.json) */
   runtime: string
+  /** Runtime « docker » : chemin du Dockerfile, relatif au dossier racine */
+  dockerfile?: string
+  /** Runtime « docker » : port du conteneur ; vide = port exposé par l'image, sinon 8080 */
+  containerPort?: string
   /** Variables disponibles pendant l'installation et le build */
   env: { key: string, value: string }[]
   repository: string

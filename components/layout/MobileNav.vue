@@ -34,7 +34,7 @@ const tabs = computed(() => [
 
 const createItems: { label: string, hint: string, to: string, icon: IconName }[] = [
   { label: 'Website', hint: 'Static site or framework project', to: '/new/website', icon: 'globe' },
-  { label: 'Web service', hint: 'Node.js or Python process', to: '/new/website?type=webservice', icon: 'server' },
+  { label: 'Web service', hint: 'Node.js, Python or Docker', to: '/new/website?type=webservice', icon: 'server' },
   { label: 'Bucket', hint: 'File storage with a file manager', to: '/new/bucket', icon: 'database' },
   { label: 'Shell', hint: 'Terminal and workspace, no deployment', to: '/new/shell', icon: 'terminal' },
 ]

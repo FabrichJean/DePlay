@@ -27,6 +27,8 @@ export default defineEventHandler(async (event) => {
       maxBucketFiles: limits.maxBucketFiles,
       webServiceMemory: limits.webServiceMemory,
       webServiceCpus: limits.webServiceCpus,
+      dockerImageMaxMb: Math.round(limits.dockerImageMaxBytes / 1024 / 1024),
+      dockerWritableMaxMb: Math.round(limits.dockerWritableMaxBytes / 1024 / 1024),
     },
     accountsWithOverrides: accounts.length,
     admins: {

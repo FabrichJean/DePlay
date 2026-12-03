@@ -44,7 +44,32 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
           </label>
         </div>
       </fieldset>
-      <label class="field">
+      <template v-if="form.runtime === 'docker'">
+        <div class="service-note">
+          <p>{{ $t('Deplay builds the Dockerfile of the project and runs the image. Files written to /data are kept between deployments; the rest of the container starts fresh each time.') }}</p>
+        </div>
+        <div class="grid">
+          <label class="field">
+            <span class="label">{{ $t('Dockerfile') }}</span>
+            <input v-model="form.dockerfile" type="text" placeholder="Dockerfile" autocomplete="off" />
+            <span v-if="errors.dockerfile" class="error">{{ errors.dockerfile }}</span>
+            <span v-else class="hint">{{ $t('Path from the root directory.') }}</span>
+          </label>
+          <label class="field">
+            <span class="label">{{ $t('Container port') }}</span>
+            <input v-model="form.containerPort" type="text" inputmode="numeric" :placeholder="$t('Automatic')" autocomplete="off" />
+            <span v-if="errors.containerPort" class="error">{{ errors.containerPort }}</span>
+            <span v-else class="hint">{{ $t('Empty: the port in EXPOSE, or 8080. The app also gets it in $PORT.') }}</span>
+          </label>
+        </div>
+        <label class="field">
+          <span class="label">{{ $t('Start command (optional)') }}</span>
+          <input v-model="form.startCommand" type="text" :placeholder="$t('CMD of the image')" />
+          <span v-if="errors.startCommand" class="error">{{ errors.startCommand }}</span>
+          <span v-else class="hint">{{ $t('Replaces the CMD of the Dockerfile. Leave it empty in most cases.') }}</span>
+        </label>
+      </template>
+      <label v-else class="field">
         <span class="label">{{ $t('Start command') }}</span>
         <input v-model="form.startCommand" type="text" :placeholder="RUNTIMES[form.runtime]?.startPlaceholder" />
         <span v-if="errors.startCommand" class="error">{{ errors.startCommand }}</span>
@@ -72,8 +97,10 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
       <label class="field">
         <span class="label">{{ $t('Root directory') }}</span>
         <input v-model="form.rootDirectory" type="text" />
+        <span v-if="form.type === 'webservice' && form.runtime === 'docker'" class="hint">{{ $t('The build context: COPY in the Dockerfile reads from this folder.') }}</span>
       </label>
 
+      <template v-if="!(form.type === 'webservice' && form.runtime === 'docker')">
       <label class="field">
         <span class="label">{{ $t('Install command') }}</span>
         <input v-model="form.installCommand" type="text" :placeholder="$t('npm install')" />
@@ -88,6 +115,7 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
         <span class="label">{{ $t('Output directory') }}</span>
         <input v-model="form.outputDirectory" type="text" />
       </label>
+      </template>
     </div>
   </div>
 </template>
@@ -163,7 +191,7 @@ const RUNTIMES = runtimesConfig as Record<string, { label: string, startPlacehol
 
 .preset-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   gap: 10px;
 }
 

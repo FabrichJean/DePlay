@@ -4,7 +4,7 @@ import { formatLimit } from '~/utils/limits-format.mjs'
 
 const { data: platform } = usePlatform()
 const maxShells = computed(() => platform.value?.limits.maxShellProjects ?? limitsConfig.maxShellProjectsPerUser)
-import runtimes from '~/config/runtimes.json'
+import runtimeConfig from '~/config/runtimes.json'
 import type { RepositoryOption } from '~/types/website'
 
 // Nouveau projet de type shell : un dossier de travail permanent avec son terminal, sans build ni déploiement
@@ -13,6 +13,8 @@ useHead({ title: 'New shell · Deplay' })
 const NAME_PATTERN = /^[a-z0-9-]{3,40}$/
 const { isSignedIn } = useAuth()
 
+// Un shell tourne sur une image de shell : le runtime Docker (image construite par projet) n'en a pas
+const runtimes = Object.fromEntries(Object.entries(runtimeConfig).filter(([, value]) => 'shellImage' in value && value.shellImage)) as Record<string, { label: string }>
 const form = reactive({ name: '', runtime: 'node', repository: '', branch: 'main' })
 const submitting = ref(false)
 const error = ref('')

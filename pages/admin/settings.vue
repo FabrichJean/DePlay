@@ -38,6 +38,8 @@ const limitRows = computed(() => (data.value ? [
   ['Largest bucket file', `${data.value.limits.maxBucketFileMb} MB`],
   ['Files per bucket', data.value.limits.maxBucketFiles],
   ['Web service memory / CPU', `${data.value.limits.webServiceMemory} / ${data.value.limits.webServiceCpus}`],
+  ['Docker image size', `${data.value.limits.dockerImageMaxMb} MB`],
+  ['Docker files written outside /data', `${data.value.limits.dockerWritableMaxMb} MB`],
 ] : []))
 </script>
 

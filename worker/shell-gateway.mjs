@@ -20,6 +20,7 @@ import { promisify } from 'node:util'
 import { WebSocketServer } from 'ws'
 import { createPreview } from './shell-preview.mjs'
 import { readEnvVars } from './secrets.mjs'
+import { containerEnvSync } from './container-env.mjs'
 import { appUrl, previewDomain } from '../utils/platform-urls.mjs'
 
 const run = promisify(execFile)
@@ -391,12 +392,16 @@ function addTab(session, ws, ticket, size) {
   let command
   let spawnEnv
   let cwd
+  let prepared = null
   if (ISOLATION === 'docker') {
+    // Variables de l'onglet (dont celles du projet) : fichier privé lu par « docker exec », jamais l'environnement du pont python3
+    // ni celui de podman, qui tournent sur l'hôte (voir container-env.mjs)
+    prepared = containerEnvSync(env)
     command = [
-      'docker', 'exec', '-it', '-w', '/work', '-e', 'HOME=/home/dev', ...Object.keys(env).flatMap((key) => ['-e', key]),
+      'docker', 'exec', '-it', '-w', '/work', '-e', 'HOME=/home/dev', ...prepared.args,
       session.name, 'bash', '--rcfile', '/home/dev/.deplay-bashrc', '-i',
     ]
-    spawnEnv = dockerEnv(env)
+    spawnEnv = dockerEnv(prepared.env)
     cwd = process.cwd()
   } else {
     command = ['bash', '--rcfile', join(session.home, '.deplay-bashrc'), '-i']
@@ -410,6 +415,11 @@ function addTab(session, ws, ticket, size) {
     stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
   })
   const tab = { ws, child, session, closed: false }
+  // Le fichier de variables ne sert qu'au lancement de « docker exec »
+  if (prepared) {
+    const timer = setTimeout(prepared.cleanup, 30_000)
+    child.once('exit', () => { clearTimeout(timer); prepared.cleanup() })
+  }
   session.tabs.add(tab)
   session.lastInput = Date.now()
   child.on('error', (error) => { send(ws, { t: 'msg', text: `Could not start the shell: ${error.message}` }); closeTab(tab, 1) })

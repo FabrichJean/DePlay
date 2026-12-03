@@ -9,6 +9,8 @@ interface DeployFolderInput {
   startCommand?: string
   installCommand?: string
   buildCommand?: string
+  dockerfile?: string
+  containerPort?: string | number
   /** Reprend les variables d'environnement du projet du shell */
   copyEnv?: boolean
 }
@@ -39,8 +41,10 @@ export default defineEventHandler(async (event) => {
   else if (await isReservedName(name)) errors.name = 'This name is reserved. Choose another one.'
   const runtime = body.runtime ?? 'node'
   if (!isRuntime(runtime)) errors.runtime = 'Choose a supported runtime.'
+  const isDocker = isDockerRuntime(runtime)
+  const docker = readDockerSettings(body, isDocker, errors)
   const startCommand = body.startCommand?.trim() ?? ''
-  if (!startCommand) errors.startCommand = 'Enter the command that starts the service.'
+  if (!startCommand && !isDocker) errors.startCommand = 'Enter the command that starts the service.'
   const envVariables = body.copyEnv ? normalizeEnvVariables(readProjectEnv(source.envVars)) : []
   const envError = envVariablesError(envVariables)
   if (envError) errors.env = envError
@@ -76,8 +80,10 @@ export default defineEventHandler(async (event) => {
       preset: 'static',
       runtime,
       startCommand,
-      installCommand: body.installCommand?.trim() ?? '',
-      buildCommand: body.buildCommand?.trim() ?? '',
+      installCommand: isDocker ? '' : body.installCommand?.trim() ?? '',
+      buildCommand: isDocker ? '' : body.buildCommand?.trim() ?? '',
+      dockerfile: docker.dockerfile,
+      containerPort: docker.containerPort,
       rootDirectory: './',
       outputDirectory: '.',
       ownerId: userId,

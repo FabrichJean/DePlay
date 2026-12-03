@@ -24,8 +24,19 @@ function suggestName(raw: string): string {
   return name.length >= 3 ? name : `${name || 'app'}-app`.slice(0, 40)
 }
 
-// Reconnaît un dossier qui contient une application (Node ou Python) et propose les commandes de déploiement
+// Reconnaît un dossier qui contient une application (Docker, Node ou Python) et propose les commandes de déploiement.
+// Un Dockerfile l'emporte : il décrit lui-même comment construire et lancer l'application.
 async function inspect(absolute: string, relative: string): Promise<FolderCandidate | null> {
+  if (await isFile(join(absolute, 'Dockerfile'))) {
+    return {
+      path: relative,
+      runtime: 'docker',
+      suggestedName: suggestName(relative === '.' ? 'app' : relative.split('/').pop() ?? ''),
+      startCommand: '',
+      installCommand: '',
+      buildCommand: '',
+    }
+  }
   const packageJson = join(absolute, 'package.json')
   if (await isFile(packageJson)) {
     let manifest: { name?: unknown, main?: unknown, scripts?: Record<string, unknown> } = {}

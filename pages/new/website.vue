@@ -18,6 +18,8 @@ const form = reactive<WebsiteProjectInput>({
   type: isService ? 'webservice' : 'website',
   runtime: 'node',
   startCommand: '',
+  dockerfile: 'Dockerfile',
+  containerPort: '',
   source: 'git',
   repository: '',
   branch: 'main',
@@ -70,7 +72,7 @@ const steps = computed(() => {
     {
       key: 'configure',
       label: 'Configure',
-      summary: `${form.name || '—'} · ${presetLabel}`,
+      summary: `${form.name || '—'} · ${form.type === 'webservice' && form.runtime === 'docker' ? 'Docker' : presetLabel}`,
     },
     {
       key: 'environment',
@@ -102,7 +104,7 @@ watch(check, () => { if (errors.value.check) errors.value = { ...errors.value, c
 
 // Un correctif de l'étape de vérification change plusieurs champs d'un coup, y compris le framework : ses commandes ne doivent pas être remplacées
 let applyingFix = false
-const PATCHABLE = new Set(['type', 'runtime', 'preset', 'rootDirectory', 'installCommand', 'buildCommand', 'outputDirectory', 'startCommand', 'branch', 'name'])
+const PATCHABLE = new Set(['type', 'runtime', 'preset', 'rootDirectory', 'installCommand', 'buildCommand', 'outputDirectory', 'startCommand', 'branch', 'name', 'dockerfile', 'containerPort'])
 async function applyFix(patch: Record<string, unknown>) {
   applyingFix = true
   for (const [key, value] of Object.entries(patch)) {
@@ -130,6 +132,20 @@ watch(
   },
 )
 
+// Runtime Docker : les commandes sont celles du Dockerfile. En quittant Docker, la commande d'installation du runtime revient.
+watch(
+  () => form.runtime,
+  (runtime, previous) => {
+    if (applyingFix) return
+    if (runtime === 'docker') {
+      form.installCommand = ''
+      form.buildCommand = ''
+    } else if (previous === 'docker') {
+      form.installCommand = runtime === 'python' ? 'pip install -r requirements.txt' : 'npm install'
+    }
+  },
+)
+
 // Contrôle uniquement les champs de l'étape demandée
 function validateStep(step: number): boolean {
   const result: typeof errors.value = {}
@@ -147,7 +163,14 @@ function validateStep(step: number): boolean {
 
   if (step === 1) {
     if (!NAME_PATTERN.test(form.name)) result.name = 'Use 3–40 lowercase letters, digits or dashes.'
-    if (form.type === 'webservice' && !form.startCommand.trim()) result.startCommand = 'Enter the command that starts the service.'
+    const docker = form.type === 'webservice' && form.runtime === 'docker'
+    if (form.type === 'webservice' && !docker && !form.startCommand.trim()) result.startCommand = 'Enter the command that starts the service.'
+    if (docker) {
+      const path = (form.dockerfile ?? '').trim()
+      if (path && (path.startsWith('/') || path.split('/').includes('..') || /[^A-Za-z0-9._/-]/.test(path))) result.dockerfile = 'Use a path inside the project, for example Dockerfile or docker/Dockerfile.prod.'
+      const port = (form.containerPort ?? '').trim()
+      if (port && !(/^\d{1,5}$/.test(port) && Number(port) >= 1 && Number(port) <= 65535)) result.containerPort = 'Use a port between 1 and 65535, or leave it empty.'
+    }
     if (!form.rootDirectory.trim()) result.rootDirectory = 'Root directory is required.'
     if (form.type === 'website' && !form.outputDirectory.trim()) result.outputDirectory = 'Output directory is required.'
   }

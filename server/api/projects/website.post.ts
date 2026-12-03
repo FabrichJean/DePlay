@@ -1,7 +1,7 @@
 import type { FrameworkPreset, WebsiteProjectInput } from '../../../types/website'
 import type { StoredFile } from '../../utils/project-storage'
 import { envVariablesError, normalizeEnvVariables } from '../../../utils/env-variables'
-import { isRuntime } from '../../utils/runtimes'
+import { isDockerRuntime, isRuntime, readDockerSettings } from '../../utils/runtimes'
 
 const PRESETS: FrameworkPreset[] = ['nuxt', 'next', 'vite', 'static']
 const NAME_PATTERN = /^[a-z0-9-]{3,40}$/
@@ -59,9 +59,12 @@ export default defineEventHandler(async (event) => {
   else if (await isReservedName(body.name)) errors.name = 'This name is reserved. Choose another one.'
   if (!body.preset || !PRESETS.includes(body.preset)) errors.preset = 'Choose a framework preset.'
   const isService = body.type === 'webservice'
+  // Docker : l'image est construite depuis le Dockerfile ; la commande de démarrage est facultative (CMD de l'image)
+  const isDocker = isService && isDockerRuntime(body.runtime)
+  const docker = readDockerSettings(body, isDocker, errors as Record<string, string>)
   if (isService) {
     if (!isRuntime(body.runtime ?? 'node')) errors.runtime = 'Choose a supported runtime.'
-    if (!body.startCommand?.trim()) errors.startCommand = 'Enter the command that starts the service.'
+    if (!isDocker && !body.startCommand?.trim()) errors.startCommand = 'Enter the command that starts the service.'
     const services = await prisma.project.count({ where: { ownerId: userId, type: 'webservice' } })
     if (services >= lim.maxWebServicesPerUser) {
       const message = `This account already has ${services} web service${services > 1 ? 's' : ''} (limit ${lim.maxWebServicesPerUser}).`
@@ -104,16 +107,19 @@ export default defineEventHandler(async (event) => {
         branch: body.branch?.trim() || 'main',
         preset: body.preset!,
         rootDirectory: body.rootDirectory?.trim() || './',
-        installCommand: body.installCommand ?? '',
-        buildCommand: body.buildCommand ?? '',
+        // Docker : les commandes sont celles du Dockerfile
+        installCommand: isDocker ? '' : body.installCommand ?? '',
+        buildCommand: isDocker ? '' : body.buildCommand ?? '',
         outputDirectory: body.outputDirectory?.trim() || '.',
         ownerId: userId,
         fileCount: isUpload ? fileCount : 0,
         sourceBytes: isUpload ? totalBytes : 0,
         envVars: sealProjectEnv(envVariables),
         type: isService ? 'webservice' : 'website',
-        startCommand: isService ? body.startCommand!.trim() : '',
+        startCommand: isService ? (body.startCommand ?? '').trim() : '',
         runtime: isService && isRuntime(body.runtime) ? body.runtime : 'node',
+        dockerfile: docker.dockerfile,
+        containerPort: docker.containerPort,
         status: 'building',
       },
     })
