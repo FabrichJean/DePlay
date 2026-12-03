@@ -45,7 +45,7 @@ const moreItems = computed(() => [
   ...(platform.value?.admin ? [{ label: 'Administration', to: '/admin', icon: 'shield' as IconName }] : []),
 ])
 
-const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
+const { siteBase } = usePlatformUrls()
 const links = [
   { label: 'Docs', to: `${siteBase}/docs` },
   { label: 'Terms', to: `${siteBase}/terms` },

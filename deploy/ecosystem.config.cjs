@@ -16,7 +16,8 @@ module.exports = {
       interpreter: '/opt/node22/bin/node',
       uid: 'deplay',
       gid: 'deplay',
-      env: { ...env, NODE_ENV: 'production', PORT: process.env.DEPLAY_PORT || '3100', HOST: '127.0.0.1' },
+      // Domaine et site public exposés au navigateur (runtimeConfig.public de nuxt.config.ts)
+      env: { ...env, NUXT_PUBLIC_SITE_DOMAIN: env.SITE_DOMAIN || '', NUXT_PUBLIC_LANDING_URL: env.DEPLAY_LANDING_URL || '', NODE_ENV: 'production', PORT: process.env.DEPLAY_PORT || '3100', HOST: '127.0.0.1' },
       max_restarts: 10,
       min_uptime: '10s',
       autorestart: true,

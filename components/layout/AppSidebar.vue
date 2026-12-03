@@ -41,7 +41,7 @@ function toggleGroup(item: NavItem) {
 // En changeant de page, on revient au comportement automatique
 watch(() => route.path, () => { toggled.value = {} })
 
-const siteBase = import.meta.dev ? '' : 'https://deplay.fabrich.site'
+const { siteBase } = usePlatformUrls()
 const footerLinks = [
   { label: 'Docs', to: `${siteBase}/docs` },
   { label: 'Terms', to: `${siteBase}/terms` },

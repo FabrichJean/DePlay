@@ -175,7 +175,7 @@ const shortHash = (hash: string) => `${hash.slice(0, 12)}…${hash.slice(-6)}`
     <header class="adm-head">
       <div>
         <h2>Android app</h2>
-        <p class="adm-sub">The APK offered on <span class="adm-mono">deplay.fabrich.site</span>. Every visitor gets a different link: short-lived, limited in uses and tied to their browser session. Each one is tracked below.</p>
+        <p class="adm-sub">The APK offered on <span class="adm-mono">{{ usePlatformUrls().landingHost || 'the public website' }}</span>. Every visitor gets a different link: short-lived, limited in uses and tied to their browser session. Each one is tracked below.</p>
       </div>
     </header>
 

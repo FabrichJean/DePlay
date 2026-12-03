@@ -663,5 +663,7 @@
  "Accept the invitation": "Accepter l'invitation",
  "Joining…": "Connexion…",
  "Sign in to accept. If you have no account yet, create one: it takes a minute and the invitation waits for you.": "Connectez-vous pour accepter. Sans compte, créez-en un : cela prend une minute et l'invitation vous attend.",
- "Create an account": "Créer un compte"
+ "Create an account": "Créer un compte",
+ "✔ Live at {0}": "✔ En ligne sur {0}",
+ "← Home": "← Accueil"
 }

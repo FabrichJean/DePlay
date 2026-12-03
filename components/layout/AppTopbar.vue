@@ -44,7 +44,7 @@ watch(() => route.fullPath, () => { menuOpen.value = false })
 // Feuille « nouveau projet » de MobileNav
 const mobileSheet = useState<string | null>('mobile-sheet', () => null)
 
-const docsUrl = import.meta.dev ? '/docs' : 'https://deplay.fabrich.site/docs'
+const { docsUrl } = usePlatformUrls()
 </script>
 
 <template>

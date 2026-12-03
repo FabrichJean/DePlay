@@ -1,3 +1,5 @@
+import { landingUrl, siteDomain } from './utils/platform-urls.mjs'
+
 export default defineNuxtConfig({
   modules: ['@clerk/nuxt'],
   compatibilityDate: '2025-07-15',
@@ -33,6 +35,12 @@ export default defineNuxtConfig({
     shellPublicUrl: '',
     // Fichiers des buckets (un dossier par bucket) ; vide = à côté de storage/projects. NUXT_BUCKETS_DIR
     bucketsDir: '',
+    // Visible du navigateur. Valeurs prises dans .env au build ; à l'exécution, NUXT_PUBLIC_SITE_DOMAIN et NUXT_PUBLIC_LANDING_URL les remplacent
+    // (deploy/ecosystem.config.cjs les recopie depuis SITE_DOMAIN et DEPLAY_LANDING_URL).
+    public: {
+      siteDomain: siteDomain(),
+      landingUrl: landingUrl(),
+    },
   },
 
   app: {
