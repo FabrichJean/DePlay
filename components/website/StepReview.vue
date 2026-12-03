@@ -18,6 +18,22 @@ interface Row {
 
 const rows = computed<Row[]>(() => {
   const preset = PRESETS.find((item) => item.value === props.form.preset)
+  // Web service Docker : le Dockerfile remplace le framework et les commandes
+  if (props.form.type === 'webservice' && props.form.runtime === 'docker') {
+    return [
+      props.form.source === 'upload'
+        ? { label: 'Source', value: 'Uploaded files', step: 0 }
+        : { label: 'Repository', value: props.form.repository, step: 0 },
+      ...(props.form.source === 'upload' ? [] : [{ label: 'Branch', value: props.form.branch, step: 0 }]),
+      { label: 'Project name', value: props.form.name, step: 1 },
+      { label: 'Runtime', value: 'Docker', step: 1 },
+      { label: 'Root directory', value: props.form.rootDirectory, step: 1 },
+      { label: 'Dockerfile', value: props.form.dockerfile || 'Dockerfile', step: 1 },
+      { label: 'Container port', value: props.form.containerPort || 'From EXPOSE (8080 if none)', step: 1 },
+      { label: 'Start command', value: props.form.startCommand || 'CMD of the image', step: 1 },
+      { label: 'Environment variables', value: props.form.env.length ? `${props.form.env.length} defined` : 'None', step: 2 },
+    ]
+  }
   return [
     props.form.source === 'upload'
       ? { label: 'Source', value: 'Uploaded files', step: 0 }

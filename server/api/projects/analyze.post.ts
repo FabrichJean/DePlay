@@ -37,7 +37,7 @@ export default defineEventHandler(async (event) => {
     name: str(raw.name, 60),
     type,
     source,
-    runtime: raw.runtime === 'python' ? 'python' : 'node',
+    runtime: raw.runtime === 'python' || raw.runtime === 'docker' ? raw.runtime : 'node',
     repository: str(raw.repository, 120),
     branch: str(raw.branch, 100).trim(),
     preset: str(raw.preset, 20),
@@ -46,6 +46,8 @@ export default defineEventHandler(async (event) => {
     buildCommand: str(raw.buildCommand, 500),
     outputDirectory: str(raw.outputDirectory, 200),
     startCommand: str(raw.startCommand, 500),
+    dockerfile: str(raw.dockerfile, 200),
+    containerPort: str(raw.containerPort, 10),
     envKeys,
     emptyEnvKeys: Array.isArray(raw.emptyEnvKeys) ? raw.emptyEnvKeys.map((key) => str(key, 100)).slice(0, 100) : [],
   }

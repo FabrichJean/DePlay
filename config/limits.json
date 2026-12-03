@@ -14,5 +14,7 @@
   "maxCronJobsPerService": 5,
   "cronMinIntervalMinutes": 1,
   "maxCustomDomainsPerProject": 3,
-  "maxCustomDomainsPerAccount": 5
+  "maxCustomDomainsPerAccount": 5,
+  "dockerImageMaxBytes": 3221225472,
+  "dockerWritableMaxBytes": 1073741824
 }

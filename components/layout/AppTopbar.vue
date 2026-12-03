@@ -79,7 +79,7 @@ const { docsUrl } = usePlatformUrls()
           </NuxtLink>
           <NuxtLink to="/new/website?type=webservice" class="newitem" role="menuitem">
             <AppIcon name="server" :size="16" />
-            <span><b>{{ $t('Web service') }}</b><small>{{ $t('Node.js or Python process') }}</small></span>
+            <span><b>{{ $t('Web service') }}</b><small>{{ $t('Node.js, Python or Docker') }}</small></span>
           </NuxtLink>
           <NuxtLink to="/new/bucket" class="newitem" role="menuitem">
             <AppIcon name="database" :size="16" />

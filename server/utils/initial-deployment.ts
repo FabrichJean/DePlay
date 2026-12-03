@@ -1,5 +1,6 @@
 import type { Project as ProjectRow } from '@prisma/client'
 import type { FrameworkPreset } from '../../types/website'
+import runtimes from '../../config/runtimes.json'
 
 const PRESET_LABELS: Record<FrameworkPreset, string> = {
   nuxt: 'Nuxt',
@@ -35,6 +36,8 @@ function timestamp(): string {
 // Premier déploiement d'un projet : en file d'attente, en attendant le worker de build
 export function initialDeploymentData(project: ProjectRow, options: InitialDeploymentOptions) {
   const now = timestamp()
+  // Web service : le runtime choisi (Node.js, Python, Docker) ; un site est construit avec Node.js
+  const runtime = project.type === 'webservice' ? ((runtimes as Record<string, { label: string }>)[project.runtime]?.label ?? 'Node.js') : 'Node.js'
   const origin =
     options.origin ??
     (options.source === 'git'
@@ -60,7 +63,7 @@ export function initialDeploymentData(project: ProjectRow, options: InitialDeplo
     name: project.name,
     description: project.description,
     type: 'Web Application',
-    runtime: 'Node.js',
+    runtime,
     environment: 'Production',
     url: '',
     branch: options.branch ?? project.branch,
@@ -74,7 +77,7 @@ export function initialDeploymentData(project: ProjectRow, options: InitialDeplo
     info: JSON.stringify({
       name: project.name,
       framework: PRESET_LABELS[project.preset as FrameworkPreset] ?? project.preset,
-      runtime: 'Node.js',
+      runtime,
       port: 3000,
       memory: '—',
       cpu: '—',
@@ -91,6 +94,7 @@ export function initialDeploymentData(project: ProjectRow, options: InitialDeplo
       installCommand: project.installCommand,
       buildCommand: project.buildCommand,
       outputDirectory: project.outputDirectory,
+      ...(project.runtime === 'docker' && project.type === 'webservice' ? { dockerfile: project.dockerfile, containerPort: project.containerPort } : {}),
       fileCount: options.fileCount,
       ...(options.trigger && options.trigger !== 'manual' ? { trigger: options.trigger } : {}),
       ...(options.rollbackOf ? { rollbackOf: options.rollbackOf } : {}),

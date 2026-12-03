@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Runtimes — Deplay</title>
-<meta name="description" content="Node.js and Python: the runtimes available for Deplay web services, with their real images and commands.">
+<meta name="description" content="Node.js, Python and Docker: the runtimes available for Deplay web services, with their real images, commands and limits.">
 <script>try{var t=localStorage.getItem('deplay-theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -195,9 +195,9 @@
           <svg width="26" height="26" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M20 5c-6 0-7 2.4-7 5v4h7.5v1.5H9.5C6.5 15.5 5 17.5 5 21.5s1.5 6 4.5 6H13v-4.2c0-2.6 2.2-4.8 4.8-4.8h6.4c2.2 0 3.8-1.6 3.8-3.8V10c0-2.6-2-5-8-5z"/><path d="M20 35c6 0 7-2.4 7-5v-4h-7.5v-1.5h11c3 0 4.5-2 4.5-6s-1.5-6-4.5-6H27v4.2c0 2.6-2.2 4.8-4.8 4.8h-6.4c-2.2 0-3.8 1.6-3.8 3.8V30c0 2.6 2 5 8 5z"/></svg>
           <div><strong>Python</strong><span>3.12 + ffmpeg</span></div>
         </a>
-        <a class="rt-link soon" href="/runtimes#docker">
+        <a class="rt-link" href="/runtimes#docker">
           <svg width="26" height="26" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="9" y="16" width="5" height="5"/><rect x="15" y="16" width="5" height="5"/><rect x="21" y="16" width="5" height="5"/><rect x="15" y="10" width="5" height="5"/><rect x="21" y="10" width="5" height="5"/><path d="M4 23h28c1.5-2.5 3.5-3 5-2.5-.5 2-2 3-3.5 3.2C31 31 24.5 35 16 35 9 35 5 30 4 23z"/></svg>
-          <div><strong>Docker</strong><span data-i18n="limits.soon">soon</span></div>
+          <div><strong>Docker</strong><span data-i18n="limits.docker.sub">your own Dockerfile</span></div>
         </a>
         <p class="side-note" data-i18n="rt.side.note">Every value on this page is read from the worker's configuration.</p>
       </aside>
@@ -307,15 +307,47 @@
           </div>
         </section>
 
-        <!-- Docker (pas encore disponible) -->
+        <!-- Docker -->
         <section class="rt-sec" id="docker">
-          <div class="soon-row">
-            <svg class="logo" width="48" height="48" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="16" width="5" height="5"/><rect x="15" y="16" width="5" height="5"/><rect x="21" y="16" width="5" height="5"/><rect x="15" y="10" width="5" height="5"/><rect x="21" y="10" width="5" height="5"/><rect x="21" y="4" width="5" height="5"/><path d="M4 23h28c1.5-2.5 3.5-3 5-2.5-.5 2-2 3-3.5 3.2C31 31 24.5 35 16 35 9 35 5 30 4 23z"/></svg>
+          <div class="py-head">
+              <div class="rt-id">
+                <svg class="logo" width="56" height="56" viewBox="0 0 40 40" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="9" y="16" width="5" height="5"/><rect x="15" y="16" width="5" height="5"/><rect x="21" y="16" width="5" height="5"/><rect x="15" y="10" width="5" height="5"/><rect x="21" y="10" width="5" height="5"/><rect x="21" y="4" width="5" height="5"/><path d="M4 23h28c1.5-2.5 3.5-3 5-2.5-.5 2-2 3-3.5 3.2C31 31 24.5 35 16 35 9 35 5 30 4 23z"/></svg>
+                <h2>Docker<span class="ver">Podman, rootless</span></h2>
+              </div>
+              <span class="status"><i></i><span data-i18n="limits.active">active</span></span>
+              <p class="rt-desc" data-i18n="rt.docker.desc">For any other stack: Deplay builds the Dockerfile of your project and runs the image.</p>
+          </div>
+          <div class="py-grid">
             <div>
-              <h2 data-i18n="rt.docker.title">Docker</h2>
-              <p data-i18n="rt.docker.desc">Deploy a project from its own Dockerfile, for stacks beyond Node.js and Python. Not available yet.</p>
+              <p class="k" style="margin:0"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="m7 10 3 2.5L7 15M12 15h5"/></svg><span data-i18n="rt.installrun">Install &amp; run</span></p>
+              <div class="cmd"><code><span class="p">$</span>docker build -f Dockerfile .</code><button class="copy" type="button" data-copy="docker build -f Dockerfile ." aria-label="Copy"></button></div>
+              <ul class="notes">
+                <li data-i18n="rt.docker.bullet1">The app listens on the port of <code>EXPOSE</code>, or on the one set in the project (8080 if neither). It also gets it in <code>PORT</code>.</li>
+                <li data-i18n="rt.docker.bullet2">Files written to <code>/data</code> are kept between deployments. The rest of the container starts fresh each time.</li>
+                <li data-i18n="rt.docker.bullet3">Project variables reach the running container. The build only gets those declared with <code>ARG</code>.</li>
+              </ul>
             </div>
-            <span class="status soon"><i></i><span data-i18n="rt.docker.meta.soon">In development</span></span>
+            <div>
+              <p class="k" style="margin:0" data-i18n="rt.details">Runtime details</p>
+              <dl class="spec">
+                <div class="spec-row"><div><dt data-i18n="rt.docker.meta.build">Build</dt><dd>2 GB · 2 vCPU · 20 min</dd></div></div>
+                <div class="spec-row"><div><dt data-i18n="rt.docker.meta.image">Image size</dt><dd>3 GB max</dd></div></div>
+                <div class="spec-row"><div><dt data-i18n="rt.node.meta.start">Start</dt><dd>CMD of the image</dd></div></div>
+              </dl>
+            </div>
+            <div>
+              <p class="k" style="margin:0" data-i18n="rt.docker.meta.isolation">Isolation</p>
+              <div class="env">
+                <div><span data-i18n="rt.docker.iso.root">root in the container</span><span data-i18n="rt.docker.iso.user">no rights on the server</span></div>
+                <div><span data-i18n="rt.docker.iso.caps">capabilities</span><span>7 / 41</span></div>
+                <div><span data-i18n="rt.docker.iso.layer">writable layer</span><span>1 GB</span></div>
+              </div>
+              <p class="hint" data-i18n="rt.docker.iso.hint">/data counts in the storage of the account.</p>
+              <div class="spec-pair spec">
+                <div class="spec-row"><div><dt data-i18n="rt.node.meta.memory">Memory</dt><dd>1 GB</dd></div></div>
+                <div class="spec-row"><div><dt>CPU</dt><dd>1 vCPU</dd></div></div>
+              </div>
+            </div>
           </div>
         </section>
       </div>

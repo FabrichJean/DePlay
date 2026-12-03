@@ -18,5 +18,13 @@
       "PYTHONUSERBASE": "/work/.pylocal",
       "PYTHONDONTWRITEBYTECODE": "1"
     }
+  },
+  "docker": {
+    "label": "Docker",
+    "kind": "docker",
+    "description": "Builds the Dockerfile of the project",
+    "installCommand": "",
+    "startCommand": "",
+    "startPlaceholder": "Image CMD (from the Dockerfile)"
   }
 }

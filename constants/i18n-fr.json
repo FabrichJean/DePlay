@@ -301,7 +301,7 @@
  "No {0} match.": "Aucun {0} ne correspond.",
  "Nobody is told when a build fails or a site goes down": "Personne n'est prévenu quand un build échoue ou qu'un site tombe",
  "Node.js and Python processes": "Processus Node.js et Python",
- "Node.js or Python process": "Processus Node.js ou Python",
+ "Node.js, Python or Docker": "Node.js, Python ou Docker",
  "Node.js {0}": "Node.js {0}",
  "None of them stops the deployment.": "Aucun n'empêche le déploiement.",
  "Not answering since {0}": "Ne répond plus depuis {0}",
@@ -665,5 +665,18 @@
  "Sign in to accept. If you have no account yet, create one: it takes a minute and the invitation waits for you.": "Connectez-vous pour accepter. Sans compte, créez-en un : cela prend une minute et l'invitation vous attend.",
  "Create an account": "Créer un compte",
  "✔ Live at {0}": "✔ En ligne sur {0}",
- "← Home": "← Accueil"
+ "← Home": "← Accueil",
+ "Deplay builds the Dockerfile of the project and runs the image. Files written to /data are kept between deployments; the rest of the container starts fresh each time.": "Deplay construit le Dockerfile du projet et lance l'image. Les fichiers écrits dans /data sont conservés d'un déploiement à l'autre ; le reste du conteneur repart de zéro à chaque fois.",
+ "Path from the root directory.": "Chemin depuis le dossier racine.",
+ "Container port": "Port du conteneur",
+ "Automatic": "Automatique",
+ "Empty: the port in EXPOSE, or 8080. The app also gets it in $PORT.": "Vide : le port de EXPOSE, sinon 8080. L'application le reçoit aussi dans $PORT.",
+ "Start command (optional)": "Commande de démarrage (facultative)",
+ "CMD of the image": "CMD de l'image",
+ "Replaces the CMD of the Dockerfile. Leave it empty in most cases.": "Remplace le CMD du Dockerfile. Laissez-la vide dans la plupart des cas.",
+ "The build context: COPY in the Dockerfile reads from this folder.": "Le contexte de build : les COPY du Dockerfile lisent dans ce dossier.",
+ "From EXPOSE (8080 if none)": "Celui de EXPOSE (8080 sinon)",
+ "Builds the Dockerfile of the project": "Construit le Dockerfile du projet",
+ "A service is stopped by a limit": "Un service est arrêté par une limite",
+ "A Docker service wrote more data than its limits allow.": "Un service Docker a écrit plus de données que ses limites ne le permettent."
 }

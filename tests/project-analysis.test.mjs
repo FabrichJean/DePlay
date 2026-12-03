@@ -293,8 +293,10 @@ test('unsupported stacks', () => {
   assert.match(find(hugo, 'stack.unsupported').title, /Hugo/)
   const php = analyze(snap({ 'composer.json': '{}', 'index.php': '' }), site())
   assert.ok(ids(php, 'error').includes('stack.unsupported'))
+  // A Dockerfile is no longer refused: the website is redirected to a Docker web service
   const docker = analyze(snap({ Dockerfile: 'FROM node' }), site())
-  assert.ok(ids(docker, 'error').includes('stack.unsupported'))
+  assert.ok(ids(docker, 'error').includes('stack.docker-website'))
+  assert.equal(find(docker, 'stack.docker-website').fixes[0].patch.runtime, 'docker')
   const withHtml = analyze(snap({ 'index.html': '', Dockerfile: 'FROM nginx' }), site())
   assert.deepEqual(ids(withHtml, 'error'), [])
 })
@@ -384,4 +386,101 @@ test('a Node server deployed as a website also reports its code problems', () =>
   const result = analyze(snap(files), site({ preset: 'vite', installCommand: 'npm install', buildCommand: 'npm run build', outputDirectory: 'dist' }))
   assert.ok(ids(result, 'error').includes('type.node-server'))
   assert.ok(ids(result, 'error').includes('service.port'), 'the fixed port is reported before the switch to a web service')
+})
+
+// ───────────── web services Docker ─────────────
+const dockerService = (over = {}) => service({ runtime: 'docker', installCommand: '', buildCommand: '', startCommand: '', dockerfile: 'Dockerfile', containerPort: '', ...over })
+const GO_DOCKERFILE = 'FROM golang:1.23 AS build\nWORKDIR /src\nCOPY . .\nRUN go build -o /app\nFROM gcr.io/distroless/base-debian12\nCOPY --from=build /app /app\nEXPOSE 8080\nCMD ["/app"]\n'
+
+test('a Go project with a Dockerfile: website and Node service point to Docker, the fix passes', () => {
+  const files = { 'go.mod': 'module x', 'main.go': 'package main', Dockerfile: GO_DOCKERFILE, '.dockerignore': '.git\n' }
+  const asSite = analyze(snap(files), site())
+  assert.ok(ids(asSite, 'error').includes('stack.docker-website'))
+  const fix = find(asSite, 'stack.docker-website').fixes[0].patch
+  assert.equal(fix.type, 'webservice')
+  assert.equal(fix.runtime, 'docker')
+  assert.equal(fix.dockerfile, 'Dockerfile')
+
+  const asNode = analyze(snap(files), service())
+  assert.ok(ids(asNode, 'error').includes('stack.docker-service'))
+
+  const fixed = analyze(snap(files), dockerService(fix))
+  assert.deepEqual(ids(fixed, 'error'), [])
+  assert.ok(ids(fixed, 'ok').includes('docker.found'))
+  assert.equal(find(fixed, 'docker.port').title, 'Traffic goes to port 8080')
+  assert.equal(fixed.recommended.runtime, 'docker')
+  assert.deepEqual(fixed.changes, [])
+})
+
+test('Docker: missing Dockerfile suggests the ones found', () => {
+  const files = { 'docker/Dockerfile.prod': 'FROM node:22-slim\nCMD ["node","a.js"]\n', 'package.json': pkg({ name: 'x' }) }
+  const result = analyze(snap(files), dockerService())
+  const missing = find(result, 'docker.missing')
+  assert.equal(missing.level, 'error')
+  assert.deepEqual(missing.fixes.map((fix) => fix.patch.dockerfile), ['docker/Dockerfile.prod'])
+  const fixed = analyze(snap(files), dockerService({ dockerfile: 'docker/Dockerfile.prod' }))
+  assert.ok(!ids(fixed, 'error').includes('docker.missing'))
+})
+
+test('Docker: a Dockerfile at a custom path is enough to find the project', () => {
+  const files = { 'deploy/app.Dockerfile': 'FROM nginx:1.27\nEXPOSE 80\n', 'README.md': '' }
+  const result = analyze(snap(files), dockerService({ dockerfile: 'deploy/app.Dockerfile' }))
+  assert.ok(!ids(result, 'error').includes('root.empty'))
+  assert.ok(ids(result, 'ok').includes('docker.found'))
+})
+
+test('Docker: port checks', () => {
+  const several = analyze(snap({ Dockerfile: 'FROM nginx:1.27\nEXPOSE 80 443\n' }), dockerService())
+  assert.equal(find(several, 'docker.port-several').level, 'warn')
+  assert.deepEqual(find(several, 'docker.port-several').fixes.map((fix) => fix.patch.containerPort), ['80', '443'])
+  const none = analyze(snap({ Dockerfile: 'FROM node:22-slim\nCMD ["node","s.js"]\n' }), dockerService())
+  assert.equal(find(none, 'docker.port-default').level, 'warn')
+  const mismatch = analyze(snap({ Dockerfile: 'FROM node:22-slim\nEXPOSE 3000\nCMD ["node","s.js"]\n' }), dockerService({ containerPort: '5000' }))
+  assert.equal(find(mismatch, 'docker.port-mismatch').fixes[0].patch.containerPort, '3000')
+  const invalid = analyze(snap({ Dockerfile: 'FROM node:22-slim\nEXPOSE 3000\n' }), dockerService({ containerPort: '99999' }))
+  assert.ok(ids(invalid, 'error').includes('docker.port-invalid'))
+})
+
+test('Docker: images, platform, command, build arguments, volumes and secrets', () => {
+  const dockerfile = [
+    'FROM --platform=linux/arm64 registry.example.com/team/base AS build',
+    'ARG NPM_TOKEN',
+    'ARG TARGETARCH',
+    'FROM node',
+    'VOLUME /var/lib/data',
+    'COPY . .',
+  ].join('\n')
+  const result = analyze(snap({ Dockerfile: dockerfile, '.env': 'SECRET=1', 'package.json': pkg({}) }), dockerService())
+  assert.ok(ids(result, 'error').includes('docker.platform'))
+  assert.equal(find(result, 'docker.registry').level, 'warn')
+  assert.ok(ids(result, 'info').includes('docker.latest'))
+  assert.equal(find(result, 'docker.no-cmd').level, 'warn')
+  assert.deepEqual(find(result, 'docker.args').fixes[0].patch.envAdd, ['NPM_TOKEN'])
+  assert.ok(ids(result, 'info').includes('docker.volume'))
+  assert.equal(find(result, 'docker.env-copied').level, 'warn')
+  // Node.js rules do not apply to a Docker service
+  assert.ok(!ids(result).some((id) => id.startsWith('cmd.') || id.startsWith('service.') || id.startsWith('node.')))
+
+  const ignored = analyze(snap({ Dockerfile: 'FROM node:22-slim\nCOPY . .\nCMD ["node","s.js"]\nEXPOSE 3000\n', '.env': 'A=1', '.dockerignore': 'node_modules\n.env*\n' }), dockerService())
+  assert.ok(!ids(ignored).includes('docker.env-copied'))
+  assert.ok(!ids(ignored).includes('docker.ignore'))
+  const started = analyze(snap({ Dockerfile: 'FROM node:22-slim\nEXPOSE 3000\n' }), dockerService({ startCommand: 'node server.js' }))
+  assert.ok(ids(started, 'info').includes('docker.start'))
+  assert.ok(!ids(started).includes('docker.no-cmd'))
+})
+
+test('Docker: a Node project with a Dockerfile can switch to Docker', () => {
+  const files = { 'package.json': pkg({ dependencies: { express: '^4' }, scripts: { start: 'node server.js' } }), 'server.js': 'app.listen(process.env.PORT)', Dockerfile: 'FROM node:22-slim\nCOPY . .\nCMD ["node","server.js"]\n' }
+  const result = analyze(snap(files), service())
+  const hint = find(result, 'docker.available')
+  assert.equal(hint.level, 'info')
+  assert.equal(hint.fixes[0].patch.runtime, 'docker')
+})
+
+test('Docker: the Dockerfile and a custom one are read by the snapshot', () => {
+  const paths = ['Dockerfile', '.dockerignore', 'ops/Dockerfile.web', 'src/a.go']
+  assert.ok(wantedTexts(paths, { rootDirectory: './' }).includes('Dockerfile'))
+  assert.ok(wantedTexts(paths, { rootDirectory: './' }).includes('.dockerignore'))
+  assert.ok(wantedTexts(paths, { rootDirectory: './', dockerfile: 'ops/Dockerfile.web' }).includes('ops/Dockerfile.web'))
+  assert.ok(!wantedTexts(paths, { rootDirectory: './', dockerfile: '../etc/passwd' }).includes('../etc/passwd'))
 })

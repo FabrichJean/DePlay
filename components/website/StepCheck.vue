@@ -39,11 +39,12 @@ async function run() {
       name: form.name, type: form.type, source: form.source, runtime: form.runtime, repository: form.repository, branch: form.branch,
       preset: form.preset, rootDirectory: form.rootDirectory, installCommand: form.installCommand, buildCommand: form.buildCommand,
       outputDirectory: form.outputDirectory, startCommand: form.startCommand,
+      dockerfile: form.dockerfile ?? '', containerPort: form.containerPort ?? '',
       // Les noms seulement : les valeurs des variables ne quittent pas le formulaire
       envKeys: form.env.map((item) => item.key).filter(Boolean),
       emptyEnvKeys: form.env.filter((item) => item.key && item.value === '').map((item) => item.key),
     }
-    const upload = form.source === 'upload' ? await uploadSnapshot(props.files, form.rootDirectory) : undefined
+    const upload = form.source === 'upload' ? await uploadSnapshot(props.files, form.rootDirectory, form.dockerfile) : undefined
     const result = await $fetch<{ analysis: Analysis }>('/api/projects/analyze', { method: 'POST', body: { config, upload } })
     if (id !== sequence) return
     state.value = { status: 'done', analysis: result.analysis, error: '', signature: sig }
@@ -97,10 +98,11 @@ function applyAll() {
   apply(Object.fromEntries(changes.map((change) => [change.field, change.to])), 'Recommended settings')
 }
 
-const FIELD_LABEL: Record<string, string> = { type: 'Project type', runtime: 'Runtime', preset: 'Framework', installCommand: 'Install command', buildCommand: 'Build command', outputDirectory: 'Output directory', startCommand: 'Start command' }
+const FIELD_LABEL: Record<string, string> = { type: 'Project type', runtime: 'Runtime', preset: 'Framework', installCommand: 'Install command', buildCommand: 'Build command', outputDirectory: 'Output directory', startCommand: 'Start command', dockerfile: 'Dockerfile', containerPort: 'Container port' }
+const RUNTIME_LABEL: Record<string, string> = { node: 'Node.js', python: 'Python', docker: 'Docker' }
 const display = (field: string, value: string) => {
   if (field === 'type') return value === 'webservice' ? 'Web service' : 'Website'
-  if (field === 'runtime') return value === 'python' ? 'Python' : 'Node.js'
+  if (field === 'runtime') return RUNTIME_LABEL[value] ?? value
   return value || '—'
 }
 
