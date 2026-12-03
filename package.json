@@ -1,6 +1,12 @@
 {
   "name": "deplay",
   "private": true,
+  "description": "Put your projects online in a minute: import a repository, drop a folder or run one command.",
+  "license": "AGPL-3.0-only",
+  "homepage": "https://github.com/FabrichJean/DePlay#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/FabrichJean/DePlay.git" },
+  "bugs": { "url": "https://github.com/FabrichJean/DePlay/issues" },
+  "engines": { "node": ">=22" },
   "type": "module",
   "scripts": {
     "dev": "nuxt dev",

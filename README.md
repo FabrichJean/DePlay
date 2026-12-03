@@ -147,8 +147,6 @@ deploy/                       nginx, systemd, pm2, update script, VPS notes
 docs/readme/                  the collages of this page, and the script that builds them
 ```
 
-[CONTEXT.md](CONTEXT.md) goes into more detail (in French): routes, worker behaviour, design decisions and security status.
-
 </details>
 
 <details>
@@ -156,7 +154,7 @@ docs/readme/                  the collages of this page, and the script that bui
 
 <br>
 
-The full audit (what is protected, what was fixed, what remains open) is in [SECURITY.md](SECURITY.md), in French.
+To report a vulnerability, follow [SECURITY.md](SECURITY.md) (private report, please no public issue).
 
 - Builds run in unprivileged containers with a read-only filesystem, only the build folder mounted, and limits on memory, CPU and processes.
 - A project always belongs to one account; another account sees a 404.
@@ -174,6 +172,10 @@ The collages are illustrations of the console, drawn with the console's own desi
 
 </details>
 
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Security issues go through [SECURITY.md](SECURITY.md), not public issues.
+
 ## License
 
-No license has been chosen yet. Until one is added, all rights are reserved.
+Deplay is free software, released under the [GNU Affero General Public License v3.0](LICENSE). If you run a modified version as a network service, the AGPL requires you to offer its source code to the users of that service.

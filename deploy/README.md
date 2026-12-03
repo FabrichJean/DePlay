@@ -144,7 +144,7 @@ sudo /www/server/nginx/sbin/nginx -t
 - **Base** : `prisma/dev.db` en 600 et `prisma/` en 750 (réappliqué par `update.sh`) : les autres sites du serveur ne doivent pas pouvoir la lire.
 - **CSRF** : `server/middleware/csrf.ts` refuse les écritures de l'API venues d'une autre origine (les jetons CLI `dpl_` sont exemptés).
 - **nginx** : `deplay-app.conf` ajoute les en-têtes de sécurité et limite le débit de l'API (zone `deplay_api`).
-- Bilan complet : [SECURITY.md](../SECURITY.md).
+- Politique de divulgation : [SECURITY.md](../SECURITY.md).
 
 ## Administration
 
@@ -160,7 +160,7 @@ L'espace d'administration (`/admin` sur la plateforme) gère les comptes, les pr
 
 ## Application Android (téléchargement)
 
-Le site public propose l'APK ; la plateforme émet un lien par visiteur (voir CONTEXT.md, section 6 terdecies).
+Le site public propose l'APK ; la plateforme émet un lien par visiteur.
 
 - **Fichiers** : `storage/app-releases/` (créé au premier dépôt, `APP_RELEASES_DIR` pour le changer). Ils sont dans `storage/` : couverts par `backup.sh` comme le reste et jamais servis par nginx directement.
 - **nginx** : `location /dl/` de `deploy/nginx/deplay-app.conf` (sans mise en tampon). À copier comme les autres fichiers (`nginx -t` puis rechargement). Sans lui, les téléchargements marchent quand même, mais nginx les copie d'abord dans un fichier temporaire.

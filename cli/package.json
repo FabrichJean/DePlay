@@ -3,6 +3,9 @@
   "version": "0.4.0",
   "description": "Deploy a local website to Deplay and open a shell on your projects, from your terminal.",
   "type": "module",
+  "license": "AGPL-3.0-only",
+  "repository": { "type": "git", "url": "git+https://github.com/FabrichJean/DePlay.git", "directory": "cli" },
+  "bugs": { "url": "https://github.com/FabrichJean/DePlay/issues" },
   "bin": {
     "deplay": "bin/deplay.mjs"
   },
