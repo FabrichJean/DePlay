@@ -19,7 +19,7 @@ SITES_ROOT=/www/wwwroot/deplay-sites
 ACME_ROOT=/www/wwwroot/deplay-acme
 LE_LIVE=/etc/letsencrypt/live
 LOG_DIR=/var/log/deplay-sites
-PLATFORM_DOMAIN=fabrich.site
+ENV_FILE=/opt/deplay/.env
 
 die() { echo "domain-route: $*" >&2; exit 1; }
 
@@ -62,6 +62,11 @@ valid_email() {
 
 action="${1:-}"
 domain="${2:-}"
+
+# Domaine des sites : SITE_DOMAIN de /opt/deplay/.env, le même que l'app et le worker (sudo vide l'environnement, on le relit ici).
+# Validé strictement : il finit dans server_name et dans un chemin de certificat.
+PLATFORM_DOMAIN=$(sed -n 's/^SITE_DOMAIN=//p' "$ENV_FILE" 2>/dev/null | tail -n 1 | tr -d "\"' \r")
+valid_domain "$PLATFORM_DOMAIN" || die "SITE_DOMAIN is missing or invalid in $ENV_FILE"
 
 if [ "$action" != "ready" ]; then
   valid_domain "$domain" || die "invalid domain"
