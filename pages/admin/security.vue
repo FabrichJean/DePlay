@@ -14,7 +14,7 @@ const label = (status: string) => (status === 'ok' ? 'OK' : status === 'warn' ? 
     <header class="adm-head">
       <div>
         <h2>Security</h2>
-        <p class="adm-sub">Checks computed right now from the running system. The written analysis is in SECURITY.md.</p>
+        <p class="adm-sub">Checks computed right now from the running system. The written audit is kept privately by the maintainer.</p>
       </div>
       <div class="adm-actions"><button type="button" class="btn btn-small" :disabled="pending" @click="refresh()"><AppIcon name="refresh" :size="13" /> Run again</button></div>
     </header>
