@@ -17,3 +17,7 @@ worker/capture/package-lock.json
 
 # fichiers créés par macOS (Finder)
 .DS_Store
+
+# Internal documents (kept locally by the maintainer, not part of the open-source tree)
+CONTEXT.md
+SECURITY-AUDIT.md
