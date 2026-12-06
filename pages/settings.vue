@@ -38,7 +38,31 @@ const initials = computed(() => {
   return letters.toUpperCase()
 })
 const memberSince = computed(() => (user.value?.createdAt ? new Date(user.value.createdAt).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) : ''))
-const githubAccount = computed(() => (user.value?.externalAccounts ?? []).find((account) => account.provider === 'github'))
+const clerkGithub = computed(() => (user.value?.externalAccounts ?? []).find((account) => account.provider === 'github' && account.verification?.status === 'verified'))
+// La connexion faite avec Deplay passe avant la liaison Clerk (c'est son jeton qui est utilisé)
+const { connection, refresh: refreshGithub, connectUrl } = useGithubConnection()
+const githubAccount = computed(() => (connection.value.connected ? { username: connection.value.login } : clerkGithub.value))
+
+const disconnecting = ref(false)
+const githubError = ref('')
+async function disconnectGithub() {
+  disconnecting.value = true
+  githubError.value = ''
+  try {
+    await $fetch('/api/github/disconnect', { method: 'POST' })
+    await refreshGithub()
+  } catch (error) {
+    githubError.value = errorText(error)
+  } finally {
+    disconnecting.value = false
+  }
+}
+const connectGithub = () => { window.location.href = connectUrl('settings') }
+// Retour de GitHub vers les réglages
+onMounted(() => {
+  if (route.query.github === 'denied') githubError.value = 'GitHub access was not granted.'
+  else if (route.query.github === 'failed') githubError.value = 'Could not connect GitHub. Please try again.'
+})
 
 const copied = ref(false)
 async function copyId() {
@@ -201,9 +225,14 @@ const perBuild = computed(() => {
               </div>
               <div class="side">
                 <span class="status" :class="{ on: !!githubAccount }">{{ $t(githubAccount ? 'Connected' : 'Not connected') }}</span>
-                <button type="button" class="btn btn-small" @click="openProfile">{{ $t(githubAccount ? 'Manage' : 'Connect') }}</button>
+                <template v-if="connection.enabled">
+                  <button v-if="connection.connected" type="button" class="btn btn-small" :disabled="disconnecting" @click="disconnectGithub">{{ $t('Disconnect') }}</button>
+                  <button type="button" class="btn btn-small" @click="connectGithub">{{ $t(githubAccount ? 'Reconnect GitHub' : 'Connect') }}</button>
+                </template>
+                <button v-else type="button" class="btn btn-small" @click="openProfile">{{ $t(githubAccount ? 'Manage' : 'Connect') }}</button>
               </div>
             </div>
+            <p v-if="githubError" class="hint" role="alert">{{ $t(githubError) }}</p>
             <p class="hint">{{ $t('Deplay only reads the repositories you choose to import. Your GitHub token is never given to the command line or to a shell unless you ask for it.') }}</p>
           </section>
         </template>

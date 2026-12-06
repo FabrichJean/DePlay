@@ -14,7 +14,8 @@ onMounted(async () => {
   }
 })
 
-const githubConnected = computed(() => (user.value?.externalAccounts ?? []).some((account) => account.provider === 'github'))
+const { connection } = useGithubConnection()
+const githubConnected = computed(() => connection.value.connected || (user.value?.externalAccounts ?? []).some((account) => account.provider === 'github'))
 
 const steps = computed(() => [
   {

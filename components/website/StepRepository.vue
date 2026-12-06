@@ -32,9 +32,22 @@ function needsVerification(cause: unknown): boolean {
   return first?.code?.includes('reverification') || first?.message?.includes('additional verification') || false
 }
 
+const { connection, connectUrl } = useGithubConnection()
+const route = useRoute()
+// Retour de la connexion GitHub de Deplay (?github=connected|denied|failed)
+onMounted(() => {
+  if (route.query.github === 'denied') connectError.value = 'GitHub access was not granted.'
+  else if (route.query.github === 'failed') connectError.value = 'Could not connect GitHub. Please try again.'
+})
+
 async function connectGithub() {
   connectError.value = ''
   connecting.value = true
+  // Connexion propre à Deplay : le même compte GitHub peut servir à plusieurs comptes
+  if (connection.value.enabled) {
+    window.location.href = connectUrl('import')
+    return
+  }
   try {
     // Clerk renvoie l'adresse d'autorisation GitHub : c'est à nous de rediriger vers elle, puis GitHub revient sur /sso-callback
     const account = await user.value?.createExternalAccount({
