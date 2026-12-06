@@ -614,3 +614,38 @@ model ProjectInvite {
 
   @@index([projectId])
 }
+
+// Journal d'activité de la plateforme : chaque requête des utilisateurs (API et pages) et les événements métier détaillés.
+// Conservé sans limite de durée. Jamais de secret (mot de passe, jeton, variable d'environnement, contenu de fichier).
+// Distinct d'AuditLog, qui reste réservé aux actions d'administration chaînées par empreinte.
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  createdAt  DateTime @default(now())
+  /// Identifiant Clerk (vide = visiteur non connecté)
+  userId     String   @default("")
+  /// « session » (navigateur), « token » (CLI) ou « anonymous »
+  via        String   @default("anonymous")
+  /// Nom du jeton CLI quand via = token
+  tokenName  String   @default("")
+  /// « request » (requête HTTP), « page » (navigation) ou « event » (événement métier)
+  kind       String   @default("request")
+  /// Ex. « http.request », « project.create », « token.create »
+  action     String
+  method     String   @default("")
+  path       String   @default("")
+  status     Int      @default(0)
+  durationMs Int      @default(0)
+  targetType String   @default("")
+  targetId   String   @default("")
+  targetName String   @default("")
+  /// JSON : paramètres utiles (noms des paramètres de requête, résultat…), sans secret
+  details    String   @default("{}")
+  ip         String   @default("")
+  userAgent  String   @default("")
+
+  @@index([createdAt])
+  @@index([userId, createdAt])
+  @@index([action])
+  @@index([ip])
+  @@index([targetType, targetId])
+}

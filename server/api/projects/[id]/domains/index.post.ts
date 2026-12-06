@@ -21,6 +21,7 @@ export default defineEventHandler(async (event) => {
     const row = await prisma.customDomain.create({
       data: { projectId: project.id, domain, token: newDomainToken(), detail: 'Waiting for the TXT record. DNS changes can take a few minutes to spread.' },
     })
+    activity(event, { action: 'domain.add', targetType: 'project', targetId: project.id, targetName: project.name, details: { domain } })
     setResponseStatus(event, 201)
     return { domain: domainView(row) }
   } catch (error) {

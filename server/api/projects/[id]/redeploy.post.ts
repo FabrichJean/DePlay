@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
   })
   await prisma.project.update({ where: { id: project.id }, data: { status: 'building' } })
 
+  activity(event, { action: 'deployment.redeploy', targetType: 'project', targetId: project.id, targetName: project.name, details: { deploymentId: deployment.id, source: project.source } })
   setResponseStatus(event, 201)
   return { id: deployment.id, projectId: project.id }
 })

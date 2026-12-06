@@ -678,5 +678,6 @@
  "From EXPOSE (8080 if none)": "Celui de EXPOSE (8080 sinon)",
  "Builds the Dockerfile of the project": "Construit le Dockerfile du projet",
  "A service is stopped by a limit": "Un service est arrêté par une limite",
- "A Docker service wrote more data than its limits allow.": "Un service Docker a écrit plus de données que ses limites ne le permettent."
+ "A Docker service wrote more data than its limits allow.": "Un service Docker a écrit plus de données que ses limites ne le permettent.",
+ "This GitHub account uses an email address that already belongs to another Deplay account. Sign in with that account, or use a GitHub account with a different email.": "Ce compte GitHub utilise une adresse email qui appartient déjà à un autre compte Deplay. Connectez-vous avec ce compte, ou utilisez un compte GitHub avec une autre adresse email."
 }

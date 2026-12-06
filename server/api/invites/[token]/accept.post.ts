@@ -16,5 +16,6 @@ export default defineEventHandler(async (event) => {
   if (!claimed.count) throw createError({ statusCode: 404, statusMessage: 'This invitation is no longer valid. Ask for a new link.' })
   await prisma.projectMember.create({ data: { projectId: project.id, userId, role: invite.role === 'developer' ? 'developer' : 'viewer', addedBy: invite.createdBy } })
 
+  activity(event, { action: 'team.invite.accept', targetType: 'project', targetId: project.id, targetName: project.name, details: { inviteId: invite.id, role: invite.role } })
   return { projectId: project.id, project: project.name, role: invite.role }
 })

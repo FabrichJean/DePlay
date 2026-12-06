@@ -1,11 +1,12 @@
 <script setup lang="ts">
-// Les deux journaux de l'administration : ses actions (chaînées par empreinte) et les connexions des comptes
+// Les journaux : actions d'administration (chaînées par empreinte), activité des utilisateurs et connexions des comptes
 const route = useRoute()
 </script>
 
 <template>
   <nav class="seg" aria-label="Audit views">
     <NuxtLink to="/admin/audit" :class="{ on: route.path === '/admin/audit' }">Administration actions</NuxtLink>
+    <NuxtLink to="/admin/activity" :class="{ on: route.path === '/admin/activity' }">User activity</NuxtLink>
     <NuxtLink to="/admin/sessions" :class="{ on: route.path === '/admin/sessions' }">Sign-ins and sessions</NuxtLink>
   </nav>
 </template>

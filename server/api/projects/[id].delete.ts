@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
   }
 
   await deleteProjectCompletely(row)
+  activity(event, { action: 'project.delete', targetType: 'project', targetId: row.id, targetName: row.name, details: { type: row.type, source: row.source, repository: row.repository } })
 
   setResponseStatus(event, 204)
   return null

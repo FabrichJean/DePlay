@@ -20,5 +20,6 @@ export default defineEventHandler(async (event) => {
     data.webhookSecret = sealSecret(secret)
   }
   await prisma.project.update({ where: { id: project.id }, data })
+  activity(event, { action: 'project.autodeploy', targetType: 'project', targetId: project.id, targetName: project.name, details: { autoDeploy: body.autoDeploy, secretCreated: Boolean(secret) } })
   return { autoDeploy: body.autoDeploy, webhookUrl: webhookUrl(event, project.id), secret }
 })

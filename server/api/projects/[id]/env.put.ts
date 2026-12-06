@@ -17,5 +17,7 @@ export default defineEventHandler(async (event) => {
   }
 
   await prisma.project.update({ where: { id: project.id }, data: { envVars: sealProjectEnv(variables) } })
+  // Seulement les noms : jamais les valeurs, qui contiennent des secrets
+  activity(event, { action: 'env.update', targetType: 'project', targetId: project.id, targetName: project.name, details: { count: variables.length, names: variables.map((variable) => variable.key).slice(0, 40) } })
   return { variables }
 })

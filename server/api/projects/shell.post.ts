@@ -73,6 +73,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  activity(event, { action: 'project.create', targetType: 'project', targetId: row.id, targetName: row.name, details: { type: 'shell' } })
   setResponseStatus(event, 201)
   return { id: row.id, name: row.name }
 })
