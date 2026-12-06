@@ -32,6 +32,7 @@ export default defineEventHandler(async (event) => {
   const { token, hash, prefix } = generateToken()
   const row = await prisma.apiToken.create({ data: { userId, name, tokenHash: hash, prefix, allowShell: body?.allowShell === true, allowAdmin, expiresAt } })
 
+  activity(event, { action: 'token.create', targetType: 'token', targetId: row.id, targetName: row.name, details: { allowShell: row.allowShell, allowAdmin: row.allowAdmin, expires: expiresAt?.toISOString() ?? null } })
   setResponseStatus(event, 201)
   return { id: row.id, name: row.name, prefix: row.prefix, createdAt: row.createdAt.toISOString(), lastUsedAt: null, allowShell: row.allowShell, allowAdmin: row.allowAdmin, expiresAt: row.expiresAt?.toISOString() ?? null, token }
 })

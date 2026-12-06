@@ -9,5 +9,6 @@ export default defineEventHandler(async (event) => {
 
   const result = await prisma.projectMember.deleteMany({ where: { projectId: project.id, userId: member } })
   if (!result.count) throw createError({ statusCode: 404, statusMessage: 'This account is not in the team.' })
+  activity(event, { action: member === userId ? 'team.leave' : 'team.member.remove', targetType: 'project', targetId: project.id, targetName: project.name, details: { member } })
   return { ok: true }
 })

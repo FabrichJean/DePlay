@@ -15,6 +15,7 @@ export default defineEventHandler(async (event) => {
   const token = newInviteToken()
   const row = await prisma.projectInvite.create({ data: { tokenHash: hashToken(token), projectId: project.id, role, createdBy: userId, expiresAt: inviteExpiry() } })
 
+  activity(event, { action: 'team.invite.create', targetType: 'project', targetId: project.id, targetName: project.name, details: { inviteId: row.id, role, expiresAt: row.expiresAt.toISOString() } })
   setResponseStatus(event, 201)
   return { id: row.id, role, url: inviteUrl(event, token), expiresAt: row.expiresAt.toISOString() }
 })

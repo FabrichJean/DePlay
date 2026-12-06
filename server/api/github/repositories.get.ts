@@ -21,13 +21,19 @@ export default defineEventHandler(async (event): Promise<RepositoryList> => {
   const { userId } = requireUser(event)
 
   const token = await githubToken(event, userId)
-  if (!token) return { connected: false, privateAccess: false, repositories: [] }
+  if (!token) {
+    activity(event, { action: 'github.repositories', targetType: 'github', details: { connected: false, reason: 'no-token' } })
+    return { connected: false, privateAccess: false, repositories: [] }
+  }
 
   const response = await githubFetch(
     token,
     '/user/repos?sort=updated&per_page=100&affiliation=owner,collaborator,organization_member',
   )
-  if (!response) return { connected: false, privateAccess: false, repositories: [] }
+  if (!response) {
+    activity(event, { action: 'github.repositories', targetType: 'github', details: { connected: false, reason: 'token-rejected' } })
+    return { connected: false, privateAccess: false, repositories: [] }
+  }
 
   // GitHub indique les permissions réelles du jeton : sans « repo », les dépôts privés n'apparaissent pas
   const scopes = response.headers.get('x-oauth-scopes') ?? ''
@@ -46,6 +52,7 @@ export default defineEventHandler(async (event): Promise<RepositoryList> => {
     })),
   )
 
+  activity(event, { action: 'github.repositories', targetType: 'github', details: { connected: true, privateAccess, repositories: repositories.length } })
   return { connected: true, privateAccess, repositories }
 })
 

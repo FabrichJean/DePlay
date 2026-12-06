@@ -72,6 +72,7 @@ export default defineEventHandler(async (event) => {
     },
   })
 
+  activity(event, { action: 'shell.open', targetType: 'project', targetId: project.id, targetName: project.name, details: { role, viaToken, gitPush, projectEnv: body?.projectEnv === true && !viaToken } })
   setResponseStatus(event, 201)
   return {
     ticket,
