@@ -52,6 +52,7 @@ export default defineEventHandler(async (event) => {
     data: initialDeploymentData(updated, { source: 'upload', repository: '', fileCount }),
   })
 
+  activity(event, { action: 'deployment.upload', targetType: 'project', targetId: project.id, targetName: project.name, details: { deploymentId: deployment.id, fileCount } })
   setResponseStatus(event, 201)
   return { id: deployment.id, projectId: project.id, fileCount }
 })

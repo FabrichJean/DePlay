@@ -143,6 +143,7 @@ export default defineEventHandler(async (event) => {
       throw error
     }
 
+    activity(event, { action: 'project.create', targetType: 'project', targetId: row.id, targetName: row.name, details: { type: row.type, source: row.source, preset: row.preset, repository: row.repository, branch: row.branch, fileCount: isUpload ? fileCount : 0, envCount: envVariables.length } })
     setResponseStatus(event, 201)
     return { id: row.id, name: row.name, fileCount: isUpload ? fileCount : undefined }
   } catch (error) {

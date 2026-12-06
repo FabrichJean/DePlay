@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
   }
   await addMember(project.id, project.ownerId, user.id, role, userId)
 
+  activity(event, { action: 'team.member.add', targetType: 'project', targetId: project.id, targetName: project.name, details: { member: user.id, role } })
   setResponseStatus(event, 201)
   return { member: { userId: user.id, name: user.name, email: user.email, imageUrl: user.imageUrl, role, createdAt: new Date().toISOString() } }
 })

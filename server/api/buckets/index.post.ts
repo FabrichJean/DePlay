@@ -40,6 +40,7 @@ export default defineEventHandler(async (event) => {
     throw error
   }
 
+  activity(event, { action: 'bucket.create', targetType: 'bucket', targetId: row.id, targetName: row.name })
   setResponseStatus(event, 201)
   return { id: row.id, name: row.name }
 })

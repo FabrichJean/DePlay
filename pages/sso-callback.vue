@@ -8,7 +8,22 @@ const { user } = useUser()
 const error = ref('')
 const stuck = ref(false)
 
+// Codes Clerk quand l'adresse email du compte GitHub appartient déjà à un autre compte Deplay
+const CLAIMED_CODES = ['oauth_identification_claimed', 'external_account_exists', 'identification_claimed']
+const CLAIMED_MESSAGE = 'This GitHub account uses an email address that already belongs to another Deplay account. Sign in with that account, or use a GitHub account with a different email.'
+
+// Garde une trace côté serveur : l'erreur n'existe sinon que dans le navigateur de l'utilisateur
+function report(action: string, code = '', message = '') {
+  $fetch('/api/activity/client', { method: 'POST', body: { action, code, message } }).catch(() => {})
+}
+
+function isClaimed(code?: string): boolean {
+  return !!code && CLAIMED_CODES.includes(code)
+}
+
 function clerkMessage(cause: unknown): string {
+  const code = (cause as { errors?: { code?: string }[] }).errors?.[0]?.code
+  if (isClaimed(code)) return CLAIMED_MESSAGE
   // Clerk donne la raison précise (ex. compte déjà lié) dans errors[0].longMessage
   const first = (cause as { errors?: { longMessage?: string, message?: string }[] }).errors?.[0]
   return first?.longMessage || first?.message || (cause as Error).message || 'Could not connect GitHub. Please try again.'
@@ -41,10 +56,25 @@ onMounted(async () => {
     // Recharge le compte pour voir la liaison GitHub, puis revient à l'assistant
     await user.value?.reload()
     clearTimeout(timer)
+    // Clerk ne lève pas toujours d'erreur : la liaison reste « expired » avec la raison dans la vérification
+    const failed = user.value?.externalAccounts?.find(
+      (account) => account.provider === 'github' && account.verification?.status !== 'verified',
+    )
+    if (failed) {
+      const code = failed.verification?.error?.code ?? failed.verification?.status ?? 'unknown'
+      report('github.connect.failed', code, failed.verification?.error?.message)
+      if (isClaimed(failed.verification?.error?.code)) {
+        error.value = CLAIMED_MESSAGE
+        return
+      }
+    } else {
+      report('github.connect.completed')
+    }
     await navigateTo('/new/website', { replace: true })
   } catch (cause) {
     clearTimeout(timer)
     console.error('GitHub connection failed:', cause)
+    report('github.connect.failed', (cause as { errors?: { code?: string }[] }).errors?.[0]?.code ?? 'exception', (cause as Error).message)
     error.value = clerkMessage(cause)
   }
 })
@@ -52,7 +82,7 @@ onMounted(async () => {
 
 <template>
   <div class="callback">
-    <p v-if="error" class="banner">{{ error }}</p>
+    <p v-if="error" class="banner">{{ $t(error) }}</p>
     <p v-else-if="stuck" class="muted">This is taking longer than expected.</p>
     <p v-else class="muted">Connecting GitHub…</p>
     <NuxtLink v-if="error || stuck" to="/new/website" class="btn">Back to the import form</NuxtLink>

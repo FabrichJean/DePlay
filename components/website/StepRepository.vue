@@ -15,7 +15,13 @@ const clerk = useClerk()
 const connecting = ref(false)
 const connectError = ref('')
 
+// Codes Clerk quand l'adresse email du compte GitHub appartient déjà à un autre compte Deplay
+const CLAIMED_CODES = ['oauth_identification_claimed', 'external_account_exists', 'identification_claimed']
+const CLAIMED_MESSAGE = 'This GitHub account uses an email address that already belongs to another Deplay account. Sign in with that account, or use a GitHub account with a different email.'
+
 function clerkMessage(cause: unknown): string {
+  const code = (cause as { errors?: { code?: string }[] }).errors?.[0]?.code
+  if (code && CLAIMED_CODES.includes(code)) return CLAIMED_MESSAGE
   const first = (cause as { errors?: { longMessage?: string, message?: string }[] }).errors?.[0]
   return first?.longMessage || first?.message || (cause as Error).message || 'Could not connect GitHub.'
 }
@@ -37,6 +43,7 @@ async function connectGithub() {
       additionalScopes: ['repo'],
     })
     const authorizeUrl = account?.verification?.externalVerificationRedirectURL?.toString()
+    $fetch('/api/activity/client', { method: 'POST', body: { action: 'github.connect.started' } }).catch(() => {})
     if (!authorizeUrl) throw new Error('GitHub did not return an authorization link. Please try again.')
     window.location.href = authorizeUrl
   } catch (cause) {
@@ -51,6 +58,7 @@ async function connectGithub() {
       return
     }
     console.error('Connect GitHub failed:', cause)
+    $fetch('/api/activity/client', { method: 'POST', body: { action: 'github.connect.failed', code: (cause as { errors?: { code?: string }[] }).errors?.[0]?.code ?? 'exception', message: (cause as Error).message } }).catch(() => {})
     connectError.value = clerkMessage(cause)
     connecting.value = false
   }
@@ -184,7 +192,7 @@ function clearFiles() {
           <AppIcon name="github" :size="14" />
           {{ $t(connecting ? 'Redirecting to GitHub…' : 'Connect GitHub') }}
         </button>
-        <p v-if="connectError" class="banner">{{ connectError }}</p>
+        <p v-if="connectError" class="banner">{{ $t(connectError) }}</p>
       </div>
 
       <ul v-else class="repos" role="listbox" :aria-label="$t('Repositories')">
