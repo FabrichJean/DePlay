@@ -649,3 +649,19 @@ model ActivityLog {
   @@index([ip])
   @@index([targetType, targetId])
 }
+
+// Connexion GitHub gérée par Deplay (OAuth App), indépendante de la connexion Clerk.
+// githubId n'est volontairement pas unique : un même compte GitHub peut être relié à plusieurs comptes Deplay,
+// chacun ayant autorisé lui-même l'application sur GitHub et possédant son propre jeton.
+model GithubConnection {
+  userId    String   @id
+  githubId  String
+  login     String   @default("")
+  /// Jeton OAuth chiffré (sealSecret)
+  token     String
+  scopes    String   @default("")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([githubId])
+}
