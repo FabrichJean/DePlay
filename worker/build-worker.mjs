@@ -14,6 +14,7 @@ import { scanDirectory, toSecurityEvents } from './content-scan.mjs'
 import { alertEvent, loadIgnoreRules, recordEvent } from './security-events.mjs'
 import { createDomainManager } from './domains.mjs'
 import { containerEnv } from './container-env.mjs'
+import { startupOutput } from './startup-output.mjs'
 import { request as httpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -651,13 +652,18 @@ function serviceEnvironment(project) {
   }
 }
 
+// Recopie la sortie du conteneur dans le journal (avant sa suppression) et rend la ligne qui explique l'échec
+async function reportStartupOutput(name, log) {
+  const output = await docker(['logs', '--tail', '60', name])
+  const { lines, summary } = startupOutput(`${output.out}\n${output.err}`)
+  for (const line of lines) log.line(line, 'muted')
+  return summary
+}
+
 // Le service écoute-t-il, et son conteneur tourne-t-il encore ? Sinon il est supprimé et l'erreur cite ses dernières lignes.
 async function confirmStarted(project, hostPort, containerPort, log, timeoutMs) {
   const name = serviceName(project.id)
-  const explain = async () => {
-    const output = await docker(['logs', '--tail', '15', name])
-    return `${output.out}\n${output.err}`.trim().split('\n').slice(-4).join(' | ').slice(0, 400)
-  }
+  const explain = () => reportStartupOutput(name, log)
   try {
     await waitForPort(hostPort, timeoutMs, () => serviceRunning(project.id))
   } catch (error) {
@@ -882,9 +888,8 @@ async function startDockerService(project, image, port, log) {
 
   await confirmStarted(project, port, target.port, log, DOCKER_START_TIMEOUT_MS)
   await waitForHttp(port, DOCKER_START_TIMEOUT_MS, () => serviceRunning(project.id)).catch(async (error) => {
-    const tail = (await docker(['logs', '--tail', '15', name]))
+    const lines = await reportStartupOutput(name, log)
     await docker(['rm', '-f', name])
-    const lines = `${tail.out}\n${tail.err}`.trim().split('\n').slice(-4).join(' | ').slice(0, 400)
     throw new Error(error.message === 'stopped'
       ? `the container stopped while starting. Last output: ${lines || '(nothing)'}`
       : `the container did not answer HTTP requests on port ${target.port}. Check that the app listens on 0.0.0.0:${target.port} (or on $PORT). Last output: ${lines || '(nothing)'}`)
