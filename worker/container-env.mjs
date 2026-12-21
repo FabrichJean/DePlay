@@ -16,6 +16,10 @@ export const HOST_ENV_DENYLIST = /^(LD_|GCONV_PATH$|LOCPATH$|NLSPATH$|HOSTALIASE
 
 const KEY = /^[A-Za-z_][A-Za-z0-9_]*$/
 
+// Pas /tmp : le serveur de shell a un /tmp privé (PrivateTmp) que Podman rootless, resté dans son propre espace de montage,
+// ne voit pas (« parsing file …: no such file »). XDG_RUNTIME_DIR (/run/user/<uid>) est privé et vu par les deux.
+const envFileRoot = () => process.env.XDG_RUNTIME_DIR || tmpdir()
+
 /**
  * Sépare les variables : celles du fichier (une ligne chacune) et celles qui restent dans l'environnement de la commande.
  * @param {Record<string, string>} env
@@ -47,7 +51,7 @@ export async function containerEnv(env) {
   let dir = ''
   const args = []
   if (lines.length) {
-    dir = await mkdtemp(join(tmpdir(), 'deplay-env-'))
+    dir = await mkdtemp(join(envFileRoot(), 'deplay-env-'))
     await chmod(dir, 0o700)
     const file = join(dir, 'env')
     await writeFile(file, `${lines.join('\n')}\n`, { mode: 0o600 })
@@ -68,7 +72,7 @@ export function containerEnvSync(env) {
   let dir = ''
   const args = []
   if (lines.length) {
-    dir = mkdtempSync(join(tmpdir(), 'deplay-env-'))
+    dir = mkdtempSync(join(envFileRoot(), 'deplay-env-'))
     chmodSync(dir, 0o700)
     const file = join(dir, 'env')
     writeFileSync(file, `${lines.join('\n')}\n`, { mode: 0o600 })
