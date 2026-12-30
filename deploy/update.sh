@@ -13,6 +13,8 @@
 #
 # Étapes : vérification, code, droits, dépendances, client Prisma, build, migrations, site public, redémarrage app (pm2), worker et serveur de shell.
 set -eu
+# Droits des fichiers créés par git : lisibles par deplay, quel que soit l'umask de l'appelant (config/ appartient à root)
+umask 022
 
 NO_DEP=0
 for arg in "$@"; do
@@ -29,6 +31,22 @@ done
 APP=/opt/deplay
 export PATH=/opt/deplay/bin:/opt/node22/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 RUN_AS_DEPLAY="su -s /bin/sh deplay -c"
+
+podman_as_deplay() {
+  $RUN_AS_DEPLAY "cd / && HOME=/home/deplay XDG_RUNTIME_DIR=/run/user/$(id -u deplay) /usr/bin/podman $*"
+}
+# Conteneur d'essai, avec les mêmes montages temporaires que les services
+TRIAL_IMAGE=docker.io/library/node:22-slim
+podman_trial() {
+  podman_as_deplay run --rm --pull=never --network none --read-only --tmpfs /tmp --tmpfs /run "$TRIAL_IMAGE" true
+}
+podman_ready() {
+  if ! podman_as_deplay image exists "$TRIAL_IMAGE" >/dev/null 2>&1; then
+    echo "attention : image $TRIAL_IMAGE absente, podman n'a pas pu être vérifié" >&2
+    return 0
+  fi
+  podman_trial >/dev/null 2>&1
+}
 
 cd "$APP"
 
@@ -96,7 +114,9 @@ if [ "$needs_full_app_build" = false ]; then
 fi
 
 echo "==> droits"
-chown -R deplay:deplay "$APP"
+# storage/service-data est exclu : ces fichiers appartiennent aux utilisateurs internes des conteneurs (bases de données des
+# services Docker en cours). Changer leur propriétaire couperait ces services.
+find "$APP" -path "$APP/storage/service-data" -prune -o \( ! -user deplay -o ! -group deplay \) -exec chown -h deplay:deplay {} +
 chown -R root:root "$APP/deploy" "$APP/config"
 # Aucun de ces fichiers ne doit pouvoir être modifié par un autre que root (ils sont lancés en root : sudo, sentinelle)
 chmod -R go-w "$APP/deploy" "$APP/config"
@@ -180,9 +200,25 @@ echo "==> redémarrage"
 if [ "$needs_full_app_build" = true ]; then
   # reload avec le fichier de configuration : relit .env (pm2 restart ne le relit pas)
   pm2 reload deploy/ecosystem.config.cjs --only deplay-app --update-env >/dev/null
-  systemctl restart deplay-worker
   # Serveur de shell : absent tant que son unité n'est pas installée (deploy/README.md). Le redémarrer ferme les shells ouverts.
-  if systemctl cat deplay-shell >/dev/null 2>&1; then systemctl restart deplay-shell; fi
+  if systemctl cat deplay-shell >/dev/null 2>&1; then
+    install -m 644 "$APP/deploy/systemd/deplay-shell.service" /etc/systemd/system/deplay-shell.service
+    systemctl daemon-reload
+    systemctl restart deplay-shell
+  fi
+  # Avant le worker, qui relance tous les services : s'il démarre avec un Podman en panne, il marque chaque version en
+  # ligne comme échouée, puis revient à une version plus ancienne au démarrage suivant.
+  if ! podman_ready; then
+    echo "podman ne démarre plus de conteneur : réinitialisation de son espace (les services sont relancés ensuite)"
+    systemctl stop deplay-worker
+    podman_as_deplay system migrate || true
+    if ! podman_ready; then
+      echo "Arrêt : podman ne démarre toujours aucun conteneur. Le worker reste arrêté pour ne pas déclasser les versions en ligne." >&2
+      echo "Détail : $(podman_trial 2>&1 | tail -1)" >&2
+      exit 1
+    fi
+  fi
+  systemctl restart deplay-worker
 else
   echo "redémarrage de l'app ignoré : changement Android-only détecté"
 fi

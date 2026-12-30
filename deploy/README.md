@@ -151,6 +151,8 @@ sudo /www/server/nginx/sbin/nginx -t
 
 - **`DEPLAY_SECRETS_KEY`** (`.env`, 32 octets en base64, `openssl rand -base64 32`) chiffre les variables d'environnement des projets en base. `update.sh` lance `prisma/encrypt-env.mjs` (idempotent) pour chiffrer l'existant. À garder en copie séparée.
 - **Sauvegardes** : `deploy/backup.sh` (base, `.env`, projets envoyés, buckets) chaque nuit par `deplay-backup.timer`, 14 jours dans `/var/backups/deplay` (700). Installation : copier les unités de `deploy/systemd/` dans `/etc/systemd/system/`, puis `systemctl daemon-reload && systemctl enable --now deplay-backup.timer`. Test : `systemctl start deplay-backup.service`.
+- **Sauvegarde en échec** : si la base est occupée, le script attend et recommence (5 essais). Un échec ne laisse aucun dossier et ne fait jamais supprimer une bonne sauvegarde. À vérifier avec `systemctl status deplay-backup` et `journalctl -u deplay-backup`.
+- **Mise à jour et Podman** : `update.sh` lance un conteneur d'essai avant de redémarrer le worker, et réinitialise Podman s'il ne démarre plus rien. S'il reste en panne, le worker n'est pas relancé, pour ne pas déclasser les versions en ligne. Ne jamais mettre `PrivateTmp=true` sur un service qui lance podman.
 - **Base** : `prisma/dev.db` en 600 et `prisma/` en 750 (réappliqué par `update.sh`) : les autres sites du serveur ne doivent pas pouvoir la lire.
 - **CSRF** : `server/middleware/csrf.ts` refuse les écritures de l'API venues d'une autre origine (les jetons CLI `dpl_` sont exemptés).
 - **nginx** : `deplay-app.conf` ajoute les en-têtes de sécurité et limite le débit de l'API (zone `deplay_api`).

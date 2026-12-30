@@ -19,7 +19,7 @@
     "worker": "node --env-file=.env worker/build-worker.mjs",
     "shell": "node --env-file=.env worker/shell-gateway.mjs",
     "db:claim": "node prisma/claim.mjs",
-    "test": "node --test tests/ && sh tests/domain-route.test.sh && sh tests/domain-route-flow.sh"
+    "test": "node --test tests/ && sh tests/backup.test.sh && sh tests/domain-route.test.sh && sh tests/domain-route-flow.sh"
   },
   "dependencies": {
     "@clerk/nuxt": "^3.1.9",
