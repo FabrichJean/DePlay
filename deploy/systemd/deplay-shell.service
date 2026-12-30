@@ -24,7 +24,9 @@ RestartSec=5
 # Même profil que le worker : podman rootless écrit dans le dossier personnel de deplay
 NoNewPrivileges=false
 ProtectHome=false
-PrivateTmp=true
+# PrivateTmp doit rester à false, comme pour le worker : si ce service lance podman en premier, le processus pause garde son /tmp privé,
+# que systemd supprime à l'arrêt du service. Plus aucun conteneur ne démarre ensuite (« mkdir /tmp/runctop… : no such file or directory »).
+PrivateTmp=false
 ReadWritePaths=/opt/deplay/prisma /opt/deplay/storage /home/deplay
 
 [Install]
