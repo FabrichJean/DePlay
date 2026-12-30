@@ -137,6 +137,16 @@ sudo /www/server/nginx/sbin/nginx -t
 - Liens publics : `https://<plateforme>/s/<jeton aléatoire de 32 caractères>` (table `BucketShare`), durée au choix (1 h, 1 jour, 7 jours, 30 jours, sans expiration), 50 par bucket, révocables. Le lien suit le fichier quand il est renommé ou déplacé et disparaît avec lui. Ouverts à tous, limités à 240 requêtes par minute et par adresse, servis avec `Cross-Origin-Resource-Policy: cross-origin` (utilisables comme ressource d'une autre application) et un cache public de 60 s.
 - Sauvegarde : `storage/buckets/` fait partie des données à sauvegarder avec `prisma/dev.db` et `.env`.
 
+## Bases MySQL des web services
+
+- Onglet « Database » d'un web service, réservé à son propriétaire connecté dans le navigateur (ni l'équipe, ni les jetons CLI). Une base par service, gérée par `worker/databases.mjs` (table `Database`).
+- **Isolation** : une instance MySQL 8.4 (conteneur `deplay-db-<projet>`) par service, sans port publié, sur un réseau `--internal` partagé avec ce seul service. Le service sort par son propre réseau (`deplay-egress-<projet>`).
+- **Mots de passe** : générés par le worker, chiffrés avec `DEPLAY_SECRETS_KEY`, jamais affichés ni écrits dans un journal. Le service reçoit `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DATABASE_URL`… au démarrage (liste : `utils/database.mjs`) ; elles remplacent celles du projet. Elles n'existent ni pendant le build, ni dans les shells.
+- **Limites** (`config/limits.json`) : `maxDatabasesPerUser`, `maxDatabasesPlatform` (tout le serveur, administrateurs compris), `maxDatabaseBytes`, `databaseMemory`, `databaseCpus`. La taille est vérifiée environ chaque minute ; au-delà, la base n'accepte que lectures et suppressions.
+- **Sauvegardes** : `storage/database-backups/<base>/`, une par jour (7 gardées), reprises par `backup.sh`. Après une suppression, elles restent 7 jours ; les restaurer est alors une opération manuelle.
+- Les données sont dans le volume Podman `deplay-db-<projet>` de l'utilisateur `deplay`. Ne jamais lancer `podman volume prune` ni `podman system prune --volumes`.
+- **Mise à jour de MySQL** : `podman pull docker.io/library/mysql:8.4` en tant que `deplay`, puis `podman rm -f` des conteneurs `deplay-db-*` : le worker les relance avec la nouvelle image, sur les mêmes données.
+
 ## Secrets, sauvegardes et durcissement
 
 - **`DEPLAY_SECRETS_KEY`** (`.env`, 32 octets en base64, `openssl rand -base64 32`) chiffre les variables d'environnement des projets en base. `update.sh` lance `prisma/encrypt-env.mjs` (idempotent) pour chiffrer l'existant. À garder en copie séparée.

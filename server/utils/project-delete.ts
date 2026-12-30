@@ -18,6 +18,8 @@ export async function deleteProjectCompletely(project: ProjectRow): Promise<void
   await prisma.webhookDelivery.deleteMany({ where: { projectId: project.id } })
   await prisma.projectMember.deleteMany({ where: { projectId: project.id } })
   await prisma.projectInvite.deleteMany({ where: { projectId: project.id } })
+  // Le worker fait une dernière sauvegarde de la base, puis retire son conteneur et ses données
+  await prisma.database.updateMany({ where: { projectId: project.id }, data: { status: 'deleting' } })
   await prisma.project.delete({ where: { id: project.id } })
   await removeProjectFiles(project.name)
   await removeWorkspace(project.id)

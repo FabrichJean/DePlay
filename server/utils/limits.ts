@@ -32,6 +32,11 @@ interface Limits {
   /** Domaines personnalisés par projet et par compte */
   maxCustomDomainsPerProject: number
   maxCustomDomainsPerAccount: number
+  /** Bases MySQL par compte, et sur tout le serveur (chacune réserve jusqu'à databaseMemory) */
+  maxDatabasesPerUser: number
+  maxDatabasesPlatform: number
+  /** Taille d'une base ; au-delà elle passe en lecture et suppression seulement */
+  maxDatabaseBytes: number
 }
 
 // config/limits.json : lu par l'application et par le worker, source unique

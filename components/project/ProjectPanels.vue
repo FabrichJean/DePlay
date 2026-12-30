@@ -16,6 +16,7 @@ const tabs = computed(() => {
   // Auto-deploy et domaines : réservés au propriétaire
   if (isOwner.value) list.push({ key: 'git', label: 'Auto-deploy', icon: 'gitBranch' })
   if (isService.value) list.push({ key: 'cron', label: 'Scheduled tasks', icon: 'calendar' })
+  if (isService.value && isOwner.value) list.push({ key: 'database', label: 'Database', icon: 'database' })
   if (isOwner.value) list.push({ key: 'domains', label: 'Domains', icon: 'globe' })
   list.push({ key: 'uptime', label: 'Uptime', icon: 'activity' })
   list.push({ key: 'team', label: 'Team', icon: 'users' })
@@ -47,6 +48,7 @@ const current = ref(tabs.value.some((tab) => tab.key === requested) ? requested 
     <ProjectHistory v-if="current === 'history'" :project="project" @changed="emit('changed')" />
     <ProjectGit v-else-if="current === 'git'" :project="project" :is-git="isGit" />
     <ProjectCron v-else-if="current === 'cron'" :project="project" />
+    <ProjectDatabase v-else-if="current === 'database'" :project="project" />
     <ProjectDomains v-else-if="current === 'domains'" :project="project" />
     <ProjectTeam v-else-if="current === 'team'" :project="project" />
     <ProjectUptime v-else :project="project" />

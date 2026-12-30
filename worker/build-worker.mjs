@@ -14,6 +14,7 @@ import { scanDirectory, toSecurityEvents } from './content-scan.mjs'
 import { alertEvent, loadIgnoreRules, recordEvent } from './security-events.mjs'
 import { createDomainManager } from './domains.mjs'
 import { containerEnv } from './container-env.mjs'
+import { createDatabaseManager } from './databases.mjs'
 import { startupOutput } from './startup-output.mjs'
 import { request as httpRequest } from 'node:http'
 import { spawn } from 'node:child_process'
@@ -131,6 +132,25 @@ const domains = createDomainManager({
   noSudo: process.env.DOMAIN_ROUTE_NO_SUDO === '1',
   dnsServers: (process.env.DEPLAY_DNS_SERVERS ?? '').split(',').map((item) => item.trim()).filter(Boolean),
   serverIps: (process.env.DEPLAY_SERVER_IPS ?? '').split(',').map((item) => item.trim()).filter(Boolean),
+  log: (message) => console.log(`[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] ${message}`),
+})
+
+// Bases MySQL des web services (worker/databases.mjs). Un service à relancer est noté ici : la boucle principale s'en charge.
+const servicesToRestart = new Set()
+const databases = createDatabaseManager({
+  prisma,
+  docker,
+  engine,
+  uidMap,
+  commandEnv: buildEnv,
+  prefix: CONTAINER_PREFIX,
+  image: process.env.MYSQL_IMAGE ?? 'docker.io/library/mysql:8.4',
+  memory: LIMITS.databaseMemory,
+  cpus: LIMITS.databaseCpus,
+  maxBytes: LIMITS.maxDatabaseBytes,
+  backupsDir: resolve(process.env.DATABASE_BACKUPS_DIR ?? './storage/database-backups'),
+  stopService: (projectId) => docker(['rm', '-f', serviceName(projectId)]),
+  restartService: (projectId) => servicesToRestart.add(projectId),
   log: (message) => console.log(`[${new Date().toLocaleTimeString('en-GB', { hour12: false })}] ${message}`),
 })
 
@@ -600,9 +620,11 @@ async function startService(project, release, port, log) {
   const root = buildRootOf(appDir) || appDir
   const serviceCwd = join('/work', relative(root, appDir)).replace(/\/$/, '') || '/work'
   await docker(['rm', '-f', name])
+  const database = await databases.linkFor(project.id)
   const env = {
     ...runtimeEnvOf(project),
     ...serviceEnvironment(project),
+    ...database.env,
     PORT: String(port),
     HOST: '0.0.0.0',
     NODE_ENV: 'production',
@@ -623,6 +645,7 @@ async function startService(project, release, port, log) {
         ...(unlimited ? [] : ['--memory', WEB_MEMORY, '--memory-swap', WEB_MEMORY, '--cpus', WEB_CPUS]),
         '--pids-limit', BUILD_PIDS,
         '-p', `127.0.0.1:${port}:${port}`,
+        ...database.networkArgs,
         // Lecture-écriture sur le dossier de l'application seulement : les services écrivent souvent des fichiers (base, uploads)
         // Même point de montage que les builds (/work) : la racine du build contient aussi les paquets Python
         '-v', `${root}:/work`, '-w', serviceCwd,
@@ -851,7 +874,8 @@ async function startDockerService(project, image, port, log) {
   const unlimited = isAdminOwner(project.ownerId)
   const dataDir = await serviceDataDir(project.id)
   // PORT : le port du conteneur, pour les applications qui le lisent. Les autres variables d'exécution (NODE_ENV…) restent celles de l'image.
-  const env = { ...serviceEnvironment(project), PORT: String(target.port) }
+  const database = await databases.linkFor(project.id)
+  const env = { ...serviceEnvironment(project), ...database.env, PORT: String(target.port) }
   log.line(`Starting the container (public traffic goes to port ${target.port})`)
   await docker(['rm', '-f', name])
   const prepared = await containerEnv(env)
@@ -873,6 +897,7 @@ async function startDockerService(project, image, port, log) {
         '--pids-limit', BUILD_PIDS,
         '--stop-timeout', '10',
         '-p', `127.0.0.1:${port}:${target.port}`,
+        ...database.networkArgs,
         // :U donne le dossier à l'utilisateur de l'image (Podman), qu'elle tourne en root ou non
         '-v', `${dataDir}:${DATA_MOUNT}${podman ? ':U' : ''}`,
         ...prepared.args,
@@ -956,6 +981,17 @@ async function keepServicesRunning() {
       console.warn(`[${clock()}] could not restart ${project.name}: ${error.message}`)
     }
   }
+}
+
+// Services dont la base vient d'être créée, restaurée, supprimée ou a changé de mot de passe : ils relisent leurs variables au démarrage.
+// Un projet en cours de build n'est pas touché, son nouveau conteneur les aura.
+async function restartLinkedServices() {
+  if (!servicesToRestart.size) return false
+  const ids = [...servicesToRestart]
+  servicesToRestart.clear()
+  const projects = await prisma.project.findMany({ where: { id: { in: ids }, type: 'webservice', status: 'live' }, select: { id: true } })
+  for (const project of projects) await docker(['rm', '-f', serviceName(project.id)])
+  return projects.length > 0
 }
 
 // Supprime les conteneurs de services dont le projet n'existe plus
@@ -1911,6 +1947,8 @@ async function main() {
     await cleanupOrphanSites().catch((error) => console.warn(`[${clock()}] site cleanup failed: ${error.message}`))
     await securityScans().catch((error) => console.warn(`[${clock()}] security scan failed: ${error.message}`))
     await cleanupOrphanServices().catch((error) => console.warn(`[${clock()}] service cleanup failed: ${error.message}`))
+    await databases.tick().catch((error) => console.warn(`[${clock()}] databases failed: ${error.message}`))
+    if (await restartLinkedServices().catch(() => false)) lastWatchdog = 0
     if (Date.now() - lastWatchdog > 30000) {
       lastWatchdog = Date.now()
       await keepServicesRunning().catch((error) => console.warn(`[${clock()}] watchdog failed: ${error.message}`))

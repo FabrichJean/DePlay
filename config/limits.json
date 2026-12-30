@@ -15,6 +15,11 @@
   "cronMinIntervalMinutes": 1,
   "maxCustomDomainsPerProject": 3,
   "maxCustomDomainsPerAccount": 5,
+  "maxDatabasesPerUser": 1,
+  "maxDatabasesPlatform": 6,
+  "maxDatabaseBytes": 524288000,
+  "databaseMemory": "512m",
+  "databaseCpus": "1",
   "dockerImageMaxBytes": 3221225472,
   "dockerWritableMaxBytes": 1073741824
 }
