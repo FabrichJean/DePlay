@@ -650,6 +650,33 @@ model ActivityLog {
   @@index([targetType, targetId])
 }
 
+// Base MySQL d'un web service : une instance par service, gérée par le worker (worker/databases.mjs).
+// Sans relation vers Project : à la suppression du projet, la ligne reste (status « deleting ») jusqu'à ce que le worker ait tout retiré.
+model Database {
+  id            String    @id @default(cuid())
+  projectId     String    @unique
+  ownerId       String
+  /// creating, running, stopped (projet suspendu), error ou deleting
+  status        String    @default("creating")
+  /// Dernière erreur, lisible par l'utilisateur
+  error         String    @default("")
+  /// Mots de passe générés par le worker (sealSecret), jamais renvoyés par l'API
+  password      String    @default("")
+  rootPassword  String    @default("")
+  /// Action demandée au worker : backup, rotate, restore:<sauvegarde>
+  requested     String    @default("")
+  sizeBytes     Int       @default(0)
+  /// Taille dépassée : lecture et suppression seulement
+  overLimit     Boolean   @default(false)
+  /// Vide tant que la base n'a jamais été prête (elle ne contient alors aucune donnée)
+  initializedAt DateTime?
+  lastBackupAt  DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([ownerId])
+}
+
 // Connexion GitHub gérée par Deplay (OAuth App), indépendante de la connexion Clerk.
 // githubId n'est volontairement pas unique : un même compte GitHub peut être relié à plusieurs comptes Deplay,
 // chacun ayant autorisé lui-même l'application sur GitHub et possédant son propre jeton.
